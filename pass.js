@@ -81,7 +81,7 @@ function buildPay(d, onDone, role){
   continueButton.type = "button";
   continueButton.style.cssText = "margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
   d.appendChild(continueButton);
-  d.appendChild(passEl("p", "passfine", "Choose PayPal or Debit/Credit Card in the secure checkout popup."));
+  d.appendChild(passEl("p", "passfine", "Pay securely using your Debit or Credit Card in the secure checkout popup."));
   var modal = null, sdkPromise = null, paymentUiReady = false;
 
   function note(message, kind){
@@ -120,7 +120,7 @@ function buildPay(d, onDone, role){
     var amount = passEl("strong", "", PASS.price + " ");
     amount.appendChild(passEl("small","","USD"));
     total.appendChild(amount); dialog.appendChild(total);
-    dialog.appendChild(passEl("p","rh-checkout-safe","🔒 Choose PayPal or Debit/Credit Card. PayPal securely processes card details; RenterHere never receives or stores your card number or CVV."));
+    dialog.appendChild(passEl("p","rh-checkout-safe","🔒 Pay securely with a Debit or Credit Card. PayPal processes the payment; RenterHere never receives or stores your card number or CVV."));
 
     var terms = passEl("p","pass-consent-copy");
     terms.style.cssText = "margin:8px 0;padding:10px 12px;border:1px solid #d6e8e3;border-radius:10px;background:#f4faf8;color:#526966;font-size:13px;line-height:1.45";
@@ -131,17 +131,14 @@ function buildPay(d, onDone, role){
     dialog.appendChild(terms);
 
     var choices=passEl("div","rh-payment-choices");
-    var paypal=passEl("section","rh-payment-choice");
-    paypal.appendChild(passEl("h3","","Pay with PayPal"));
-    var paypalSlot=passEl("div","rh-paypal-button-slot"); paypalSlot.id="renterPassPayPalButton";
-    paypal.appendChild(paypalSlot);
+    choices.style.cssText="display:grid;grid-template-columns:minmax(0,1fr);max-width:500px;width:100%;margin:10px auto 0";
     var card=passEl("section","rh-payment-choice");
     card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
     card.appendChild(passEl("p","rh-card-hint","Pay securely through PayPal. A PayPal account is not required when guest card checkout is available."));
     var cardSlot=passEl("div","rh-paypal-button-slot"); cardSlot.id="renterPassCardButton";
     card.appendChild(cardSlot);
     var cardMessage=passEl("p","rh-card-hint",""); cardMessage.id="renterPassCardMessage"; card.appendChild(cardMessage);
-    choices.appendChild(paypal); choices.appendChild(card); dialog.appendChild(choices);
+    choices.appendChild(card); dialog.appendChild(choices);
     dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Contact Pass is separate from Landlord Premium."));
     var message=passEl("p","note",""); message.id="renterPassCheckoutMessage"; message.setAttribute("role","status"); message.setAttribute("aria-live","polite");
     dialog.appendChild(message); modal.appendChild(dialog);
@@ -214,17 +211,13 @@ function buildPay(d, onDone, role){
       if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
       var common={style:{layout:"vertical",shape:"rect",height:48,label:"pay"},createOrder:createOrder,onApprove:capture,onCancel:function(){note("Payment canceled. You can try again.");},onError:function(error){console.error("Renter Premium PayPal error:",error);note("PayPal could not complete checkout. Please try again.","err");}};
-      var paypalSlot=modal.querySelector("#renterPassPayPalButton");
       var cardSlot=modal.querySelector("#renterPassCardButton");
-      var paypalButton=window.paypal.Buttons(Object.assign({},common,{fundingSource:window.paypal.FUNDING.PAYPAL}));
-      if(paypalButton.isEligible()) await paypalButton.render("#renterPassPayPalButton");
-      else paypalSlot.textContent="PayPal checkout is not available for this buyer or merchant account.";
       var cardButton=window.paypal.Buttons(Object.assign({},common,{fundingSource:window.paypal.FUNDING.CARD,style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}}));
       if(cardButton.isEligible()){
         await cardButton.render("#renterPassCardButton");
         modal.querySelector("#renterPassCardMessage").textContent="Card payments are securely processed by PayPal.";
       }else{
-        modal.querySelector("#renterPassCardMessage").textContent="Guest card checkout is not currently enabled for this PayPal merchant account. You can still use PayPal.";
+        modal.querySelector("#renterPassCardMessage").textContent="Guest card checkout is not currently available for this buyer and merchant account.";
         cardSlot.textContent="Debit/Credit Card checkout is not currently eligible.";
       }
       paymentUiReady=true; note("");
