@@ -110,7 +110,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .rh-payment-pane{min-height:0}
 .rh-checkout-foot{margin:8px 0 0;text-align:center;flex:0 0 auto}
 #landlordCheckoutMessage{font-size:.8rem;margin:5px 0 0;min-height:0}
-.rh-payment-choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0 0}
+.rh-payment-choices{display:grid;grid-template-columns:minmax(0,1fr);max-width:500px;margin:10px auto 0}
 .rh-payment-choice{min-width:0;border:1px solid #d6e8e3;border-radius:14px;background:#fbfefd;padding:15px}
 .rh-payment-choice h3{font-size:.95rem;color:#0a2e36;margin:0 0 9px}
 .rh-paypal-button-slot{min-height:46px}
@@ -267,13 +267,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
       </div>
       <strong>$35.00 <small>USD</small></strong>
     </div>
-    <p class="rh-checkout-safe"><span aria-hidden="true">🔒</span> Choose PayPal or Debit/Credit Card. All payment details are processed securely by PayPal; RenterHere never receives or stores your card number or CVV.</p>
+    <p class="rh-checkout-safe"><span aria-hidden="true">🔒</span> Pay securely with a Debit or Credit Card. PayPal processes the payment; RenterHere never receives or stores your card number or CVV.</p>
 
     <div class="rh-payment-choices">
-      <section class="rh-payment-choice">
-        <h3>Pay with PayPal</h3>
-        <div id="landlordPayPalButton" class="rh-paypal-button-slot"></div>
-      </section>
       <section class="rh-payment-choice">
         <h3>Pay with Debit or Credit Card</h3>
         <p class="rh-card-hint">Pay securely through PayPal. A PayPal account is not required when guest card checkout is available.</p>
@@ -281,7 +277,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
         <p id="landlordCardOptionMessage" class="rh-card-hint" role="status" aria-live="polite"></p>
       </section>
     </div>
-    <p class="rh-checkout-foot">Payments are processed securely by PayPal. No automatic renewal. Renter Contact Pass is separate.</p>
+    <p class="rh-checkout-foot">Card payments are processed securely by PayPal. No automatic renewal. Renter Contact Pass is separate.</p>
     <p id="landlordCheckoutMessage" class="note" role="status" aria-live="polite"></p>
   </div>
 </div>
@@ -561,25 +557,12 @@ function landlordButtonCallbacks(){
 }
 async function landlordRenderPaymentButtons(){
   if(!window.paypal || typeof window.paypal.Buttons !== "function") {
-    throw new Error("PayPal payment options could not initialize.");
+    throw new Error("Card checkout could not initialize.");
   }
 
-  var paypalSlot=$("landlordPayPalButton");
   var cardSlot=$("landlordCardButton");
-  var cardMessage=$("landlordCardOptionMessage");
-  paypalSlot.replaceChildren();
   cardSlot.replaceChildren();
   landlordCardOptionNote("Checking card checkout availability...");
-
-  var paypalButton=window.paypal.Buttons(Object.assign(
-    landlordButtonCallbacks(),
-    {fundingSource:window.paypal.FUNDING.PAYPAL}
-  ));
-  if(paypalButton.isEligible()){
-    await paypalButton.render("#landlordPayPalButton");
-  }else{
-    paypalSlot.textContent="PayPal checkout is not available for this buyer or merchant account.";
-  }
 
   var cardButton=window.paypal.Buttons(Object.assign(
     landlordButtonCallbacks(),
