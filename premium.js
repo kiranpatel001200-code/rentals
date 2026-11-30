@@ -34,12 +34,11 @@
       title: "Landlord Premium",
       sub: "$35 USD for 1 year · one-time payment · no automatic renewal",
       items: [
-        ["\u2B50", "Priority search placement", "Give your eligible rental units priority visibility in matching renter searches."],
-        ["\uD83C\uDFE0", "Unlimited units", "Add and manage as many rental units as your property portfolio needs."],
-        ["\uD83D\uDCE3", "Featured visibility", "Help your eligible units stand out to renters searching in your area."],
-        ["\uD83D\uDD17", "Share your listing anywhere", "Every listing you create on RenterHere gets its own unique URL. Share it on Instagram, Facebook, WhatsApp, or anywhere else to reach more renters."],
-        ["\uD83D\uDCBB", "Unlimited devices", "Access and manage your RenterHere landlord account across your devices."],
-        ["\uD83D\uDCAC", "Email & chat support", "Get help from the RenterHere support team by email or live chat."]
+        ["\\u2709", "Verified email renter enquiry", "Receive enquiries from renters using email-verified RenterHere accounts."],
+        ["\\uD83D\\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
+        ["\\uD83D\\uDCBB", "Unlimited devices", "Access and manage your RenterHere landlord account across your devices."],
+        ["\\uD83D\\uDCE3", "Featured visibility for eligible listings", "Help eligible listings stand out to renters searching in your area."],
+        ["\\u2705", "Connect your account and verify", "Connect to your RenterHere account and complete email verification."]
       ],
       fine: ""
     };
