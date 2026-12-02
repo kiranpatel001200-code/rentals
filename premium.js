@@ -187,16 +187,17 @@
   }
 
   async function openPremium(kind, opts){
+    if(kind === "landlord"){ location.href = "my-listings.html"; return; }
     if(opts && opts.once){
       try{ var k = "rn_prem_" + opts.once; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); }catch(e){}
     }
     close();
     var st = await getState();
-    var forced = (kind === "renter" || kind === "landlord") ? kind : null;
+    var forced = kind === "renter" ? "renter" : null;
     var known = (st.role === "renter" || st.role === "landlord") ? st.role : null;
     var mode = forced || known || "renter";
     /* Suppress every landlord Premium upsell for an account with a currently active paid plan. */
-    if(mode === "landlord" && st.landlordPremiumActive) return;
+    if(mode === "landlord") { location.href = "my-listings.html"; return; }
     var tabs = !forced && !known;   /* logged out or admin: show both sides */
 
     lastFocus = document.activeElement;
