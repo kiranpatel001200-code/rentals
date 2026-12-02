@@ -93,9 +93,7 @@
       var p = await c.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
       st.role = p.data && p.data.role ? p.data.role : "renter";
       if(st.role === "landlord") st.passPrice = "$17.99";
-      /* A paid Landlord Premium account must not see the post-listing upsell again. */
-      try{
-        var landlordPlan = await c.from("subscription_plans").select("id").eq("slug", "landlord-premium-yearly").maybeSingle();
+      /* Listing Premium is purchased separately for each property in My Listings. */        var landlordPlan = await c.from("subscription_plans").select("id").eq("slug", "landlord-premium-yearly").maybeSingle();
         if(!landlordPlan.error && landlordPlan.data && landlordPlan.data.id){
           var landlordSub = await c.from("landlord_subscriptions")
             .select("id,current_period_end")
