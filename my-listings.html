@@ -268,7 +268,7 @@ function item(l){
     a.appendChild(link("Edit", "create-listing.html?edit=" + encodeURIComponent(l.id)));
     top.appendChild(el("span", "premium-status", "★ Premium active"));
   }else{
-    a.appendChild(link("Unlock Premium to edit", "my-listings.html?edit=" + encodeURIComponent(l.id)));
+    a.appendChild(link("Get Listing Premium · $35 / 7 months", "my-listings.html?edit=" + encodeURIComponent(l.id)));
   }
   if(l.status === "approved"){
     a.appendChild(act("Pause", function(){ setStatus(l.id, "inactive"); }));
@@ -277,7 +277,7 @@ function item(l){
       if(l.premium_priority_until) paidUntil = new Date(l.premium_priority_until).toLocaleDateString("en-US");
       if(paidUntil) b.appendChild(el("div","note3","Listing Premium active until "+paidUntil+"."));
     }else{
-      a.appendChild(act("★ Get Listing Premium · $35 / 7 months", function(){ openListingPremium(l.id,l.title); }));
+
     }
   }
   if(l.status === "inactive" || l.status === "draft"){ a.appendChild(act("Make it live", function(){ setStatus(l.id, "approved", l.title); })); }
