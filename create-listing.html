@@ -503,6 +503,10 @@ function renderExisting(){
 async function loadEdit(id){
   var r = await sb.from("listings").select("*, listing_images(id,url,is_primary,display_order)").eq("id", id).eq("landlord_id", user.id).is("deleted_at", null).maybeSingle();
   if(r.error || !r.data){ gate([el("p", "", "We could not find that listing."), link("My listings", "my-listings.html")]); return; }
+  var access = await sb.rpc("my_active_listing_premium_ids");
+  if(access.error){ gate([el("p", "", "We could not verify Listing Premium. Please try again."), link("My listings", "my-listings.html")]); return; }
+  var allowed = (access.data || []).some(function(x){ return x.listing_id === id; });
+  if(!allowed){ location.replace("my-listings.html?edit=" + encodeURIComponent(id)); return; }
   var l = r.data; editId = id; editing = l; titleTouched = true;
   var tile = document.querySelector('.tile[data-type="' + l.property_type + '"]'); if(tile){ tile.click(); }
   $("street").value = l.street_address; $("city").value = l.city; $("hood").value = l.neighborhood || ""; $("state").value = String(l.state).trim(); $("zip").value = l.zip_code;
