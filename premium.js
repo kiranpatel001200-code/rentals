@@ -11,7 +11,7 @@
 
   /* ---- Renter benefits (these match what the Renter Contact Pass really does) ---- */
   function RENTER(role, quotedPrice){
-    var price = quotedPrice || (role === "landlord" ? "$17.99" : "$25.00");
+    var price = quotedPrice || "$25.00";
     return {
       title: "Renter Premium",
       price: price,
@@ -20,7 +20,7 @@
         ["\uD83D\uDD13", "Unlock up to 3 listing contacts", "Get the landlord's phone, email and WhatsApp details when provided, for 3 different approved rental listings. These are 3 contact leads, not 3 messages."],
         ["\uD83D\u267B", "Reopen the same listing anytime", "Opening one of your 3 unlocked listings again does not use another contact slot."],
         ["\u26A1", "Contact landlords directly", "Use the contact details you unlock to call, email or WhatsApp the landlord."],
-        ["\uD83D\uDCB3", "One-time annual payment", price + " for 365 days. It does not renew automatically."],
+        ["\uD83D\uDCB3", "One-time payment", price + " for 7 months. It does not renew automatically."],
         ["\uD83D\uDCC8", "Need more than 3 contact leads?", "After using all 3 different listing contacts, contact RenterHere to ask about additional leads."]
       ],
       fine: "A verified email is required before purchase. Contact details unlock after PayPal confirms payment. Purchases are non-refundable once digital access is unlocked, subject to applicable law."
@@ -34,11 +34,11 @@
       title: "Listing Premium",
       sub: "$35 USD per listing for 7 months · one-time payment · no automatic renewal",
       items: [
-        ["\\u2709", "Verified email renter enquiry", "Receive enquiries from renters using email-verified RenterHere accounts."],
+        ["\\u2709", "Edit this property", "Update this listing while its individual 7-month Premium period is active."],
         ["\\uD83D\\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
-        ["\\uD83D\\uDCBB", "Unlimited devices", "Access and manage your RenterHere landlord account across your devices."],
+        ["\\uD83D\\uDCBB", "Featured visibility", "Give this eligible property extra visibility in matching city searches."],
         ["\\uD83D\\uDCE3", "Featured visibility for eligible listings", "Help eligible listings stand out to renters searching in your area."],
-        ["\\u2705", "Connect your account and verify", "Connect to your RenterHere account and complete email verification."]
+        ["\\u2705", "One property per purchase", "Each property has its own Premium status. Other listings need their own purchase."]
       ],
       fine: ""
     };
