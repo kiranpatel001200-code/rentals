@@ -234,57 +234,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </section>
 
 <section class="card hide" id="cLandlordPremium">
-<div class="head"><h2>Landlord Premium</h2></div>
-<div id="landlordPremiumStatus" class="passfine" role="status" aria-live="polite">Checking your Premium status...</div>
-<div id="landlordPremiumCheckout" class="hide">
-  <p><strong style="font-size:1.55rem;color:var(--navy)">$35 USD <span style="font-size:.95rem;font-weight:500">/ year</span></strong></p>
-  <p class="passfine">One secure payment for 365 days of Landlord Premium. No automatic renewal. Your Premium access starts after PayPal confirms the payment.</p>
-  <ul style="padding-left:20px;color:var(--muted);line-height:1.7">
-    <li>Verified email renter enquiry</li>
-    <li>Shareable Listing URL: Share your listing on Facebook, Instagram and WhatsApp.</li>
-    <li>Unlimited devices</li>
-    <li>Featured visibility for eligible listings</li>
-    <li>Connect your account and verify your email</li>
-  </ul>
-  <button type="button" class="main" id="landlordOpenCheckout">Continue to secure checkout — $35/year</button>
-  <p class="passfine" style="font-size:.85rem">Pay securely using your Debit or Credit Card. Card checkout availability is determined by PayPal.</p>
-</div>
-<p class="note" id="landlordPremiumNotice" role="status" aria-live="polite"></p>
-
-<div id="landlordCheckoutModal" class="rh-checkout-overlay hide" role="dialog" aria-modal="true" aria-labelledby="landlordCheckoutTitle" aria-describedby="landlordCheckoutDescription">
-  <div class="rh-checkout-dialog">
-    <div class="rh-checkout-head">
-      <div>
-        <span class="rh-checkout-kicker">RENTERHERE SECURE CHECKOUT</span>
-        <h2 id="landlordCheckoutTitle">Complete your Premium upgrade</h2>
-      </div>
-      <button type="button" class="rh-checkout-close" id="landlordCloseCheckout" aria-label="Close checkout">×</button>
-    </div>
-    <div class="rh-checkout-total">
-      <div>
-        <b>Landlord Premium</b>
-        <span id="landlordCheckoutDescription">One-time payment · 365 days · No automatic renewal</span>
-      </div>
-      <strong>$35.00 <small>USD</small></strong>
-    </div>
-    <p class="rh-checkout-safe"><span aria-hidden="true">🔒</span> Pay securely with a Debit or Credit Card. PayPal processes the payment; RenterHere never receives or stores your card number or CVV.</p>
-
-    <div class="rh-payment-choices">
-      <section class="rh-payment-choice">
-        <h3>Pay with Debit or Credit Card</h3>
-        <p class="rh-card-hint">Pay securely through PayPal. A PayPal account is not required when guest card checkout is available.</p>
-        <div id="landlordCardButton" class="rh-paypal-button-slot"></div>
-        <p id="landlordCardOptionMessage" class="rh-card-hint" role="status" aria-live="polite"></p>
-      </section>
-    </div>
-    <p class="rh-checkout-foot">Card payments are processed securely by PayPal. No automatic renewal. Renter Contact Pass is separate.</p>
-    <p id="landlordCheckoutMessage" class="note" role="status" aria-live="polite"></p>
-  </div>
-</div>
+<div class="head"><h2>Listing Premium</h2></div>
+<p class="passfine">Each property has its own optional Listing Premium: $35 USD for 7 months. Your standard listing remains live and searchable by city without Premium. Premium adds featured visibility in matching searches and unlocks editing for that specific listing while active.</p>
+<a class="main" href="my-listings.html" style="display:inline-block;text-decoration:none;margin-top:10px">Open My Listings</a>
 </section>
 
 <section class="card" id="cPassCard">
-<div class="head"><h2>Renter Premium</h2></div>
+<div class="head"><h2 id="passHeading">Renter Premium</h2></div>
 <p class="row" id="passStatus" style="margin:8px 0 0">Loading...</p>
 <div id="passBody"></div>
 </section>
@@ -395,18 +351,12 @@ async function init(){
   // A user's other completed purchase remains in its own payment table and Admin history.
   var isRenterMode = accountRole === "renter";
   var isLandlordMode = accountRole === "landlord";
-  $("cPassCard").classList.toggle("hide", !isRenterMode);
+  $("cPassCard").classList.toggle("hide", !(isRenterMode || isLandlordMode));
   $("cLandlordPremium").classList.toggle("hide", !isLandlordMode);
+  if(isLandlordMode){ $("passHeading").textContent = "Landlord Contact Pass"; }
   if(role === "admin"){ $("cAdmin").classList.remove("hide"); }
   $("page").classList.remove("hide");
-  if(isRenterMode){ showPass(); }
-  if(isLandlordMode){
-    await showLandlordPremium();
-    if(new URLSearchParams(location.search).get("checkout") === "landlord" &&
-       !$("landlordPremiumCheckout").classList.contains("hide")){
-      openLandlordCheckout();
-    }
-  }
+  if(isRenterMode || isLandlordMode){ showPass(); }
 }
 async function showPass(){
   if(accountRole === "admin"){
@@ -414,234 +364,42 @@ async function showPass(){
     return;
   }
   var info = await passInfo();
-  $("passStatus").textContent = accountRole === "landlord"
-    ? "Landlord premium is separate from the Renter Contact Pass."
-    : passStatusText(info);
+  $("passStatus").textContent = passStatusText(info);
   if(accountRole === "landlord"){
     var note = document.createElement("p");
     note.className = "passfine";
-    note.textContent = "Your landlord plan alone does not reveal other landlords' phone numbers or emails. An active Renter Contact Pass is required for up to 3 distinct listing contacts.";
+    note.textContent = "The Landlord Contact Pass unlocks renter contact details in your incoming enquiries. It is separate from Listing Premium, which is purchased per property.";
     $("passBody").appendChild(note);
   }
   if(info.active){
-    var usage = await sb.rpc("my_contact_usage");
-    if(!usage.error){
-      var used = Math.max(0, Number(usage.data) || 0);
+    if(accountRole === "landlord"){
       var line = document.createElement("p");
       line.className = "passfine";
-      line.textContent = "This pass unlocks up to 3 different listing contact details per pass period. Used: " + Math.min(used, 3) + "/3.";
+      line.textContent = "Your Landlord Contact Pass is active. You can open and read incoming renter enquiries while it remains active.";
       $("passBody").appendChild(line);
-      if(used >= 3){
-        var more = document.createElement("a");
-        more.href = "contact.html?topic=premium-upgrade";
-        more.textContent = "Contact us for a bigger premium offer";
-        $("passBody").appendChild(more);
+    }else{
+      var usage = await sb.rpc("my_contact_usage");
+      if(!usage.error){
+        var used = Math.max(0, Number(usage.data) || 0);
+        var line = document.createElement("p");
+        line.className = "passfine";
+        line.textContent = "This pass unlocks up to 3 different listing contact details per pass period. Used: " + Math.min(used, 3) + "/3.";
+        $("passBody").appendChild(line);
+        if(used >= 3){
+          var more = document.createElement("a");
+          more.href = "contact.html?topic=premium-upgrade";
+          more.textContent = "Contact us for a bigger premium offer";
+          $("passBody").appendChild(more);
+        }
       }
     }
-  } else {
+  }else{
     $("passBody").appendChild(passBox(function(){ location.reload(); }));
   }
 }
 
 
-/* Annual Landlord Premium checkout ($35 USD / 365 days, non-recurring). */
-var landlordPayPalSdkPromise = null;
-var landlordPaymentUiReady = false;
-var landlordCheckoutConfig = null;
-
-function landlordPremiumNote(message, kind){
-  var el = $("landlordPremiumNotice");
-  if(!el) return;
-  el.textContent = message || "";
-  el.className = "note" + (kind ? " " + kind : "");
-}
-function landlordCheckoutNote(message, kind){
-  var el = $("landlordCheckoutMessage");
-  if(!el) return;
-  el.textContent = message || "";
-  el.className = "note" + (kind ? " " + kind : "");
-}
-function landlordCardOptionNote(message){
-  var el = $("landlordCardOptionMessage");
-  if(el) el.textContent = message || "";
-}
-function openLandlordCheckout(){
-  var modal = $("landlordCheckoutModal");
-  if(!modal) return;
-  modal.classList.remove("hide");
-  document.body.style.overflow = "hidden";
-  $("landlordCloseCheckout").focus();
-  if(!landlordPaymentUiReady) initialiseLandlordCheckout();
-}
-function closeLandlordCheckout(){
-  var modal = $("landlordCheckoutModal");
-  if(!modal) return;
-  modal.classList.add("hide");
-  document.body.style.overflow = "";
-  $("landlordOpenCheckout").focus();
-}
-function loadLandlordPayPalSdk(config){
-  if(landlordPayPalSdkPromise) return landlordPayPalSdkPromise;
-  if(window.paypal && typeof window.paypal.Buttons === "function"){
-    landlordPayPalSdkPromise = Promise.resolve();
-    return landlordPayPalSdkPromise;
-  }
-  landlordPayPalSdkPromise = new Promise(function(resolve,reject){
-    var existing = document.querySelector('script[data-rh-landlord-paypal="1"]');
-    if(existing) existing.remove();
-    var script = document.createElement("script");
-    script.dataset.rhLandlordPaypal = "1";
-    var params = "client-id=" + encodeURIComponent(config.client_id) +
-      "&components=buttons&enable-funding=card&currency=USD&intent=capture&locale=en_US";
-    if(config.environment !== "live") params += "&buyer-country=US";
-    script.src = "https://www.paypal.com/sdk/js?" + params;
-    script.async = true;
-    script.onload = function(){
-      if(window.paypal && typeof window.paypal.Buttons === "function") resolve();
-      else reject(new Error("PayPal checkout buttons did not initialize."));
-    };
-    script.onerror = function(){
-      landlordPayPalSdkPromise = null;
-      reject(new Error("PayPal checkout could not load. Please check your connection and try again."));
-    };
-    document.head.appendChild(script);
-  });
-  return landlordPayPalSdkPromise;
-}
-async function landlordCreateOrder(){
-  landlordCheckoutNote("Preparing your secure payment...");
-  var result = await sb.functions.invoke("paypal-landlord-premium", {body:{action:"create"}});
-  if(result.error || !result.data || !result.data.id){
-    var message = result.data && result.data.error ? result.data.error : (result.error && result.error.message) || "Could not create the PayPal order. Please try again.";
-    landlordCheckoutNote(message, "err");
-    throw new Error(message);
-  }
-  landlordCheckoutNote("");
-  return result.data.id;
-}
-async function landlordCaptureAndActivate(data){
-  var orderID = data && data.orderID;
-  if(!orderID) throw new Error("PayPal did not return a payment order ID.");
-  landlordCheckoutNote("Payment approved. Verifying your payment and activating Premium...");
-  var result = await sb.functions.invoke("paypal-landlord-premium", {body:{action:"capture",orderID:orderID}});
-  if(result.error || !result.data || result.data.ok !== true){
-    var message = result.data && result.data.error ? result.data.error : "Payment verification is still pending. Contact support with PayPal order ID: " + orderID;
-    landlordCheckoutNote(message, "err");
-    throw new Error(message);
-  }
-  var expiry = result.data.expires_at ? new Date(result.data.expires_at).toLocaleDateString("en-US", {year:"numeric",month:"long",day:"numeric"}) : "one year from today";
-  landlordPremiumNote("Payment successful! Your Landlord Premium is active until " + expiry + ".", "ok");
-  if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful", "PayPal confirmed your Landlord Premium and it is active until " + expiry + ".");
-  $("landlordPremiumStatus").textContent = "Your Landlord Premium is active until " + expiry + ".";
-  $("landlordPremiumStatus").className = "passfine";
-  $("landlordPremiumCheckout").classList.add("hide");
-  closeLandlordCheckout();
-  landlordPaymentUiReady = false;
-  landlordPayPalSdkPromise = null;
-  setTimeout(function(){ showLandlordPremium(); }, 800);
-  return result.data;
-}
-function landlordButtonCallbacks(){
-  return {
-    style:{layout:"vertical",shape:"rect",height:48,label:"pay"},
-    createOrder:landlordCreateOrder,
-    onApprove:landlordCaptureAndActivate,
-    onCancel:function(){
-      landlordCheckoutNote("Payment was canceled. You can choose a payment method and try again.");
-    },
-    onError:function(error){
-      console.error("PayPal checkout button error:",error);
-      landlordCheckoutNote("PayPal could not complete checkout. Please try again or contact support.","err");
-    }
-  };
-}
-async function landlordRenderPaymentButtons(){
-  if(!window.paypal || typeof window.paypal.Buttons !== "function") {
-    throw new Error("Card checkout could not initialize.");
-  }
-
-  var cardSlot=$("landlordCardButton");
-  cardSlot.replaceChildren();
-  landlordCardOptionNote("Checking card checkout availability...");
-
-  var cardButton=window.paypal.Buttons(Object.assign(
-    landlordButtonCallbacks(),
-    {fundingSource:window.paypal.FUNDING.CARD,style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}}
-  ));
-  if(cardButton.isEligible()){
-    await cardButton.render("#landlordCardButton");
-    landlordCardOptionNote("Card payments are securely processed by PayPal.");
-  }else{
-    landlordCardOptionNote("PayPal is not offering guest card checkout for this buyer and merchant combination. In live checkout, US buyers are checked using their real location; in Sandbox, the checkout is configured to simulate a US buyer.");
-    cardSlot.textContent="Debit/Credit Card checkout is not currently eligible.";
-  }
-}
-async function initialiseLandlordCheckout(){
-  landlordCheckoutNote("Loading secure checkout options...");
-  landlordCardOptionNote("");
-  try{
-    var cfgResult = await sb.functions.invoke("paypal-landlord-premium", {body:{action:"config"}});
-    var cfg = cfgResult.data || {};
-    if(cfgResult.error || !cfg.ready || !cfg.client_id){
-      var message = cfg.error || "PayPal is not configured yet. Please contact support.";
-      landlordCheckoutNote(message, "err");
-      return;
-    }
-    landlordCheckoutConfig = cfg;
-    await loadLandlordPayPalSdk(cfg);
-    await landlordRenderPaymentButtons();
-    landlordPaymentUiReady = true;
-    landlordCheckoutNote("");
-  }catch(error){
-    console.error("Landlord checkout initialization error:", error);
-    landlordCheckoutNote(friendly(error), "err");
-  }
-}
-
-/* Open and close the same-page checkout dialog. */
-$("landlordOpenCheckout").onclick = openLandlordCheckout;
-$("landlordCloseCheckout").onclick = closeLandlordCheckout;
-$("landlordCheckoutModal").addEventListener("click", function(event){
-  if(event.target === $("landlordCheckoutModal")) closeLandlordCheckout();
-});
-document.addEventListener("keydown", function(event){
-  if(event.key === "Escape" && !$("landlordCheckoutModal").classList.contains("hide")) closeLandlordCheckout();
-});
-
-
-async function showLandlordPremium(){
-  var status = $("landlordPremiumStatus");
-  var checkout = $("landlordPremiumCheckout");
-  if(!status || !checkout || !user) return;
-  status.textContent = "Checking your Landlord Premium status...";
-  checkout.classList.add("hide");
-  landlordPremiumNote("");
-
-  try{
-    var current = await sb.from("landlord_subscriptions")
-      .select("id,status,current_period_end,subscription_plans!inner(slug,billing_interval)")
-      .eq("landlord_id", user.id)
-      .eq("subscription_plans.slug", "landlord-premium-yearly")
-      .in("status", ["active","trialing"])
-      .order("current_period_start", {ascending:false})
-      .limit(1)
-      .maybeSingle();
-    if(current.error) throw current.error;
-    var active = current.data && (!current.data.current_period_end || new Date(current.data.current_period_end).getTime() > Date.now());
-    if(active){
-      status.textContent = "Your Landlord Premium is active until " + new Date(current.data.current_period_end).toLocaleDateString("en-US", {year:"numeric",month:"long",day:"numeric"}) + ". Your plan does not renew automatically.";
-      status.className = "passfine";
-      return;
-    }
-    status.textContent = "Landlord Premium gives your rental business more visibility for one year.";
-    status.className = "passfine";
-    checkout.classList.remove("hide");
-  }catch(error){
-    console.error("Landlord Premium status error:", error);
-    status.textContent = "Could not load Landlord Premium status. Refresh the page to try again.";
-    landlordPremiumNote(friendly(error), "err");
-  }
-}
+/* Account-wide Landlord Premium checkout has been retired. Listing Premium is managed per property in My Listings. */
 
 /* Profile */
 $("eProfile").onclick = function(){ $("name").value = prof.full_name; $("phone").value = prof.phone; edit("profile", true); $("name").focus(); };
