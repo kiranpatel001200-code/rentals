@@ -487,8 +487,9 @@ $("publish").onclick = async function(){
     return;
   }
   var failed = await uploadPhotos(id, 0, true);
-  finish("Your listing is live!", "Renters can now find it in Rentals. You can edit, pause or delete it any time from My listings.", failed, id);
-  /* Listing Premium is offered on My Listings and is separate from the Renter Contact Pass. */
+  finish("Your listing is live!", "Renters can now find it in city searches. Listing Premium is optional and can be purchased per property. You will be taken to My Listings shortly.", failed, id);
+  /* Open the single per-listing Premium offer after the publish confirmation. Closing it never changes listing visibility. */
+  setTimeout(function(){ location.href = "my-listings.html?promote=" + encodeURIComponent(id); }, 1200);
 };
 
 function renderExisting(){
