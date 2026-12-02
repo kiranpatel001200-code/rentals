@@ -162,14 +162,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
       <div><h2 id="listingPremiumTitle">Promote your listing</h2><p class="sub" id="listingPremiumProperty">Make your property stand out in matching rental searches.</p></div>
       <button type="button" class="rh-lp-close" id="listingPremiumClose" aria-label="Close checkout">×</button>
     </div>
-    <div class="rh-lp-price"><strong>$35.00 USD</strong><div>Per listing · 365 days · One-time payment · No automatic renewal</div></div>
-    <p class="sub">Premium placement helps renters discover your live listing. This is separate from the Renter Contact Pass, and you do not need to switch account mode.</p>
-    <label class="rh-lp-consent"><input type="checkbox" id="listingPremiumConsent"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and understand that Listing Premium is a one-time, non-recurring digital promotion for 365 days.</span></label>
+    <div class="rh-lp-price"><strong>$35.00 USD</strong><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
+    <p class="sub">Your listing stays live and searchable by city without Premium. Premium adds featured visibility in matching searches and lets you edit this listing while its 7-month Premium period is active.</p>
+    <label class="rh-lp-consent"><input type="checkbox" id="listingPremiumConsent"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. This one-time purchase is for this listing only and is valid for 7 months.</span></label>
     <div class="rh-lp-choices">
-      <section class="rh-lp-choice"><h3>Pay with PayPal</h3><div id="listingPremiumPaypalButton"></div></section>
-      <section class="rh-lp-choice"><h3>Debit or credit card</h3><div id="listingPremiumCardButton"></div><p id="listingPremiumCardMessage" class="rh-lp-note"></p></section>
+      <section class="rh-lp-choice"><h3>Pay with Debit or Credit Card</h3><div id="listingPremiumCardButton"></div><p id="listingPremiumCardMessage" class="rh-lp-note"></p></section>
     </div>
-    <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Tick the box above to enable secure PayPal checkout.</p>
+    <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Tick the box above to enable secure card checkout through PayPal.</p>
   </div>
 </div>
 </div>
@@ -211,7 +210,7 @@ var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_p
 var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 var uid = null;
-var listingPremiumConfig = null, listingPremiumCurrentId = null, listingPremiumSdkPromise = null, listingPremiumRendered = false;
+var listingPremiumConfig = null, listingPremiumCurrentId = null, listingPremiumSdkPromise = null, listingPremiumRendered = false, listingPremiumEditAfter = false, activePremiumIds = new Set();
 var STATUS = {
   pending: ["In review", "pend", "Our team is looking at it. Only you can see it for now."],
   approved: ["Live", "live", "Everyone can find it in Rentals."],
@@ -227,11 +226,10 @@ async function setStatus(id, status, title){
   say("Saving...");
   var r = await sb.from("listings").update({ status: status }).eq("id", id);
   if(r.error){ say(r.error.message, "err"); return; }
-  say(status === "inactive" ? "Listing paused." : status === "approved" ? "Your listing is live." : "Sent for review.", "ok"); load();
-  if(status === "approved"){
-    var current = await sb.from("listings").select("premium_priority,premium_priority_until").eq("id",id).maybeSingle();
-    var alreadyPremium = !current.error && current.data && current.data.premium_priority && (!current.data.premium_priority_until || new Date(current.data.premium_priority_until).getTime() > Date.now());
-    if(!alreadyPremium){ setTimeout(function(){ openListingPremium(id,title||"Your listing"); }, 600); }
+  say(status === "inactive" ? "Listing paused." : status === "approved" ? "Your listing is live." : "Sent for review.", "ok");
+  await load();
+  if(status === "approved" && !activePremiumIds.has(id)){
+    setTimeout(function(){ openListingPremium(id,title||"Your listing"); }, 600);
   }
 }
 async function remove(l){
@@ -265,13 +263,22 @@ function item(l){
   if(note){ b.appendChild(el("div", "note3", note)); }
   var a = el("div", "acts");
   a.appendChild(link("Preview", "listing.html?id=" + encodeURIComponent(l.id)));
-  a.appendChild(link("Edit", "create-listing.html?edit=" + encodeURIComponent(l.id)));
-  var premiumActive = !!(l.premium_priority && (!l.premium_priority_until || new Date(l.premium_priority_until).getTime() > Date.now()));
-  if(premiumActive){ top.appendChild(el("span", "premium-status", "★ Premium active")); }
+  var premiumActive = activePremiumIds.has(l.id);
+  if(premiumActive){
+    a.appendChild(link("Edit", "create-listing.html?edit=" + encodeURIComponent(l.id)));
+    top.appendChild(el("span", "premium-status", "★ Premium active"));
+  }else{
+    a.appendChild(link("Unlock Premium to edit", "my-listings.html?edit=" + encodeURIComponent(l.id)));
+  }
   if(l.status === "approved"){
     a.appendChild(act("Pause", function(){ setStatus(l.id, "inactive"); }));
-    if(premiumActive){ if(l.premium_priority_until) b.appendChild(el("div","note3","Premium priority until "+new Date(l.premium_priority_until).toLocaleDateString("en-US")+". Account-level Premium or an admin featured listing may have no expiry.")); }
-    else { a.appendChild(act("★ Get Listing Premium · $35/year", function(){ openListingPremium(l.id,l.title); })); }
+    if(premiumActive){
+      var paidUntil = null;
+      if(l.premium_priority_until) paidUntil = new Date(l.premium_priority_until).toLocaleDateString("en-US");
+      if(paidUntil) b.appendChild(el("div","note3","Listing Premium active until "+paidUntil+"."));
+    }else{
+      a.appendChild(act("★ Get Listing Premium · $35 / 7 months", function(){ openListingPremium(l.id,l.title); }));
+    }
   }
   if(l.status === "inactive" || l.status === "draft"){ a.appendChild(act("Make it live", function(){ setStatus(l.id, "approved", l.title); })); }
   if(l.status === "rejected"){ a.appendChild(act("Request review", function(){ setStatus(l.id, "pending"); })); }
@@ -301,6 +308,9 @@ function deletedItem(l){
 }
 async function load(){
   var r = await sb.from("listings").select("id,title,status,street_address,city,state,zip_code,monthly_rent,rejection_reason,deleted_at,premium_priority,premium_priority_until,listing_images(url,is_primary,display_order)").eq("landlord_id", uid).order("created_at", { ascending: false });
+  var premiumResult = await sb.rpc("my_active_listing_premium_ids");
+  if(premiumResult.error){ say("Could not verify which listings have active Premium. Please refresh and try again.", "err"); return; }
+  activePremiumIds = new Set((premiumResult.data || []).map(function(row){ return row.listing_id; }));
   var list = $("list"), deletedList = $("deletedList");
   list.textContent = ""; deletedList.textContent = "";
   if(r.error){ say("Could not load your listings. Please try again.", "err"); return; }
@@ -312,12 +322,19 @@ async function load(){
   else { active.forEach(function(l){ list.appendChild(item(l)); }); }
   if(!deleted.length){ deletedList.appendChild(el("p", "empty", "Your Recently Deleted folder is empty. Listings you remove will appear here.")); }
   else { deleted.forEach(function(l){ deletedList.appendChild(deletedItem(l)); }); }
-  var promoteId = new URLSearchParams(location.search).get("promote");
-  if(promoteId){
-    var selected = active.find(function(l){ return l.id === promoteId; });
-    if(selected && selected.status === "approved" && !(selected.premium_priority && (!selected.premium_priority_until || new Date(selected.premium_priority_until).getTime() > Date.now()))){
-      openListingPremium(selected.id, selected.title);
-      history.replaceState(null, "", location.pathname);
+  var params = new URLSearchParams(location.search);
+  var editId = params.get("edit");
+  var promoteId = params.get("promote");
+  var selectedId = editId || promoteId;
+  if(selectedId){
+    var selected = active.find(function(l){ return l.id === selectedId; });
+    history.replaceState(null, "", location.pathname);
+    if(selected){
+      if(activePremiumIds.has(selected.id)){
+        if(editId) location.replace("create-listing.html?edit=" + encodeURIComponent(selected.id));
+      }else if(selected.status === "approved" || selected.status === "inactive"){
+        openListingPremium(selected.id, selected.title, {editAfter: !!editId});
+      }
     }
   }
 }
@@ -327,13 +344,14 @@ function listingPremiumNote(text,kind){
 function closeListingPremium(){
   $("listingPremiumModal").classList.add("hide");
   document.body.style.overflow="";
-  listingPremiumCurrentId=null;listingPremiumRendered=false;
-  $("listingPremiumPaypalButton").replaceChildren();
+  listingPremiumCurrentId=null;
+  listingPremiumRendered=false;
+  listingPremiumEditAfter=false;
   $("listingPremiumCardButton").replaceChildren();
 }
 async function listingPremiumCreateOrder(){
   if(!$("listingPremiumConsent").checked) throw new Error("Please agree to the Terms of Service first.");
-  listingPremiumNote("Preparing your secure PayPal payment...");
+  listingPremiumNote("Preparing your secure card payment...");
   var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"create",listing_id:listingPremiumCurrentId}});
   if(r.error||!r.data||!r.data.id){
     var m=r.data&&r.data.error||r.error&&r.error.message||"Could not create the PayPal order.";
@@ -350,10 +368,20 @@ async function listingPremiumCapture(data){
     var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
     listingPremiumNote(m,"err");throw new Error(m);
   }
-  var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"365 days from today";
-  listingPremiumNote("Payment successful! This listing has Premium priority until "+expiry+".","ok");
-  if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful", "PayPal confirmed Listing Premium for this property until " + expiry + ".");
-  setTimeout(function(){closeListingPremium();say("Listing Premium is active until "+expiry+".","ok");load();},1200);
+  var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
+  var editAfter = listingPremiumEditAfter;
+  var paidListingId = listingPremiumCurrentId;
+  listingPremiumNote("Payment successful! This listing has Premium and editing access until "+expiry+".","ok");
+  if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful", "PayPal confirmed 7 months of Listing Premium for this property, until " + expiry + ".");
+  setTimeout(function(){
+    closeListingPremium();
+    if(editAfter && paidListingId){
+      location.href="create-listing.html?edit="+encodeURIComponent(paidListingId);
+    }else{
+      say("Listing Premium is active until "+expiry+".","ok");
+      load();
+    }
+  },900);
   return r.data;
 }
 function listingPremiumCallbacks(){
@@ -370,23 +398,24 @@ function listingPremiumCallbacks(){
   };
 }
 async function renderListingPremiumButtons(){
-  if(!window.paypal||typeof window.paypal.Buttons!=="function") throw new Error("PayPal checkout is not ready.");
-  $("listingPremiumPaypalButton").replaceChildren();
+  if(!window.paypal||typeof window.paypal.Buttons!=="function") throw new Error("PayPal card checkout is not ready.");
   $("listingPremiumCardButton").replaceChildren();
   $("listingPremiumCardMessage").textContent="Checking card checkout availability...";
-  var paypalButton=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{fundingSource:window.paypal.FUNDING.PAYPAL}));
-  if(paypalButton.isEligible()) await paypalButton.render("#listingPremiumPaypalButton");
-  else $("listingPremiumPaypalButton").textContent="PayPal wallet is not available for this buyer.";
-  var cardButton=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{fundingSource:window.paypal.FUNDING.CARD,style:{layout:"vertical",shape:"rect",height:45,label:"pay",color:"black"}}));
+  var cardButton=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
+    fundingSource:window.paypal.FUNDING.CARD,
+    style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}
+  }));
   if(cardButton.isEligible()){
     await cardButton.render("#listingPremiumCardButton");
-    $("listingPremiumCardMessage").textContent="Card details are processed securely by PayPal.";
-  }else $("listingPremiumCardMessage").textContent="PayPal guest card checkout is not available for this buyer and merchant account. You can still use the PayPal option when offered.";
+    $("listingPremiumCardMessage").textContent="Card payments are securely processed by PayPal.";
+  }else{
+    $("listingPremiumCardMessage").textContent="Debit or credit card checkout is not available for this buyer and merchant account right now.";
+  }
   listingPremiumRendered=true;
 }
 async function initializeListingPremiumCheckout(){
   try{
-    listingPremiumNote("Loading secure PayPal checkout...");
+    listingPremiumNote("Loading secure card checkout...");
     if(!listingPremiumConfig){
       var q=await sb.functions.invoke("paypal-listing-premium",{body:{action:"config"}});
       if(q.error||!q.data) throw new Error(q.data&&q.data.error||q.error&&q.error.message||"Could not load Listing Premium settings.");
@@ -398,7 +427,7 @@ async function initializeListingPremiumCheckout(){
         if(window.paypal&&typeof window.paypal.Buttons==="function"){resolve();return;}
         var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
         var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
-        var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&currency=USD&intent=capture&locale=en_US";
+        var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&disable-funding=paypal&currency=USD&intent=capture&locale=en_US";
         if(listingPremiumConfig.environment!=="live")params+="&buyer-country=US";
         s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
         s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
@@ -411,15 +440,17 @@ async function initializeListingPremiumCheckout(){
     else listingPremiumNote("Tick the box above to enable secure PayPal checkout.");
   }catch(e){listingPremiumNote(e.message||"Could not initialize payment checkout.","err");}
 }
-function openListingPremium(id,title){
-  listingPremiumCurrentId=id;listingPremiumRendered=false;
-  $("listingPremiumProperty").textContent=title+" · One-time payment · No automatic renewal";
+function openListingPremium(id,title,options){
+  listingPremiumCurrentId=id;
+  listingPremiumRendered=false;
+  listingPremiumEditAfter=!!(options&&options.editAfter);
+  $("listingPremiumProperty").textContent=title+" · $35 USD · 7 months · One-time payment";
   $("listingPremiumConsent").checked=false;
-  $("listingPremiumPaypalButton").replaceChildren();
   $("listingPremiumCardButton").replaceChildren();
   $("listingPremiumCardMessage").textContent="";
-  $("listingPremiumModal").classList.remove("hide");document.body.style.overflow="hidden";
-  listingPremiumNote("Tick the box above to enable secure PayPal checkout.");
+  $("listingPremiumModal").classList.remove("hide");
+  document.body.style.overflow="hidden";
+  listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");
   initializeListingPremiumCheckout();
 }
 $("listingPremiumClose").addEventListener("click",closeListingPremium);
@@ -427,7 +458,7 @@ $("listingPremiumModal").addEventListener("click",function(e){if(e.target===$("l
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("listingPremiumModal").classList.contains("hide"))closeListingPremium();});
 $("listingPremiumConsent").addEventListener("change",function(){
   if(this.checked&&listingPremiumConfig&&listingPremiumConfig.ready) initializeListingPremiumCheckout();
-  else if(!this.checked){$("listingPremiumPaypalButton").replaceChildren();$("listingPremiumCardButton").replaceChildren();listingPremiumRendered=false;listingPremiumNote("Tick the box above to enable secure PayPal checkout.");}
+  else if(!this.checked){$("listingPremiumCardButton").replaceChildren();listingPremiumRendered=false;listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");}
 });
 
 async function init(){
