@@ -15,7 +15,7 @@
     return {
       title: "Renter Premium",
       price: price,
-      sub: price + " USD for 1 year · one-time payment · no automatic renewal",
+      sub: price + " USD for 7 months · one-time payment · no automatic renewal",
       items: [
         ["\uD83D\uDD13", "Unlock up to 3 listing contacts", "Get the landlord's phone, email and WhatsApp details when provided, for 3 different approved rental listings. These are 3 contact leads, not 3 messages."],
         ["\uD83D\u267B", "Reopen the same listing anytime", "Opening one of your 3 unlocked listings again does not use another contact slot."],
@@ -31,8 +31,8 @@
      PLACEHOLDER TEXT: keep only what you really offer to landlords, and change the rest. */
   function LANDLORD(){
     return {
-      title: "Landlord Premium",
-      sub: "$35 USD for 1 year · one-time payment · no automatic renewal",
+      title: "Listing Premium",
+      sub: "$35 USD per listing for 7 months · one-time payment · no automatic renewal",
       items: [
         ["\\u2709", "Verified email renter enquiry", "Receive enquiries from renters using email-verified RenterHere accounts."],
         ["\\uD83D\\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
@@ -162,7 +162,7 @@
       li.appendChild(txt); parts.list.appendChild(li);
     });
     if(mode === "landlord"){
-      parts.foot.appendChild(st.loggedIn ? cta("account.html?checkout=landlord#cLandlordPremium", "Continue to Landlord Premium checkout — $35/year") : cta("login.html?next=account.html%3Fcheckout%3Dlandlord%23cLandlordPremium", "Log in to get Landlord Premium"));
+      parts.foot.appendChild(st.loggedIn ? cta("my-listings.html", "Open My Listings to get Listing Premium") : cta("login.html?next=my-listings.html", "Log in to manage your listings"));
     } else if(!st.loggedIn){
       parts.foot.appendChild(cta("login.html?next=account.html", "Log in or sign up"));
     } else if(st.pass && st.pass.active){
