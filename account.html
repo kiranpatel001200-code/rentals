@@ -233,12 +233,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <div class="head"><h2>Admin</h2><a href="admin.html" style="background:var(--blue);color:#fff;text-decoration:none;font-weight:600;padding:10px 20px;border-radius:10px">Open admin</a></div>
 </section>
 
-<section class="card hide" id="cLandlordPremium">
-<div class="head"><h2>Listing Premium</h2></div>
-<p class="passfine">Each property has its own optional Listing Premium: $35 USD for 7 months. Your standard listing remains live and searchable by city without Premium. Premium adds featured visibility in matching searches and unlocks editing for that specific listing while active.</p>
-<a class="main" href="my-listings.html" style="display:inline-block;text-decoration:none;margin-top:10px">Open My Listings</a>
-</section>
-
 <section class="card" id="cPassCard">
 <div class="head"><h2 id="passHeading">Renter Premium</h2></div>
 <p class="row" id="passStatus" style="margin:8px 0 0">Loading...</p>
@@ -352,7 +346,6 @@ async function init(){
   var isRenterMode = accountRole === "renter";
   var isLandlordMode = accountRole === "landlord";
   $("cPassCard").classList.toggle("hide", !(isRenterMode || isLandlordMode));
-  $("cLandlordPremium").classList.toggle("hide", !isLandlordMode);
   if(isLandlordMode){ $("passHeading").textContent = "Landlord Contact Pass"; }
   if(role === "admin"){ $("cAdmin").classList.remove("hide"); }
   $("page").classList.remove("hide");
