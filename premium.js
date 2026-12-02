@@ -93,18 +93,7 @@
       var p = await c.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
       st.role = p.data && p.data.role ? p.data.role : "renter";
       if(st.role === "landlord") st.passPrice = "$17.99";
-      /* Listing Premium is purchased separately for each property in My Listings. */        var landlordPlan = await c.from("subscription_plans").select("id").eq("slug", "landlord-premium-yearly").maybeSingle();
-        if(!landlordPlan.error && landlordPlan.data && landlordPlan.data.id){
-          var landlordSub = await c.from("landlord_subscriptions")
-            .select("id,current_period_end")
-            .eq("landlord_id", session.user.id)
-            .eq("plan_id", landlordPlan.data.id)
-            .in("status", ["active", "trialing"])
-            .or("current_period_end.is.null,current_period_end.gt." + new Date().toISOString())
-            .limit(1);
-          st.landlordPremiumActive = !landlordSub.error && Array.isArray(landlordSub.data) && landlordSub.data.length > 0;
-        }
-      }catch(e){}
+      /* Listing Premium is purchased separately for each property in My Listings. */
       /* Keep the popup responsive: prices are configured in this file and the
          payment screen confirms the authoritative price before checkout. */
       if(st.role === "renter" && typeof window.passInfo === "function"){
