@@ -325,7 +325,7 @@ async function users(box){
     var p = pass[u.id], active = p && (!p.expires_at || new Date(p.expires_at) > new Date());
     d.appendChild(el("div", "meta", active ? "Contact Pass: active " + (p.expires_at ? "until " + when(p.expires_at) : "(no end date)") : "Contact Pass: none"));
     var a = el("div", "acts");
-    a.appendChild(btn("Give 1 year", function(){ grant(u, 365); })); a.appendChild(btn("Give no end date", function(){ grant(u, 0); }));
+    a.appendChild(btn("Give 7 months", function(){ grant(u, 210); })); a.appendChild(btn("Give no end date", function(){ grant(u, 0); }));
     if(p){ a.appendChild(btn("Remove pass", async function(){ var x = await sb.from("contact_passes").delete().eq("user_id", u.id); if(x.error){ say(x.error.message, "err"); } else { say("Pass removed.", "ok"); render(); } }, "del")); }
     if(u.role !== "admin"){
       if(u.is_banned){ a.appendChild(btn("Unblock", async function(){ var x = await sb.from("blocked_users").delete().eq("email", String(u.email).toLowerCase()); if(x.error){ say(x.error.message, "err"); } else { say("User unblocked. Their listings stay taken down until you review and make them live again.", "ok"); render(); } })); }
@@ -469,7 +469,7 @@ async function premiumListings(box){
   var freeActive=Object.keys(grants).filter(function(id){return grants[id].expires_at&&new Date(grants[id].expires_at)>new Date();}).length;
   var stats=el("div","stats");
   [[rows.length,"Listings"],[active.length,"Premium priority"],[paidActive,"Paid promotions"],[freeActive,"Free test grants"]].forEach(function(x){var d=el("div","stat");d.appendChild(el("b","",""+x[0]));d.appendChild(el("span","",x[1]));stats.appendChild(d);});box.appendChild(stats);
-  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 365-day PayPal purchase for each listing. Free test grants are separate and never create or change a PayPal payment record."));
+  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 7-month PayPal purchase for each listing. Free test grants are separate and never create or change a PayPal payment record."));
   if(!rows.length){box.appendChild(el("p","empty","No matching listings."));return;}
   rows.forEach(function(l){
     var d=el("div","it"),p=owners[l.landlord_id]||{},g=grants[l.id],gActive=!!(g&&new Date(g.expires_at)>new Date()),orders=paidByListing[l.id]||[];
@@ -502,7 +502,7 @@ async function premiumListings(box){
       if(gActive){
         acts.appendChild(btn("Remove free Premium",async function(){if(!window.confirm("Remove the free test Premium grant? Paid Premium and account-level Premium will remain unchanged."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:false,p_days:30});if(x.error){say(x.error.message,"err");return;}say("Free test grant removed. Any separate paid promotion remains intact.","ok");render();},"del"));
       }else if(!isActive){
-        acts.appendChild(btn("Grant free Premium",async function(){var raw=window.prompt("How many days should this free test Premium grant last? Enter 1–365 days.","30");if(raw===null)return;var days=Number(raw);if(!Number.isInteger(days)||days<1||days>365){say("Enter a whole number from 1 to 365.","err");return;}if(!window.confirm("Grant free Premium to this listing for "+days+" days? No PayPal payment will be recorded."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:true,p_days:days});if(x.error){say(x.error.message,"err");return;}say("Free test Premium granted until "+new Date(x.data).toLocaleString()+".","ok");render();}));
+        acts.appendChild(btn("Grant free Premium",async function(){var raw=window.prompt("How many days should this free test Premium grant last? Enter 1–210 days.","30");if(raw===null)return;var days=Number(raw);if(!Number.isInteger(days)||days<1||days>210){say("Enter a whole number from 1 to 365.","err");return;}if(!window.confirm("Grant free Premium to this listing for "+days+" days? No PayPal payment will be recorded."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:true,p_days:days});if(x.error){say(x.error.message,"err");return;}say("Free test Premium granted until "+new Date(x.data).toLocaleString()+".","ok");render();}));
       }
     }
     d.appendChild(acts);box.appendChild(d);
