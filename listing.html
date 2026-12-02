@@ -398,7 +398,10 @@ async function init(){
     if(l.status === "rejected" && l.rejection_reason){ msg += " Reason: " + l.rejection_reason; }
     bar.appendChild(el("span", "", msg));
     if(mine){
-      var e = el("a", "", "Edit listing"); e.href = "create-listing.html?edit=" + encodeURIComponent(l.id); bar.appendChild(e);
+      var premiumAccess = await sb.rpc("my_active_listing_premium_ids");
+      var canEdit = !premiumAccess.error && (premiumAccess.data || []).some(function(x){ return x.listing_id === l.id; });
+      if(canEdit){ var e = el("a", "", "Edit listing"); e.href = "create-listing.html?edit=" + encodeURIComponent(l.id); bar.appendChild(e); }
+      else { var e = el("a", "", "Get Listing Premium to edit"); e.href = "my-listings.html?edit=" + encodeURIComponent(l.id); bar.appendChild(e); }
       var m = el("a", "", "My listings"); m.href = "my-listings.html"; bar.appendChild(m);
     }
   }
