@@ -55,7 +55,7 @@ function passBox(onDone){
     try{
       var quote = await passCall({ action: "config" });
       if(quote && quote.price){ PASS.price = "$" + Number(quote.price).toFixed(2); }
-      if(quote && quote.days){ PASS.term = "one payment, valid for " + Number(quote.days) + " days"; }
+      if(quote && quote.days){ PASS.term = Number(quote.days) === 210 ? "one payment, valid for 7 months" : "one payment, valid for " + Number(quote.days) + " days"; }
       if(quote && quote.client_id){ PASS.clientId = quote.client_id; }
       if(quote && quote.environment){ PASS.environment = quote.environment; }
     }catch(e){
