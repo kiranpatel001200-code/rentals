@@ -1,6 +1,6 @@
 /* Contact Pass settings. Keep the price text in sync with the PASS_PRICE / PASS_DAYS secrets of the paypal-pass function.
    Put your PayPal Client ID (it is public, it is safe here) in clientId. Leave it empty to keep payment switched off. */
-var PASS = { price: "$25.00", term: "one payment, valid for 1 year", clientId: "" };
+var PASS = { price: "$25.00", term: "one payment, valid for 7 months", clientId: "" };
 
 function passEl(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function passDate(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }); }
@@ -69,7 +69,7 @@ function passBox(onDone){
 function buildPay(d, onDone, role){
   var price = passEl("p", "pass-plan-price");
   price.appendChild(document.createTextNode(PASS.price + " USD "));
-  price.appendChild(passEl("small", "", "/ year"));
+  price.appendChild(passEl("small", "", "/ 7 months"));
   d.appendChild(price);
   d.appendChild(passEl("p", "pass-plan-intro", "One secure payment for " + PASS.term + ". No automatic renewal. Your Renter Premium access starts after PayPal confirms the payment."));
   var benefits = passEl("ul", "pass-plan-benefits");
@@ -77,7 +77,7 @@ function buildPay(d, onDone, role){
   d.appendChild(benefits);
   d.appendChild(passEl("p", "passfine", "Need more than 3 contact leads? Contact RenterHere about additional access."));
 
-  var continueButton = passEl("button", "main", "Continue to secure checkout — " + PASS.price + "/year");
+  var continueButton = passEl("button", "main", "Continue to secure checkout — " + PASS.price + " / 7 months");
   continueButton.type = "button";
   continueButton.style.cssText = "margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
   d.appendChild(continueButton);
