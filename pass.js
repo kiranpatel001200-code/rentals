@@ -34,7 +34,7 @@ function passBox(onDone){
     var profileResult = session ? await sb.from("profiles").select("role").eq("id", session.user.id).maybeSingle() : null;
     var role = profileResult && profileResult.data ? profileResult.data.role : null;
     if(session && role === "landlord"){
-      d.appendChild(passEl("p", "passfine", "Landlord premium only covers your own landlord features. The Renter Contact Pass is a separate add-on that you can purchase on this account to unlock up to 3 other listings' contact details."));
+      d.appendChild(passEl("p", "passfine", "The Landlord Contact Pass unlocks contact details in renter enquiries sent to your listings. It is separate from per-listing Listing Premium."));
     }
     if(session && role === "admin"){
       d.appendChild(passEl("p", "", "Admin accounts can review listing contacts without purchasing a renter pass."));
@@ -139,7 +139,7 @@ function buildPay(d, onDone, role){
     card.appendChild(cardSlot);
     var cardMessage=passEl("p","rh-card-hint",""); cardMessage.id="renterPassCardMessage"; card.appendChild(cardMessage);
     choices.appendChild(card); dialog.appendChild(choices);
-    dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Contact Pass is separate from Landlord Premium."));
+    dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Contact Pass is separate from Listing Premium."));
     var message=passEl("p","note",""); message.id="renterPassCheckoutMessage"; message.setAttribute("role","status"); message.setAttribute("aria-live","polite");
     dialog.appendChild(message); modal.appendChild(dialog);
     modal.addEventListener("click",function(event){if(event.target===modal) closeModal();});
