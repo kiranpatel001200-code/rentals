@@ -50,7 +50,7 @@ small{color:var(--muted)}
 #msg.ok{color:#0f6b4f}
 ol{padding-left:1.2em;color:var(--muted)}
 ol li{margin-bottom:6px}
-.code{letter-spacing:.4em;font-size:1.4rem;text-align:center}
+.code{letter-spacing:.4em;font-size:1.4rem;text-align:center;font-variant-numeric:tabular-nums}
 .site-footer{background:#0a2e36;color:#c5dcd8;padding:40px 0 26px;margin-top:20px;font-size:.95rem}
 .site-footer .wrap{max-width:1100px}
 .site-footer h3{margin:0 0 10px;color:#fff;font:700 1rem system-ui,sans-serif}
@@ -152,8 +152,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <ol id="cSteps"></ol>
 <div id="cCodeBox" class="hide">
 <label for="cCode">6-digit code</label>
-<input id="cCode" class="code" inputmode="numeric" maxlength="10" autocomplete="one-time-code">
-<button type="button" id="cVerify">Verify and continue</button>
+<input id="cCode" class="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-describedby="cCodeHelp">
+<p id="cCodeHelp" class="google-help">Enter all 6 digits. We’ll verify your email automatically, or select the button below.</p>
+<button type="button" id="cVerify">Verify &amp; Continue</button>
 </div>
 <a id="cGmail" class="btn hide" href="https://mail.google.com/" target="_blank" rel="noopener">Open Gmail</a>
 <button type="button" id="cResend">Send the email again</button>
@@ -238,6 +239,7 @@ var ref = ""; try{ var ru = new URL(document.referrer); if(ru.origin === locatio
 var NEXT = nextFrom(new URLSearchParams(location.search).get("next")) || nextFrom(ref) || "index.html";
 var pendingEmail = "";
 var recovering = false;
+var verifyInFlight = false;
 
 function show(step){
   STEPS.forEach(function(s){ $(s).classList.toggle("hide", s !== step); });
@@ -359,12 +361,14 @@ var checkMode = "signup";
 function openCheck(mode, email, notConfirmed){
   checkMode = mode; pendingEmail = email;
   var signup = mode === "signup";
-  $("cTitle").textContent = signup ? "Confirm your email first" : "Check your email";
-  $("cText").textContent = (signup ? (notConfirmed ? "Your email is not confirmed yet. " : "Your account is created. ") : "") + "We sent an email to " + email + ".";
+  $("cTitle").textContent = signup ? "You’re almost there!" : "Check your email";
+  $("cText").textContent = signup
+    ? (notConfirmed ? "One quick step before you can sign in: enter the 6-digit code we sent to " : "Welcome to RenterHere! We sent a 6-digit code to ") + email + ". Enter it below to verify your email and finish setting up your account."
+    : "We sent an email to " + email + ". Follow the instructions in that message to reset your password.";
   var steps = signup ? [
-    "Open your Gmail (or your email app) and find the email with your 6-digit verification code. Check Spam if you cannot see it.",
-    "Type the 6-digit code below and tap Verify.",
-    "You will be taken back to the page you came from, already logged in."
+    "Check your inbox for an email from RenterHere. If you don’t see it, check your spam or junk folder.",
+    "Enter the 6-digit code below. We’ll verify your email automatically when you enter the last digit.",
+    "Once verified, we’ll sign you in and take you right back to where you started."
   ] : [
     "Open your email and find the password reset email. Check Spam if you cannot see it.",
     "Click the reset link in it.",
@@ -376,6 +380,9 @@ function openCheck(mode, email, notConfirmed){
   $("cBack").classList.toggle("hide", signup && !notConfirmed);
   $("cCodeBox").classList.toggle("hide", !signup);
   $("cCode").value = "";
+  $("cCode").disabled = false;
+  $("cVerify").disabled = false;
+  verifyInFlight = false;
   show("stCheck");
   if(signup){ $("cCode").focus(); }
 }
@@ -388,18 +395,40 @@ $("cResend").onclick = async function(){
 };
 $("cBack").onclick = function(){ show("stLogin"); };
 async function verifyCode(){
-  var token = $("cCode").value.replace(/\D/g, "");
-  if(token.length < 6 || token.length > 10){ say("Enter the full code from your email.", "err"); return; }
-  busy("cVerify", true); say("Checking code...");
-  var res = await sb.auth.verifyOtp({ email: pendingEmail, token: token, type: "signup" });
-  busy("cVerify", false);
-  if(res.error){ say("That code is wrong or has expired. Tap \"Send the email again\" to get a new code.", "err"); return; }
-  say("Email verified. Sending your welcome email...", "ok");
-  try { await sb.functions.invoke("send-welcome-email"); } catch(ignore) {}
-  location.replace(NEXT);
+  if(verifyInFlight) return;
+  var token = $("cCode").value.replace(/\\D/g, "");
+  if(token.length !== 6){ say("Enter all 6 digits from your RenterHere email.", "err"); return; }
+  verifyInFlight = true;
+  busy("cVerify", true);
+  $("cCode").disabled = true;
+  say("Verifying your email...", "ok");
+  try{
+    var res = await sb.auth.verifyOtp({ email: pendingEmail, token: token, type: "signup" });
+    if(res.error){
+      verifyInFlight = false;
+      busy("cVerify", false);
+      $("cCode").disabled = false;
+      say("That code doesn’t look right or may have expired. Check it and try again, or request a new code.", "err");
+      $("cCode").focus();
+      return;
+    }
+    say("You’re verified! Getting your account ready...", "ok");
+    try { await sb.functions.invoke("send-welcome-email"); } catch(ignore) {}
+    location.replace(NEXT);
+  }catch(err){
+    verifyInFlight = false;
+    busy("cVerify", false);
+    $("cCode").disabled = false;
+    say(friendly(err), "err");
+  }
 }
 $("cVerify").onclick = verifyCode;
-$("cCode").oninput = function(){ this.value = this.value.replace(/\D/g, "").slice(0, 10); };
+function handleCodeInput(){
+  this.value = this.value.replace(/\\D/g, "").slice(0, 6);
+  if(this.value.length === 6) verifyCode();
+}
+$("cCode").oninput = handleCodeInput;
+$("cCode").onchange = function(){ if(this.value.replace(/\\D/g, "").length === 6) verifyCode(); };
 $("cCode").onkeydown = function(e){ if(e.key === "Enter"){ e.preventDefault(); verifyCode(); } };
 
 /* Forgot password */
