@@ -396,7 +396,7 @@ $("cResend").onclick = async function(){
 $("cBack").onclick = function(){ show("stLogin"); };
 async function verifyCode(){
   if(verifyInFlight) return;
-  var token = $("cCode").value.replace(/\\D/g, "");
+  var token = $("cCode").value.replace(/\D/g, "");
   if(token.length !== 6){ say("Enter all 6 digits from your RenterHere email.", "err"); return; }
   verifyInFlight = true;
   busy("cVerify", true);
@@ -424,11 +424,11 @@ async function verifyCode(){
 }
 $("cVerify").onclick = verifyCode;
 function handleCodeInput(){
-  this.value = this.value.replace(/\\D/g, "").slice(0, 6);
+  this.value = this.value.replace(/\D/g, "").slice(0, 6);
   if(this.value.length === 6) verifyCode();
 }
 $("cCode").oninput = handleCodeInput;
-$("cCode").onchange = function(){ if(this.value.replace(/\\D/g, "").length === 6) verifyCode(); };
+$("cCode").onchange = function(){ if(this.value.replace(/\D/g, "").length === 6) verifyCode(); };
 $("cCode").onkeydown = function(e){ if(e.key === "Enter"){ e.preventDefault(); verifyCode(); } };
 
 /* Forgot password */
