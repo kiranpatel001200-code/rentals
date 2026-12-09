@@ -337,14 +337,43 @@ $("stSignup").onsubmit = async function(e){
   var p1 = $("sPass").value;
   if(p1.length < 8){ say("Password must be at least 8 characters.", "err"); return; }
   if(p1 !== $("sPass2").value){ say("The two passwords do not match.", "err"); return; }
-  busy("sBtn", true); say("Creating your account...");
-  var res = await sb.auth.signUp({
-    email: email, password: p1,
-    options: {
-      emailRedirectTo: SITE + NEXT,
-      data: { full_name: $("sName").value.trim(), phone: $("sPhone").value.trim() || undefined, role: $("sRole").value }
+  busy("sBtn", true); say("Checking your verification status...");
+  try{
+    var gate = await sb.functions.invoke("signup-otp-guard", {
+      body: { action: "check", email: email }
+    });
+    if(gate.error || !gate.data){
+      busy("sBtn", false);
+      say("We couldn’t check your verification status. Please try again shortly.", "err");
+      return;
     }
-  });
+    if(gate.data.locked){
+      busy("sBtn", false);
+      say("You’ve reached the verification limit. Please come back tomorrow and try again.", "err");
+      $("sEmail").focus();
+      return;
+    }
+  }catch(lockCheckError){
+    busy("sBtn", false);
+    say("We couldn’t check your verification status. Please try again shortly.", "err");
+    return;
+  }
+
+  say("Creating your account...");
+  var res;
+  try{
+    res = await sb.auth.signUp({
+      email: email, password: p1,
+      options: {
+        emailRedirectTo: SITE + NEXT,
+        data: { full_name: $("sName").value.trim(), phone: $("sPhone").value.trim() || undefined, role: $("sRole").value }
+      }
+    });
+  }catch(signupError){
+    busy("sBtn", false);
+    say(friendly(signupError), "err");
+    return;
+  }
   busy("sBtn", false);
   if(res.error){ say(friendly(res.error), "err"); return; }
   if(res.data.user && res.data.user.identities && res.data.user.identities.length === 0){
