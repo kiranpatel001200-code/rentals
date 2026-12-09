@@ -13,7 +13,7 @@
     icon.style.cssText = "display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#e6f6ed;color:#08743c;font-weight:800;font-size:17px";
     var copy = document.createElement("div");
     var heading = document.createElement("strong");
-    heading.textContent = title || "Payment successful";
+    heading.textContent = title === "Payment successful" ? "Thank you! Payment successful" : (title || "Payment successful");
     heading.style.cssText = "display:block;font-size:15px;color:#0e5135;margin-bottom:2px";
     var detailText = document.createElement("span");
     detailText.textContent = detail || "Your PayPal payment has been confirmed.";

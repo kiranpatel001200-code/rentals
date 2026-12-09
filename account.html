@@ -345,11 +345,10 @@ async function init(){
   // A user's other completed purchase remains in its own payment table and Admin history.
   var isRenterMode = accountRole === "renter";
   var isLandlordMode = accountRole === "landlord";
-  $("cPassCard").classList.toggle("hide", !(isRenterMode || isLandlordMode));
-  if(isLandlordMode){ $("passHeading").textContent = "Landlord Contact Pass"; }
+  $("cPassCard").classList.toggle("hide", !isRenterMode);
   if(role === "admin"){ $("cAdmin").classList.remove("hide"); }
   $("page").classList.remove("hide");
-  if(isRenterMode || isLandlordMode){ showPass(); }
+  if(isRenterMode){ showPass(); }
 }
 async function showPass(){
   if(accountRole === "admin"){

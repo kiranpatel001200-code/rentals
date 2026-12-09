@@ -63,6 +63,25 @@
       if(b.data === true){ notFound(); return; }
       try{ localStorage.removeItem("rn_blk"); }catch(e){}
       showPage();
+      /* Landlord reminder: once per browser session, a landlord who has a live listing without active Listing Premium
+         (never paid, or the 7 months ended) is taken to the Listing Premium popup for that listing. */
+      try{
+        var uidNow = s.data.session.user.id, hereNow = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+        var promptKey = "rn_lp_prompt_" + uidNow;
+        if(hereNow !== "login.html" && hereNow !== "create-listing.html" && !sessionStorage.getItem(promptKey)){
+          sessionStorage.setItem(promptKey, "1");
+          var me = await client.from("profiles").select("role").eq("id", uidNow).maybeSingle();
+          if(me.data && me.data.role === "landlord"){
+            var paid = await client.rpc("my_active_listing_premium_ids");
+            var mine = await client.from("listings").select("id").eq("landlord_id", uidNow).is("deleted_at", null).in("status", ["approved", "inactive"]).order("created_at", { ascending: false });
+            if(!paid.error && !mine.error){
+              var paidIds = {}; (paid.data || []).forEach(function(x){ paidIds[x.listing_id] = true; });
+              var unpaid = (mine.data || []).filter(function(x){ return !paidIds[x.id]; })[0];
+              if(unpaid){ location.href = "my-listings.html?promote=" + encodeURIComponent(unpaid.id); return; }
+            }
+          }
+        }
+      }catch(e){}
       if(!nav) return;
       var link = document.createElement("a"); link.href = "messages.html"; link.id = "navMsg"; link.appendChild(document.createTextNode("Messages"));
       var badge = document.createElement("span"); badge.className = "mbadge hide"; link.appendChild(badge);

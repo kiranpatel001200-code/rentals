@@ -34,7 +34,9 @@ function passBox(onDone){
     var profileResult = session ? await sb.from("profiles").select("role").eq("id", session.user.id).maybeSingle() : null;
     var role = profileResult && profileResult.data ? profileResult.data.role : null;
     if(session && role === "landlord"){
-      d.appendChild(passEl("p", "passfine", "The Landlord Contact Pass unlocks contact details in renter enquiries sent to your listings. It is separate from per-listing Listing Premium."));
+      d.appendChild(passEl("p", "passfine", "The Contact Pass is for renter accounts. As a landlord, you get Listing Premium ($35 for 7 months) for each property. It unlocks the enquiries sent to that property."));
+      var lp = passEl("a", "", "Open My Listings"); lp.href = "my-listings.html"; d.appendChild(lp);
+      return;
     }
     if(session && role === "admin"){
       d.appendChild(passEl("p", "", "Admin accounts can review listing contacts without purchasing a renter pass."));

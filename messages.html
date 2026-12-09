@@ -182,10 +182,10 @@ var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_p
 var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function when(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }); }
-function contactLine(label, value, kind){
+function contactLine(label, value, kind, emptyText){
   var d = el("div", "cl"); d.appendChild(el("span", "", label));
   if(value){ var a = el("a", "", value); a.href = (kind === "tel" ? "tel:" : "mailto:") + value; d.appendChild(a); }
-  else { d.appendChild(el("em", "", "Locked. Get a Contact Pass to see it.")); }
+  else { d.appendChild(el("em", "", emptyText || "Locked. Get a Contact Pass to see it.")); }
   return d;
 }
 async function setStatus(id, status){
@@ -212,16 +212,16 @@ function receivedItem(r){
   var vb = el("button", "act viewbtn", r.read_at ? "View message" : "View new message"); vb.type = "button";
   function build(){
     if(r.locked){
-      detail.appendChild(el("p", "lockmsg", "\uD83D\uDD12 Incoming renter contact details are protected. An active Landlord Contact Pass is required to read these enquiries."));
-      var learn = el("a", "act passlearn", "View Landlord Contact Pass");
-      learn.href = "account.html#cPassCard";
+      detail.appendChild(el("p", "lockmsg", "\uD83D\uDD12 This enquiry is locked. Get Listing Premium for this property ($35 for 7 months) to read it and see the renter's contact details."));
+      var learn = el("a", "act passlearn", "Get Listing Premium for this listing");
+      learn.href = "my-listings.html?promote=" + encodeURIComponent(r.listing_id);
       detail.appendChild(learn);
       return;
     }
     detail.appendChild(el("p", "body", r.message));
     var facts = []; if(r.move_in_date){ facts.push("Wants to move in: " + when(r.move_in_date + "T00:00:00")); } if(r.wants_tour){ facts.push("Would like a tour"); }
     if(facts.length){ detail.appendChild(el("div", "meta", facts.join("  \u00B7  "))); }
-    detail.appendChild(contactLine("Email", r.sender_email, "mail")); detail.appendChild(contactLine("Phone", r.sender_phone, "tel"));
+    detail.appendChild(contactLine("Email", r.sender_email, "mail", "Not provided")); detail.appendChild(contactLine("Phone", r.sender_phone, "tel", "Not provided"));
     var a = el("div", "acts");
     if(r.status !== "contacted"){ var b1 = el("button", "act", "Mark as contacted"); b1.type = "button"; b1.onclick = function(){ setStatus(r.id, "contacted"); }; a.appendChild(b1); }
     if(r.status !== "closed"){ var b2 = el("button", "act", "Close"); b2.type = "button"; b2.onclick = function(){ setStatus(r.id, "closed"); }; a.appendChild(b2); }
@@ -232,7 +232,7 @@ function receivedItem(r){
     if(open){ detail.classList.add("hide"); vb.textContent = r.read_at ? "View message" : "View new message"; return; }
     if(!built){ built = true; build(); }
     detail.classList.remove("hide"); vb.textContent = "Hide message";
-    /* The message becomes "read" only now, and only with an active pass (the database enforces it). */
+    /* The message becomes "read" only now, and only with active Listing Premium on that listing (the database enforces it). */
     if(!r.locked && !r.read_at){
       sb.rpc("mark_inquiry_read", { p_id: r.id }).then(function(res){
         if(res.error){ return; }
