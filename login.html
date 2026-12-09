@@ -382,9 +382,37 @@ function openCheck(mode, email, notConfirmed){
   $("cVerify").disabled = false;
   verifyInFlight = false;
   show("stCheck");
-  if(signup){ $("cCode").focus(); }
+  if(signup){
+    $("cCode").focus();
+    sb.functions.invoke("signup-otp-guard", {
+      body: { action: "check", email: email }
+    }).then(function(gate){
+      if(gate && !gate.error && gate.data && gate.data.locked &&
+          checkMode === "signup" && pendingEmail === email){
+        $("cCode").disabled = true;
+        busy("cVerify", true);
+        say(gate.data.message || "You’ve reached the verification limit. Please come back tomorrow and try again.", "err");
+      }
+    }).catch(function(){});
+  }
 }
 $("cResend").onclick = async function(){
+  if(checkMode === "signup"){
+    say("Checking verification status...");
+    var gate = await sb.functions.invoke("signup-otp-guard", {
+      body: { action: "check", email: pendingEmail }
+    });
+    if(gate.error){
+      say("We couldn’t check the verification status. Please try again shortly.", "err");
+      return;
+    }
+    if(gate.data && gate.data.locked){
+      $("cCode").disabled = true;
+      busy("cVerify", true);
+      say(gate.data.message || "You’ve reached the verification limit. Please come back tomorrow and try again.", "err");
+      return;
+    }
+  }
   say("Sending...");
   var res = checkMode === "signup"
     ? await sb.auth.resend({ type: "signup", email: pendingEmail, options: { emailRedirectTo: SITE + NEXT } })
@@ -401,15 +429,37 @@ async function verifyCode(){
   $("cCode").disabled = true;
   say("Verifying your email...", "ok");
   try{
-    var res = await sb.auth.verifyOtp({ email: pendingEmail, token: token, type: "signup" });
+    var res = await sb.functions.invoke("signup-otp-guard", {
+      body: { action: "verify", email: pendingEmail, token: token }
+    });
     if(res.error){
       verifyInFlight = false;
       busy("cVerify", false);
       $("cCode").disabled = false;
-      say("That code doesn’t look right or may have expired. Check it and try again, or request a new code.", "err");
-      $("cCode").focus();
+      say("Email verification is temporarily unavailable. Please try again shortly.", "err");
       return;
     }
+    if(!res.data || res.data.verified !== true){
+      verifyInFlight = false;
+      var isLocked = !!(res.data && res.data.locked);
+      busy("cVerify", isLocked);
+      $("cCode").disabled = isLocked;
+      say((res.data && res.data.message) || "That code doesn’t look right or may have expired. Please try again.", "err");
+      if(!isLocked) $("cCode").focus();
+      return;
+    }
+
+    var sessionResult = await sb.auth.setSession({
+      access_token: res.data.session.access_token,
+      refresh_token: res.data.session.refresh_token
+    });
+    if(sessionResult.error){
+      verifyInFlight = false;
+      $("cBack").classList.remove("hide");
+      say("Your email is verified. Please log in with your password to continue.", "ok");
+      return;
+    }
+
     say("You’re verified! Getting your account ready...", "ok");
     try { await sb.functions.invoke("send-welcome-email"); } catch(ignore) {}
     location.replace(NEXT);
