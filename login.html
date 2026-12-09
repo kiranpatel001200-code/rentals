@@ -156,7 +156,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <p id="cCodeHelp" class="google-help">Enter all 6 digits. We’ll verify your email automatically, or select the button below.</p>
 <button type="button" id="cVerify">Verify &amp; Continue</button>
 </div>
-<a id="cGmail" class="btn hide" href="https://mail.google.com/" target="_blank" rel="noopener">Open Gmail</a>
 <button type="button" id="cResend">Send the email again</button>
 <button type="button" class="link" id="cBack">Back to log in</button>
 </div>
@@ -376,7 +375,6 @@ function openCheck(mode, email, notConfirmed){
   ];
   var ol = $("cSteps"); ol.textContent = "";
   steps.forEach(function(t){ var li = document.createElement("li"); li.textContent = t; ol.appendChild(li); });
-  $("cGmail").classList.toggle("hide", !/@(gmail|googlemail)\.com$/i.test(email));
   $("cBack").classList.toggle("hide", signup && !notConfirmed);
   $("cCodeBox").classList.toggle("hide", !signup);
   $("cCode").value = "";
