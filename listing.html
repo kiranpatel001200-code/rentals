@@ -252,7 +252,7 @@ function sentCard(r){
   if(r.wants_tour){ extra.push("You asked for a tour"); }
   if(extra.length){ d.appendChild(el("p", "when", extra.join(" \u00B7 "))); }
   var a = el("a", "btnlink", "Go to Messages"); a.href = "messages.html?tab=sent"; d.appendChild(a);
-  d.appendChild(el("p", "passfine", "You can send one message per listing. The landlord replies by email or phone."));
+  d.appendChild(el("p", "passfine", "You can send one message per listing. Continue the conversation in RenterHere Messages. You will receive an email when someone replies."));
   return d;
 }
 function messageForm(box, l){
