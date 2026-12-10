@@ -91,9 +91,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .card button.google-btn:disabled{opacity:.6;cursor:wait}
 .google-icon{display:block;flex:0 0 20px}
 .google-help{margin:9px 0 0;text-align:center;color:var(--muted);font-size:.82rem;line-height:1.45}
-input[readonly]{background:#f3f6f9;color:#4a5b6b}
-.emailrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px}
-.emailrow .link{margin:0}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -121,8 +118,7 @@ input[readonly]{background:#f3f6f9;color:#4a5b6b}
 <form id="stLogin" class="hide">
 <h2>Welcome back</h2>
 <label for="lEmail">Email</label>
-<input id="lEmail" type="email" autocomplete="email" readonly required>
-<div class="emailrow"><button type="button" class="link" id="lChange">Use a different email</button></div>
+<input id="lEmail" type="email" autocomplete="email" required>
 <label for="lPass">Password</label>
 <input id="lPass" type="password" autocomplete="current-password" required>
 <button type="submit" id="lBtn">Log in</button>
@@ -133,8 +129,7 @@ input[readonly]{background:#f3f6f9;color:#4a5b6b}
 <h2>Create your account</h2>
 <p class="sub">It looks like you’re new here. Just a few details to get started.</p>
 <label for="sEmail">Email</label>
-<input id="sEmail" type="email" autocomplete="email" readonly required>
-<div class="emailrow"><button type="button" class="link" id="sChange">Use a different email</button></div>
+<input id="sEmail" type="email" autocomplete="email" required>
 <label for="sName">Full name</label>
 <input id="sName" autocomplete="name" required>
 <label for="sPhone">Phone <small>(optional)</small></label>
@@ -290,33 +285,36 @@ async function showSession(){
 }
 
 /* Email first: ask who they are, then show only the form that fits (log in, sign up, Google, or verify). */
-$("stEmail").onsubmit = async function(e){
-  e.preventDefault();
-  var email = $("eEmail").value.trim().toLowerCase();
-  busy("eBtn", true); say("Checking...");
+var checkedEmail = "";
+async function routeEmail(email, btn){
+  busy(btn, true); say("Checking...");
   var res;
   try{ res = await sb.functions.invoke("check-email", { body: { email: email } }); }
   catch(err){ res = { error: err }; }
-  busy("eBtn", false);
+  busy(btn, false);
   if(res.error || !res.data || !res.data.status){
     var msg = "We couldn’t check that email right now. Please try again.";
     try{ if(res.error && res.error.context && res.error.context.json){ var j = await res.error.context.json(); if(j && j.error) msg = j.error; } }catch(ignore){}
     say(msg, "err"); return;
   }
   var status = res.data.status;
+  checkedEmail = email;
+  say("");
   if(status === "password"){
-    $("lEmail").value = email; $("lPass").value = ""; show("stLogin"); $("lPass").focus();
+    $("lEmail").value = email; show("stLogin"); $("lPass").focus();
   } else if(status === "new"){
     $("sEmail").value = email; show("stSignup"); $("sName").focus();
   } else if(status === "unconfirmed"){
     openCheck("signup", email, true);
   } else {
+    $("eEmail").value = email; show("stEmail");
     say("This email uses Google sign-in. Please use “Continue with Google” below.", "err");
-    $("googleAuth").classList.remove("hide");
   }
+}
+$("stEmail").onsubmit = function(e){
+  e.preventDefault();
+  return routeEmail($("eEmail").value.trim().toLowerCase(), "eBtn");
 };
-$("lChange").onclick = function(){ $("eEmail").value = $("lEmail").value; show("stEmail"); };
-$("sChange").onclick = function(){ $("eEmail").value = $("sEmail").value; show("stEmail"); };
 
 /* Google OAuth: Supabase creates the profile through the existing auth.users trigger. */
 $("googleBtn").onclick = async function(){
@@ -347,6 +345,7 @@ $("fBack").onclick = function(){ show("stLogin"); };
 $("stLogin").onsubmit = async function(e){
   e.preventDefault();
   var email = $("lEmail").value.trim();
+  if(email.toLowerCase() !== checkedEmail){ return routeEmail(email.toLowerCase(), "lBtn"); }
   busy("lBtn", true); say("Logging in...");
   var res = await sb.auth.signInWithPassword({ email: email, password: $("lPass").value });
   busy("lBtn", false);
@@ -366,6 +365,7 @@ $("stLogin").onsubmit = async function(e){
 $("stSignup").onsubmit = async function(e){
   e.preventDefault();
   var email = $("sEmail").value.trim();
+  if(email.toLowerCase() !== checkedEmail){ return routeEmail(email.toLowerCase(), "sBtn"); }
   var p1 = $("sPass").value;
   if(p1.length < 8){ say("Password must be at least 8 characters.", "err"); return; }
   if(p1 !== $("sPass2").value){ say("The two passwords do not match.", "err"); return; }
