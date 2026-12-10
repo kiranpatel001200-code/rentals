@@ -316,10 +316,32 @@
           items=makePhotonItems(fallback,parsed);
         }
         if(street.value.trim()!==q || signal.aborted) return;
+
+        /* If the map database has no house-number record, still offer the parsed
+           full address as a clearly labelled user-entered choice. */
+        if(!items.length && parsed && parsed.housenumber && parsed.street && parsed.city && parsed.state){
+          var manualProps={
+            housenumber:parsed.housenumber,
+            street:parsed.street,
+            city:parsed.city,
+            state:parsed.state.n,
+            statecode:parsed.state.a,
+            postcode:parsed.postcode,
+            country:"United States",
+            countrycode:"us"
+          };
+          items.push({
+            label:addressLabel(manualProps,parsed),
+            sub:"Use this address · please check the street number and ZIP code",
+            props:manualProps,
+            parsed:parsed,
+            manual:true
+          });
+        }
         addressCache[q]=items;
         renderAddresses(items);
         if(!items.length){
-          box.appendChild(make("div","rn-location-empty","No matching full US address found. Try adding a comma between the street and city, or enter the address manually."));
+          box.appendChild(make("div","rn-location-empty","No matching US address found. You can still enter the address manually."));
           box.hidden=false;
           street.setAttribute("aria-expanded","true");
         }
