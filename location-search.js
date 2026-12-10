@@ -4,7 +4,8 @@
 (function(){
   "use strict";
   var forms = document.querySelectorAll("form.search, #f");
-  if(!forms.length) return;
+  var hasListingAddress = !!document.getElementById("street");
+  if(!forms.length && !hasListingAddress) return;
   var cache = Object.create(null), timer = null, controller = null, active = -1;
   function make(tag, cls, txt){ var n=document.createElement(tag); if(cls)n.className=cls; if(txt!==undefined)n.textContent=txt; return n; }
   function stateName(p){ return p.statecode || p.state || ""; }
@@ -105,5 +106,143 @@
       },true);
     }
   }
+  function setupListingAddress(){
+    var street=document.getElementById("street");
+    var city=document.getElementById("city");
+    var state=document.getElementById("state");
+    var zip=document.getElementById("zip");
+    if(!street || !city || !state || !zip) return;
+
+    street.setAttribute("autocomplete","off");
+    street.setAttribute("aria-autocomplete","list");
+    var wrap=make("div","rn-location-wrap");
+    street.parentNode.insertBefore(wrap,street);
+    wrap.appendChild(street);
+    var box=make("div","rn-location-suggestions");
+    box.hidden=true;
+    box.setAttribute("role","listbox");
+    wrap.appendChild(box);
+
+    var addressTimer=null, addressController=null, lastAddressRequest=0, activeAddress=-1;
+    var addressCache=Object.create(null);
+    function closeAddress(){
+      box.hidden=true;
+      box.replaceChildren();
+      box._items=[];
+      activeAddress=-1;
+    }
+    function stateAbbreviation(p){
+      var code=String(p.statecode || "").trim().toUpperCase();
+      if(/^[A-Z]{2}$/.test(code)) return code;
+      var name=String(p.state || "").trim().toLowerCase();
+      if(window.PLACES && Array.isArray(PLACES.states)){
+        for(var i=0;i<PLACES.states.length;i++){
+          if(String(PLACES.states[i].n).toLowerCase()===name) return PLACES.states[i].a;
+        }
+      }
+      return "";
+    }
+    function chooseAddress(item){
+      var p=item.props || {};
+      var streetText=[p.housenumber,p.street].filter(Boolean).join(" ").trim();
+      if(streetText) street.value=streetText;
+      var cityText=p.city || p.locality || p.municipality || "";
+      if(cityText) city.value=cityText;
+      var stateCode=stateAbbreviation(p);
+      if(stateCode) state.value=stateCode;
+      var postal=String(p.postcode || "").trim();
+      if(/^\\d{5}(?:-\\d{4})?$/.test(postal)) zip.value=postal;
+
+      /* Keep the existing city/state/neighborhood datalists in sync with the selection. */
+      city.dispatchEvent(new Event("input",{bubbles:true}));
+      state.dispatchEvent(new Event("change",{bubbles:true}));
+      street.dispatchEvent(new Event("change",{bubbles:true}));
+      closeAddress();
+    }
+    function renderAddresses(items){
+      closeAddress();
+      box._items=items;
+      items.forEach(function(item,i){
+        var b=make("button","rn-location-option");
+        b.type="button";
+        b.setAttribute("role","option");
+        b.setAttribute("aria-selected","false");
+        b.appendChild(make("span","rn-location-main",item.label));
+        b.appendChild(make("small","rn-location-sub",item.sub));
+        b.addEventListener("mousedown",function(e){e.preventDefault();chooseAddress(item);});
+        box.appendChild(b);
+      });
+      if(items.length) box.hidden=false;
+    }
+    async function searchAddress(q){
+      if(addressController) addressController.abort();
+      addressController=new AbortController();
+      var wait=Math.max(0,1000-(Date.now()-lastAddressRequest));
+      if(wait) await new Promise(function(resolve){setTimeout(resolve,wait);});
+      if(street.value.trim()!==q || q.length<3) return;
+      lastAddressRequest=Date.now();
+      if(addressCache[q]){
+        renderAddresses(addressCache[q]);
+        return;
+      }
+      try{
+        var url="https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&lat=37.0902&lon=-95.7129&limit=7&lang=en";
+        var res=await fetch(url,{signal:addressController.signal,headers:{"Accept":"application/json"}});
+        if(!res.ok) throw new Error("Address suggestions unavailable");
+        var data=await res.json(), seen=Object.create(null), items=[];
+        (data.features||[]).forEach(function(f){
+          var p=f.properties||{}, c=f.geometry&&f.geometry.coordinates;
+          if(!c || !isFinite(c[0]) || !isFinite(c[1]) || c[1]<17 || c[1]>72 || c[0]<-180 || c[0]>-60) return;
+          if((p.countrycode||"").toLowerCase()!=="us" || !p.street) return;
+          var label=buildLabel(p);
+          if(!label) return;
+          var key=label.toLowerCase();
+          if(seen[key]) return;
+          seen[key]=true;
+          var sub=[p.type,p.county,p.country].filter(Boolean).join(" · ");
+          items.push({label:label,sub:sub,props:p});
+        });
+        addressCache[q]=items;
+        renderAddresses(items);
+        if(!items.length){
+          box.appendChild(make("div","rn-location-empty","No matching US addresses. You can still enter the address manually."));
+          box.hidden=false;
+        }
+      }catch(e){
+        if(e.name!=="AbortError") closeAddress();
+      }
+    }
+    street.addEventListener("input",function(){
+      var q=street.value.trim();
+      if(addressController) addressController.abort();
+      if(q.length<3){
+        if(addressTimer) clearTimeout(addressTimer);
+        closeAddress();
+        return;
+      }
+      if(addressTimer) clearTimeout(addressTimer);
+      addressTimer=setTimeout(function(){searchAddress(q);},350);
+    });
+    street.addEventListener("keydown",function(e){
+      var items=box._items||[];
+      if(e.key==="ArrowDown" && !box.hidden && items.length){
+        e.preventDefault();
+        activeAddress=Math.min(activeAddress+1,items.length-1);
+        Array.from(box.children).forEach(function(n,i){n.classList.toggle("active",i===activeAddress);});
+      }else if(e.key==="ArrowUp" && !box.hidden && items.length){
+        e.preventDefault();
+        activeAddress=Math.max(activeAddress-1,0);
+        Array.from(box.children).forEach(function(n,i){n.classList.toggle("active",i===activeAddress);});
+      }else if(e.key==="Enter" && !box.hidden && items.length){
+        e.preventDefault();
+        chooseAddress(items[Math.max(0,activeAddress)]);
+      }else if(e.key==="Escape"){
+        closeAddress();
+      }
+    });
+    document.addEventListener("click",function(e){if(!wrap.contains(e.target)) closeAddress();});
+  }
+
   Array.prototype.forEach.call(forms,setup);
+  if(hasListingAddress) setupListingAddress();
 })();
