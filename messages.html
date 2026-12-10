@@ -122,6 +122,24 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 }
 .ft-legal{margin:18px 0 0;text-align:center}
 .ft-legal a{display:inline;margin:0 8px}
+.conversation{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.thread-list{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.thread-message{display:flex;align-items:flex-start;gap:9px;max-width:95%}
+.thread-message.mine{align-self:flex-end;flex-direction:row-reverse}
+.thread-avatar{width:34px;height:34px;flex:none;border-radius:50%;object-fit:cover;background:#e2f2ee}
+.thread-avatar-fallback{width:34px;height:34px;flex:none;border-radius:50%;background:#e2f2ee;color:var(--blue);font-weight:800;display:flex;align-items:center;justify-content:center}
+.thread-bubble{min-width:0;background:#f0f7f5;border:1px solid var(--line);border-radius:12px;padding:9px 12px;max-width:100%}
+.thread-message.mine .thread-bubble{background:#e7f5f1}
+.thread-sender{font-size:.82rem;font-weight:700;color:var(--navy)}
+.thread-text{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.thread-time{font-size:.75rem;color:var(--muted)}
+.thread-form{display:grid;gap:8px;margin-top:12px}
+.thread-form textarea{min-height:82px;max-height:180px;resize:vertical}
+.thread-form button{justify-self:start;margin:0}
+.thread-note{min-height:1.25em;font-size:.88rem;color:var(--muted)}
+.thread-note.err{color:#b3261e}
+.thread-note.ok{color:#0f6b4f}
+@media(max-width:600px){.thread-message{max-width:100%}.thread-form button{width:100%;min-height:44px}}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -180,7 +198,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
-var tab = "received";
+var tab = "received", currentUserId = null, currentRole = null;
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function when(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }); }
 function contactLine(label, value, kind, emptyText){
@@ -193,6 +211,106 @@ async function setStatus(id, status){
   var r = await sb.from("inquiries").update({ status: status }).eq("id", id);
   if(r.error){ $("msg").textContent = r.error.message; return; }
   render();
+}
+function replyTime(value){
+  var d=new Date(value);
+  return isNaN(d.getTime()) ? "" : d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+}
+function addConversation(container, inquiry, openNow){
+  var section=el("section","conversation" + (openNow ? "" : " hide"));
+  var title=el("h2","","Conversation");
+  section.appendChild(title);
+  var thread=el("div","thread-list");
+  section.appendChild(thread);
+  var form=el("form","thread-form");
+  var input=el("textarea");
+  input.maxLength=2000;
+  input.required=true;
+  input.placeholder="Write a reply…";
+  input.setAttribute("aria-label","Write a reply");
+  var send=el("button","act","Send reply");
+  send.type="submit";
+  var note=el("p","thread-note");
+  note.setAttribute("role","status");
+  form.appendChild(input); form.appendChild(send); form.appendChild(note);
+  section.appendChild(form);
+
+  var toggle=el("button","act thread-toggle" + (openNow ? "" : " viewbtn"),openNow ? "Hide conversation" : "View conversation");
+  toggle.type="button";
+  var loaded=false, loading=false;
+  function renderThread(rows){
+    thread.textContent="";
+    if(!rows.length){
+      thread.appendChild(el("p","meta","No replies yet. Send a reply to continue the conversation."));
+      return;
+    }
+    rows.forEach(function(row){
+      var item=el("div","thread-message"+(row.sender_is_me ? " mine" : ""));
+      if(row.sender_avatar_url){
+        var avatar=el("img","thread-avatar"); avatar.src=row.sender_avatar_url;
+        avatar.alt=(row.sender_name || "Member")+"'s profile photo";
+        avatar.onerror=function(){var fallback=el("div","thread-avatar-fallback",(row.sender_name || "R").charAt(0).toUpperCase()); avatar.replaceWith(fallback);};
+        item.appendChild(avatar);
+      }else{
+        item.appendChild(el("div","thread-avatar-fallback",(row.sender_is_me ? "Y" : (row.sender_name || "R").charAt(0)).toUpperCase()));
+      }
+      var bubble=el("div","thread-bubble");
+      bubble.appendChild(el("div","thread-sender",row.sender_is_me ? "You" : (row.sender_name || "RenterHere member")));
+      bubble.appendChild(el("p","thread-text",row.message));
+      bubble.appendChild(el("div","thread-time",replyTime(row.created_at)));
+      item.appendChild(bubble); thread.appendChild(item);
+    });
+  }
+  async function loadThread(){
+    if(loading) return;
+    loading=true;
+    note.className="thread-note"; note.textContent="Loading conversation…";
+    var result=await sb.rpc("my_inquiry_replies",{p_inquiry_id:inquiry.id});
+    loading=false;
+    if(result.error){
+      note.className="thread-note err";
+      note.textContent="Could not load replies. Please refresh and try again.";
+      return;
+    }
+    renderThread(result.data || []);
+    note.className="thread-note";
+    note.textContent="";
+    loaded=true;
+    showUnread();
+  }
+  toggle.onclick=function(){
+    var opening=section.classList.contains("hide");
+    section.classList.toggle("hide",!opening);
+    toggle.textContent=opening ? "Hide conversation" : "View conversation";
+    if(opening && !loaded) loadThread();
+  };
+  form.onsubmit=async function(e){
+    e.preventDefault();
+    var message=input.value.trim();
+    if(!message || message.length>2000){
+      note.className="thread-note err"; note.textContent="Write a reply of up to 2,000 characters."; return;
+    }
+    send.disabled=true; note.className="thread-note"; note.textContent="Sending reply…";
+    var created=await sb.rpc("create_inquiry_reply",{p_inquiry_id:inquiry.id,p_message:message});
+    if(created.error || !created.data){
+      send.disabled=false; note.className="thread-note err";
+      note.textContent=created.error ? created.error.message : "Could not send your reply. Please try again.";
+      return;
+    }
+    input.value="";
+    var email=await sb.functions.invoke("notify-inquiry-reply",{body:{reply_id:created.data}});
+    send.disabled=false;
+    note.className="thread-note"+(email.error || (email.data && email.data.error) ? " err" : " ok");
+    note.textContent=email.error || (email.data && email.data.error)
+      ? "Reply sent. The email alert could not be confirmed; the other person can still see your reply in RenterHere."
+      : "Reply sent. Email notification sent.";
+    loaded=false;
+    await loadThread();
+  };
+  container.appendChild(toggle);
+  container.appendChild(section);
+  if(openNow) loadThread();
+  return {toggle:toggle,section:section};
 }
 function chipFor(r){
   var label = r.status === "contacted" ? "Contacted" : r.status === "closed" ? "Closed" : (r.read_at ? "Read" : "New");
@@ -224,6 +342,7 @@ function receivedItem(r){
     var facts = []; if(r.move_in_date){ facts.push("Wants to move in: " + when(r.move_in_date + "T00:00:00")); } if(r.wants_tour){ facts.push("Would like a tour"); }
     if(facts.length){ detail.appendChild(el("div", "meta", facts.join("  \u00B7  "))); }
     detail.appendChild(contactLine("Email", r.sender_email, "mail", "Not provided")); detail.appendChild(contactLine("Phone", r.sender_phone, "tel", "Not provided"));
+    addConversation(detail,r,true);
     var a = el("div", "acts");
     if(r.status !== "contacted"){ var b1 = el("button", "act", "Mark as contacted"); b1.type = "button"; b1.onclick = function(){ setStatus(r.id, "contacted"); }; a.appendChild(b1); }
     if(r.status !== "closed"){ var b2 = el("button", "act", "Close"); b2.type = "button"; b2.onclick = function(){ setStatus(r.id, "closed"); }; a.appendChild(b2); }
@@ -249,17 +368,23 @@ function receivedItem(r){
 }
 function sentItem(r){
   var d = el("div", "mi");
+  d.dataset.inquiryId = r.id;
   var top = el("div", "tp"); top.appendChild(el("b", "", "To " + r.landlord_name));
   top.appendChild(el("span", "st " + r.status, r.status === "new" ? "Sent" : r.status === "contacted" ? "Landlord replied or contacted you" : "Closed")); d.appendChild(top);
   var lk = el("a", "lk", r.listing_title); lk.href = "listing.html?id=" + encodeURIComponent(r.listing_id);
-  var sub = el("div", "meta"); sub.appendChild(document.createTextNode("About: ")); sub.appendChild(lk); sub.appendChild(document.createTextNode("  \u00B7  " + when(r.created_at))); d.appendChild(sub);
+  var sub = el("div", "meta"); sub.appendChild(document.createTextNode("About: ")); sub.appendChild(lk); sub.appendChild(document.createTextNode("  ·  " + when(r.created_at))); d.appendChild(sub);
   d.appendChild(el("p", "body", r.message));
-  d.appendChild(contactLine("Landlord email", r.landlord_email, "mail")); d.appendChild(contactLine("Landlord phone", r.landlord_phone, "tel"));
+  d.appendChild(contactLine("Landlord email", r.landlord_email, "mail"));
+  d.appendChild(contactLine("Landlord phone", r.landlord_phone, "tel"));
+  addConversation(d,r,false);
   return d;
 }
 async function showUnread(){
   var r = await sb.rpc("my_unread_count"); var n = typeof r.data === "number" ? r.data : 0;
-  var t = document.querySelector('[data-tab="received"]'); if(t){ t.textContent = n > 0 ? "Received (" + n + " unread)" : "Received"; }
+  var isLandlord=currentRole === "landlord" || currentRole === "admin";
+  var selector=isLandlord ? '[data-tab="received"]' : '[data-tab="sent"]';
+  var t=document.querySelector(selector);
+  if(t){ t.textContent=isLandlord ? (n>0 ? "Received ("+n+" unread)" : "Received") : (n>0 ? "Sent ("+n+" new replies)" : "Sent"); }
 }
 async function render(){
   showUnread();
@@ -274,7 +399,7 @@ async function render(){
   }
   rows.forEach(function(r){ box.appendChild(tab === "received" ? receivedItem(r) : sentItem(r)); });
   var focusId = new URLSearchParams(location.search).get("inquiry");
-  if(tab === "received" && focusId){
+  if(focusId){
     var cards = box.querySelectorAll(".mi");
     for(var i = 0; i < cards.length; i++){
       if(cards[i].dataset.inquiryId === focusId){
@@ -296,8 +421,10 @@ async function init(){
     g.appendChild(a); return;
   }
   var uid = s.data.session.user.id;
+  currentUserId=uid;
   var p = await sb.from("profiles").select("role").eq("id", uid).maybeSingle();
-  var landlord = p.data && (p.data.role === "landlord" || p.data.role === "admin");
+  currentRole=p.data ? p.data.role : null;
+  var landlord = currentRole === "landlord" || currentRole === "admin";
   var want = new URLSearchParams(location.search).get("tab");
   tab = want === "sent" || !landlord ? "sent" : "received";
   if(!landlord){ document.querySelector('[data-tab="received"]').classList.add("hide"); }
