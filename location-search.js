@@ -115,6 +115,7 @@
 
     street.setAttribute("autocomplete","off");
     street.setAttribute("aria-autocomplete","list");
+    street.setAttribute("aria-expanded","false");
     var wrap=make("div","rn-location-wrap");
     street.parentNode.insertBefore(wrap,street);
     wrap.appendChild(street);
@@ -125,8 +126,19 @@
 
     var addressTimer=null, addressController=null, lastAddressRequest=0, activeAddress=-1;
     var addressCache=Object.create(null);
+    var knownCities=[];
+    if(window.PLACES && Array.isArray(PLACES.states)){
+      PLACES.states.forEach(function(s){
+        (s.c || []).forEach(function(name){
+          knownCities.push({name:name,state:s.a,stateName:s.n});
+        });
+      });
+      knownCities.sort(function(a,b){return b.name.length-a.name.length;});
+    }
+
     function closeAddress(){
       box.hidden=true;
+      street.setAttribute("aria-expanded","false");
       box.replaceChildren();
       box._items=[];
       activeAddress=-1;
@@ -142,18 +154,81 @@
       }
       return "";
     }
+    function parseFullAddress(raw){
+      var text=String(raw || "").replace(/\bUSA\b/ig,"").replace(/\bUnited States(?: of America)?\b/ig,"").replace(/\s+/g," ").trim().replace(/[,\s]+$/,"");
+      if(!text || !knownCities.length) return null;
+      var zipMatch=text.match(/\b(\d{5}(?:-\d{4})?)\b/), postal=zipMatch ? zipMatch[1] : "";
+      if(zipMatch) text=text.replace(zipMatch[0]," ").replace(/\s+/g," ").trim().replace(/[,\s]+$/,"");
+
+      var stateMatch=null;
+      for(var i=0;i<PLACES.states.length;i++){
+        var s=PLACES.states[i];
+        var choices=[s.a,s.n].sort(function(a,b){return b.length-a.length;});
+        for(var j=0;j<choices.length;j++){
+          var candidate=choices[j], lower=text.toLowerCase(), tail=candidate.toLowerCase();
+          if(lower===tail || lower.endsWith(", "+tail) || lower.endsWith(" "+tail)){
+            stateMatch=s;
+            text=text.slice(0,text.length-candidate.length).trim().replace(/[,\s]+$/,"");
+            break;
+          }
+        }
+        if(stateMatch) break;
+      }
+
+      var lowerText=text.toLowerCase(), cityMatch=null, streetPart="";
+      for(var k=0;k<knownCities.length;k++){
+        var entry=knownCities[k], cityLower=entry.name.toLowerCase();
+        if(stateMatch && entry.state!==stateMatch.a) continue;
+        if(!lowerText.endsWith(cityLower)) continue;
+        var prefix=text.slice(0,text.length-entry.name.length);
+        var cleaned=prefix.trim().replace(/[,\s]+$/,"");
+        if(!/^\d+\s+\S/.test(cleaned)) continue;
+        var joined=cleaned.toLowerCase();
+        var roadEnd=/(?:\bln|\blane|\bst|\bstreet|\bave|\bavenue|\brd|\broad|\bdr|\bdrive|\bblvd|\bboulevard|\bway|\bct|\bcourt|\bpl|\bplace|\bpkwy|\bparkway|\bhwy|\bhighway|\bter|\bterrace|\bcir|\bcircle|\btrl|\btrail)\.?$/i.test(joined);
+        var separated=prefix.length===cleaned.length || /[,\s]$/.test(prefix);
+        if(!separated && !roadEnd) continue;
+        cityMatch=entry;
+        streetPart=cleaned;
+        break;
+      }
+      if(!cityMatch) return null;
+      var hn=streetPart.match(/^(\d+[A-Za-z]?)\s+(.+)$/);
+      if(!hn) return null;
+      return {
+        housenumber:hn[1],
+        street:hn[2].trim(),
+        city:cityMatch.name,
+        state:stateMatch || PLACES.states.filter(function(x){return x.a===cityMatch.state;})[0] || null,
+        postcode:postal
+      };
+    }
+    function addressLabel(p, parsed){
+      var hn=String(p.housenumber || (parsed && parsed.housenumber) || "").trim();
+      var road=String(p.street || (parsed && parsed.street) || "").trim();
+      var bits=[];
+      if(hn && road) bits.push(hn+" "+road);
+      else if(road) bits.push(road);
+      var cityName=p.city || p.locality || p.municipality || (parsed && parsed.city) || "";
+      if(cityName) bits.push(cityName);
+      var st=String(p.statecode || p.state || (parsed && parsed.state && parsed.state.a) || "").trim();
+      if(st) bits.push(st);
+      var postal=String(p.postcode || (parsed && parsed.postcode) || "").trim();
+      if(postal && bits.indexOf(postal)<0) bits.push(postal);
+      bits.push("USA");
+      return bits.join(", ");
+    }
     function chooseAddress(item){
-      var p=item.props || {};
-      var streetText=[p.housenumber,p.street].filter(Boolean).join(" ").trim();
-      if(streetText) street.value=streetText;
-      var cityText=p.city || p.locality || p.municipality || "";
+      var p=item.props || {}, parsed=item.parsed || null;
+      var streetNumber=String(p.housenumber || (parsed && parsed.housenumber) || "").trim();
+      var streetName=String(p.street || (parsed && parsed.street) || "").trim();
+      if(streetName) street.value=[streetNumber,streetName].filter(Boolean).join(" ");
+      var cityText=p.city || p.locality || p.municipality || (parsed && parsed.city) || "";
       if(cityText) city.value=cityText;
-      var stateCode=stateAbbreviation(p);
+      var stateCode=stateAbbreviation(p) || (parsed && parsed.state ? parsed.state.a : "");
       if(stateCode) state.value=stateCode;
-      var postal=String(p.postcode || "").trim();
+      var postal=String(p.postcode || (parsed && parsed.postcode) || "").trim();
       if(/^\d{5}(?:-\d{4})?$/.test(postal)) zip.value=postal;
 
-      /* Keep the existing city/state/neighborhood datalists in sync with the selection. */
       city.dispatchEvent(new Event("input",{bubbles:true}));
       state.dispatchEvent(new Event("change",{bubbles:true}));
       street.dispatchEvent(new Event("change",{bubbles:true}));
@@ -172,44 +247,91 @@
         b.addEventListener("mousedown",function(e){e.preventDefault();chooseAddress(item);});
         box.appendChild(b);
       });
-      if(items.length) box.hidden=false;
+      if(items.length){
+        box.hidden=false;
+        street.setAttribute("aria-expanded","true");
+      }
+    }
+    function makePhotonItems(data, parsed){
+      var seen=Object.create(null), items=[];
+      (data.features || []).forEach(function(f){
+        var p=f.properties || {}, c=f.geometry && f.geometry.coordinates;
+        if(!c || !isFinite(c[0]) || !isFinite(c[1]) || c[1]<17 || c[1]>72 || c[0]<-180 || c[0]>-60) return;
+        if((p.countrycode || "").toLowerCase()!=="us" || !p.street) return;
+        var resultParsed=parsed;
+        var label=addressLabel(p,resultParsed);
+        var key=label.toLowerCase();
+        if(seen[key]) return;
+        seen[key]=true;
+        var sub=[p.type,p.county,p.country || "United States"].filter(Boolean).join(" · ");
+        items.push({label:label,sub:sub,props:p,parsed:resultParsed});
+      });
+      return items;
+    }
+    async function photonFetch(url, signal){
+      var res=await fetch(url,{signal:signal,headers:{"Accept":"application/json"}});
+      if(!res.ok) throw new Error("Address suggestions unavailable");
+      return res.json();
     }
     async function searchAddress(q){
       if(addressController) addressController.abort();
       addressController=new AbortController();
+      var signal=addressController.signal;
       var wait=Math.max(0,1000-(Date.now()-lastAddressRequest));
       if(wait) await new Promise(function(resolve){setTimeout(resolve,wait);});
-      if(street.value.trim()!==q || q.length<3) return;
+      if(street.value.trim()!==q || q.length<3 || signal.aborted) return;
       lastAddressRequest=Date.now();
       if(addressCache[q]){
         renderAddresses(addressCache[q]);
         return;
       }
       try{
-        var url="https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&lat=37.0902&lon=-95.7129&limit=7&lang=en";
-        var res=await fetch(url,{signal:addressController.signal,headers:{"Accept":"application/json"}});
-        if(!res.ok) throw new Error("Address suggestions unavailable");
-        var data=await res.json(), seen=Object.create(null), items=[];
-        (data.features||[]).forEach(function(f){
-          var p=f.properties||{}, c=f.geometry&&f.geometry.coordinates;
-          if(!c || !isFinite(c[0]) || !isFinite(c[1]) || c[1]<17 || c[1]>72 || c[0]<-180 || c[0]>-60) return;
-          if((p.countrycode||"").toLowerCase()!=="us" || !p.street) return;
-          var label=buildLabel(p);
-          if(!label) return;
-          var key=label.toLowerCase();
-          if(seen[key]) return;
-          seen[key]=true;
-          var sub=[p.type,p.county,p.country].filter(Boolean).join(" · ");
-          items.push({label:label,sub:sub,props:p});
-        });
+        var parsed=parseFullAddress(q), items=[];
+        /* A full address gets a structured Photon request first, not just a loose text search. */
+        if(parsed){
+          var sp=new URLSearchParams();
+          sp.set("countrycode","us");
+          sp.set("housenumber",parsed.housenumber);
+          sp.set("street",parsed.street);
+          sp.set("city",parsed.city);
+          if(parsed.state) sp.set("state",parsed.state.n);
+          if(parsed.postcode) sp.set("postcode",parsed.postcode);
+          sp.set("limit","7");
+          sp.set("lang","en");
+          try{
+            var structured=await photonFetch("https://photon.komoot.io/structured?"+sp.toString(),signal);
+            items=makePhotonItems(structured,parsed);
+          }catch(e){
+            if(e.name==="AbortError") throw e;
+          }
+        }
+
+        /* Free-text fallback also gets a normalized, comma-separated full address. */
+        if(!items.length){
+          var query=parsed
+            ? [parsed.housenumber+" "+parsed.street,parsed.city,parsed.state ? parsed.state.a : "",parsed.postcode,"USA"].filter(Boolean).join(", ")
+            : q;
+          var params=new URLSearchParams({q:query,lat:"37.0902",lon:"-95.7129",limit:"7",lang:"en"});
+          var fallback=await photonFetch("https://photon.komoot.io/api/?"+params.toString(),signal);
+          items=makePhotonItems(fallback,parsed);
+        }
+        if(street.value.trim()!==q || signal.aborted) return;
         addressCache[q]=items;
         renderAddresses(items);
         if(!items.length){
-          box.appendChild(make("div","rn-location-empty","No matching US addresses. You can still enter the address manually."));
+          box.appendChild(make("div","rn-location-empty","No matching full US address found. Try adding a comma between the street and city, or enter the address manually."));
           box.hidden=false;
+          street.setAttribute("aria-expanded","true");
         }
       }catch(e){
-        if(e.name!=="AbortError") closeAddress();
+        if(e.name!=="AbortError"){
+          if(street.value.trim()===q){
+            closeAddress();
+            box.appendChild(make("div","rn-location-empty","Address suggestions are temporarily unavailable. You can still enter the address manually."));
+            box.hidden=false;
+            street.setAttribute("aria-expanded","true");
+          }
+        }
       }
     }
     street.addEventListener("input",function(){
@@ -221,7 +343,7 @@
         return;
       }
       if(addressTimer) clearTimeout(addressTimer);
-      addressTimer=setTimeout(function(){searchAddress(q);},350);
+      addressTimer=setTimeout(function(){searchAddress(q);},450);
     });
     street.addEventListener("keydown",function(e){
       var items=box._items||[];
