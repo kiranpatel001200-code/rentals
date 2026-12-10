@@ -180,6 +180,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
+var tab = "received";
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function when(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }); }
 function contactLine(label, value, kind, emptyText){
@@ -199,6 +200,7 @@ function chipFor(r){
 }
 function receivedItem(r){
   var d = el("div", "mi" + (!r.read_at ? " isnew" : ""));
+  d.dataset.inquiryId = r.id;
   var top = el("div", "tp");
   var title = el("b", "", (r.read_at ? "Message from " : "New message from ") + r.sender_name);
   top.appendChild(title);
@@ -271,12 +273,27 @@ async function render(){
     return;
   }
   rows.forEach(function(r){ box.appendChild(tab === "received" ? receivedItem(r) : sentItem(r)); });
+  var focusId = new URLSearchParams(location.search).get("inquiry");
+  if(tab === "received" && focusId){
+    var cards = box.querySelectorAll(".mi");
+    for(var i = 0; i < cards.length; i++){
+      if(cards[i].dataset.inquiryId === focusId){
+        var viewButton = cards[i].querySelector(".viewbtn");
+        if(viewButton) viewButton.click();
+        cards[i].scrollIntoView({ behavior: "smooth", block: "center" });
+        break;
+      }
+    }
+  }
 }
 async function init(){
   var s = await sb.auth.getSession();
   if(!s.data.session){
     var g = $("gate"); g.className = "notice"; g.appendChild(el("p", "", "Log in to see your messages."));
-    var a = el("a", "btnlink", "Log in or sign up"); a.href = "login.html?next=messages.html"; g.appendChild(a); return;
+    var a = el("a", "btnlink", "Log in or sign up");
+    var nextPage = "messages.html" + (location.search || "");
+    a.href = "login.html?next=" + encodeURIComponent(nextPage);
+    g.appendChild(a); return;
   }
   var uid = s.data.session.user.id;
   var p = await sb.from("profiles").select("role").eq("id", uid).maybeSingle();
