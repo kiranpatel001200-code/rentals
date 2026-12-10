@@ -279,7 +279,17 @@ function messageForm(box, l){
       }
       note.className = "err"; note.textContent = r.error.message; return;
     }
-    box.replaceChild(sentCard({ message: msg, created_at: new Date().toISOString(), status: "new", move_in_date: $("cfDate").value || null, wants_tour: $("cfTour").checked }), wrap);
+    var savedMessage = await sentInquiry(l.id);
+    var confirmation = sentCard(savedMessage || { message: msg, created_at: new Date().toISOString(), status: "new", move_in_date: $("cfDate").value || null, wants_tour: $("cfTour").checked });
+    box.replaceChild(confirmation, wrap);
+    if(savedMessage && savedMessage.id){
+      var emailNotice = await sb.functions.invoke("notify-inquiry", { body: { inquiry_id: savedMessage.id } });
+      if(emailNotice.error || (emailNotice.data && emailNotice.data.error)){
+        confirmation.appendChild(el("p", "passfine", "Your message was sent, but the email alert could not be confirmed. The landlord can still see your message in RenterHere."));
+      }else{
+        confirmation.appendChild(el("p", "passfine", "We have sent an email alert to the landlord."));
+      }
+    }
   };
 }
 async function contactForm(box, l){
