@@ -151,7 +151,7 @@
       var stateCode=stateAbbreviation(p);
       if(stateCode) state.value=stateCode;
       var postal=String(p.postcode || "").trim();
-      if(/^\\d{5}(?:-\\d{4})?$/.test(postal)) zip.value=postal;
+      if(/^\d{5}(?:-\d{4})?$/.test(postal)) zip.value=postal;
 
       /* Keep the existing city/state/neighborhood datalists in sync with the selection. */
       city.dispatchEvent(new Event("input",{bubbles:true}));
