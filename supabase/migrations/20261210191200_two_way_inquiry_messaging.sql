@@ -35,8 +35,10 @@ set search_path = ''
 as $function$
 declare
   v_uid uuid := auth.uid();
-  v_recipient uuid;
   v_listing uuid;
+  v_renter uuid;
+  v_landlord uuid;
+  v_recipient uuid;
   v_reply_id uuid;
   v_text text := btrim(coalesce(p_message, ''));
 begin
@@ -48,7 +50,7 @@ begin
   end if;
 
   select i.listing_id, i.renter_id, i.landlord_id
-    into v_listing, v_recipient, v_recipient
+    into v_listing, v_renter, v_landlord
   from public.inquiries i
   where i.id = p_inquiry_id;
 
@@ -56,24 +58,13 @@ begin
     raise exception 'Conversation not found.';
   end if;
 
-  -- Re-read the participant ids explicitly to avoid accepting a client-supplied recipient.
-  declare
-    v_renter uuid;
-    v_landlord uuid;
-  begin
-    select i.renter_id, i.landlord_id
-      into v_renter, v_landlord
-    from public.inquiries i
-    where i.id = p_inquiry_id;
-
-    if v_renter = v_uid then
-      v_recipient := v_landlord;
-    elsif v_landlord = v_uid and public.listing_premium_active(v_listing) then
-      v_recipient := v_renter;
-    else
-      raise exception 'You do not have access to reply to this conversation.';
-    end if;
-  end;
+  if v_uid = v_renter then
+    v_recipient := v_landlord;
+  elsif v_uid = v_landlord and public.listing_premium_active(v_listing) then
+    v_recipient := v_renter;
+  else
+    raise exception 'You do not have access to reply to this conversation.';
+  end if;
 
   if v_recipient is null then
     raise exception 'The other participant is not available.';
@@ -114,6 +105,7 @@ declare
   v_listing uuid;
   v_renter uuid;
   v_landlord uuid;
+  v_other uuid;
 begin
   if v_uid is null then
     raise exception 'Please log in to view this conversation.';
@@ -124,10 +116,19 @@ begin
   from public.inquiries i
   where i.id = p_inquiry_id;
 
-  if not found
-     or not (v_uid = v_renter or (v_uid = v_landlord and public.listing_premium_active(v_listing)))
-     or public.is_blocked(v_uid)
-     or public.is_blocked(v_uid = v_renter and v_landlord or v_renter) then
+  if not found then
+    raise exception 'Conversation not found or not available.';
+  end if;
+
+  if v_uid = v_renter then
+    v_other := v_landlord;
+  elsif v_uid = v_landlord and public.listing_premium_active(v_listing) then
+    v_other := v_renter;
+  else
+    raise exception 'Conversation not found or not available.';
+  end if;
+
+  if public.is_blocked(v_uid) or public.is_blocked(v_other) then
     raise exception 'Conversation not found or not available.';
   end if;
 
