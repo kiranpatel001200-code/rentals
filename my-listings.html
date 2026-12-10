@@ -100,7 +100,7 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-close{margin:0;width:36px;height:36px;padding:0;border-radius:50%;background:#f4faf8;color:var(--navy);border:1px solid var(--line);font-size:1.35rem}
 .rh-lp-price{background:#f4faf8;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
 .rh-lp-price strong{font-size:1.5rem;color:var(--navy)}
-.rh-lp-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.rh-lp-choices{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
 .rh-lp-choice{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
 .rh-lp-choice h3{font-size:.95rem;margin:0 0 9px;color:var(--navy)}
 .rh-lp-consent{display:flex;align-items:flex-start;gap:9px;margin:14px 0;padding:12px;background:#f4faf8;border:1px solid var(--line);border-radius:10px;font-size:.9rem}
@@ -409,7 +409,8 @@ async function renderListingPremiumButtons(){
     await cardButton.render("#listingPremiumCardButton");
     $("listingPremiumCardMessage").textContent="Card payments are securely processed by PayPal.";
   }else{
-    $("listingPremiumCardMessage").textContent="Debit or credit card checkout is not available for this buyer and merchant account right now.";
+    $("listingPremiumCardMessage").textContent="Card checkout is not available for your location or card right now. Please try another device or network, or contact support@renterhere.com.";
+    try{console.warn("PayPal card button is not eligible. Funding eligibility:",window.paypal.isFundingEligible&&window.paypal.isFundingEligible(window.paypal.FUNDING.CARD),"| SDK:",window.paypal.version);}catch(e){}
   }
   listingPremiumRendered=true;
 }
@@ -436,9 +437,9 @@ async function initializeListingPremiumCheckout(){
       });
     }
     await listingPremiumSdkPromise;
-    if($("listingPremiumConsent").checked&&!listingPremiumRendered) await renderListingPremiumButtons();
-    else listingPremiumNote("Tick the box above to enable secure PayPal checkout.");
-  }catch(e){listingPremiumNote(e.message||"Could not initialize payment checkout.","err");}
+    if($("listingPremiumConsent").checked&&!listingPremiumRendered){ await renderListingPremiumButtons(); listingPremiumNote(""); }
+    else if(!$("listingPremiumConsent").checked) listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");
+  }catch(e){listingPremiumSdkPromise=null;listingPremiumNote(e.message||"Could not initialize payment checkout.","err");}
 }
 function openListingPremium(id,title,options){
   listingPremiumCurrentId=id;
@@ -457,7 +458,7 @@ $("listingPremiumClose").addEventListener("click",closeListingPremium);
 $("listingPremiumModal").addEventListener("click",function(e){if(e.target===$("listingPremiumModal"))closeListingPremium();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("listingPremiumModal").classList.contains("hide"))closeListingPremium();});
 $("listingPremiumConsent").addEventListener("change",function(){
-  if(this.checked&&listingPremiumConfig&&listingPremiumConfig.ready) initializeListingPremiumCheckout();
+  if(this.checked) initializeListingPremiumCheckout();
   else if(!this.checked){$("listingPremiumCardButton").replaceChildren();listingPremiumRendered=false;listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");}
 });
 
