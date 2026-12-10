@@ -37,9 +37,12 @@ RENTER CONTACT PASS RULES (enforced in the database)
 - Configure PayPal before collecting live payments; prices/duration must match the Supabase PASS_PRICE and PASS_DAYS secrets.
 
 MESSAGES (enforced in the database)
-- Anyone logged in sees "Messages" in the header with an unread count. The count is stored in the database, so it survives refreshes.
-- Receivers see who wrote (name and verified email badge) but the text, phone and email stay locked until they have an active Contact Pass.
-- A message turns to "read" only when its receiver opens it with an active pass. Sending a message is free.
+- Anyone logged in sees "Messages" in the header with an unread count. The count includes new inquiries and unread conversation replies, and survives refreshes.
+- Renters can send one first inquiry per listing. The renter and landlord can then continue the same conversation with replies in RenterHere Messages.
+- Landlords must have active Listing Premium for that property to read the original inquiry and reply. Renters can read and reply to their own conversations.
+- The conversation is private to its two participants and authorized admins. Replies are stored in a separate table that is not directly exposed to browser API roles.
+- Each new inquiry or reply can send a transactional email showing the sender's first name and profile photo (when available), with a View Message link to the exact conversation. Email alerts do not include message text or private contact details.
+- Opening a conversation marks replies received by the current user as read. Sending an inquiry or reply is free.
 
 TESTING PREMIUM WITHOUT PAYPAL
 - Supabase > Table Editor > premium_grants > Insert row: email = the user's email, days = 365 (0 = no end date).
