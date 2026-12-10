@@ -201,7 +201,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <select id="lease"><option value="yearly">12 months</option><option value="monthly">Month to month</option><option value="short_term">Short term</option></select>
 <label for="title">Listing title</label>
 <input id="title" maxlength="150">
-<label for="desc">Description <small>(at least 20 characters)</small></label>
+<label for="desc">Description <small>(optional)</small></label>
 <textarea id="desc" placeholder="Describe the home, the neighborhood, nearby transit and what is included."></textarea>
 </section>
 
@@ -371,7 +371,6 @@ function valid(n){
     if(!($("rent").value > 0)){ say("Enter the monthly rent.", "err"); return false; }
     if(!$("avail").value){ say("Choose the available-from date.", "err"); return false; }
     if($("title").value.trim().length < 5){ say("The title must be at least 5 characters.", "err"); return false; }
-    if($("desc").value.trim().length < 20){ say("The description must be at least 20 characters.", "err"); return false; }
   }
   if(n === 5){
     var f = Array.prototype.slice.call($("photos").files);
