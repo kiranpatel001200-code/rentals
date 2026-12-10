@@ -14,7 +14,7 @@ ONE-TIME SETTINGS (only you can do these)
     PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_ENV (sandbox first, then live)   [Contact Pass payments]
     PASS_PRICE (must match the displayed Contact Pass price), PASS_DAYS (backend now fixes 210 days / 7 months) [Renter Contact Pass]
     PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_ENV (sandbox then live)     [Listing Premium: $35 USD / 7 months per listing]
-    RESEND_API_KEY, RESEND_FROM                                              [new-message + Contact Us emails]
+    RESEND_API_KEY, RESEND_FROM                                              [new inquiry/reply + Contact Us emails]
 - Contact Us notifications are sent to kiranpatel001200@gmail.com by the notify-contact-request Edge Function.
 - Set RESEND_API_KEY and RESEND_FROM in Supabase > Edge Functions > Secrets. RESEND_FROM must be an allowed sender; for production, verify a domain in Resend and use an address on that domain.
 - Contact requests are saved even when an email fails. The Contact Us page reports the notification status, and retries use the same submission ID to avoid duplicate emails.
