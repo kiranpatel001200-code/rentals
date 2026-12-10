@@ -91,6 +91,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .card button.google-btn:disabled{opacity:.6;cursor:wait}
 .google-icon{display:block;flex:0 0 20px}
 .google-help{margin:9px 0 0;text-align:center;color:var(--muted);font-size:.82rem;line-height:1.45}
+input[readonly]{background:#f3f6f9;color:#4a5b6b}
+.emailrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 4px}
+.emailrow .link{margin:0}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -107,15 +110,19 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <section class="banner"><div class="wrap"><h1>Log in or sign up</h1><p>Use your account to list a property, write a review and manage your details.</p></div></section>
 <div class="card">
 
-<div id="tabs" class="tabs">
-<button type="button" id="tabLogin" class="on">Log in</button>
-<button type="button" id="tabSignup">Sign up</button>
-</div>
+<form id="stEmail">
+<h2>Welcome to RenterHere</h2>
+<p class="sub">Enter your email to log in or create an account.</p>
+<label for="eEmail">Email</label>
+<input id="eEmail" type="email" autocomplete="email" required>
+<button type="submit" id="eBtn">Continue</button>
+</form>
 
-<form id="stLogin">
+<form id="stLogin" class="hide">
 <h2>Welcome back</h2>
 <label for="lEmail">Email</label>
-<input id="lEmail" type="email" autocomplete="email" required>
+<input id="lEmail" type="email" autocomplete="email" readonly required>
+<div class="emailrow"><button type="button" class="link" id="lChange">Use a different email</button></div>
 <label for="lPass">Password</label>
 <input id="lPass" type="password" autocomplete="current-password" required>
 <button type="submit" id="lBtn">Log in</button>
@@ -124,10 +131,12 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 <form id="stSignup" class="hide">
 <h2>Create your account</h2>
+<p class="sub">It looks like you’re new here. Just a few details to get started.</p>
+<label for="sEmail">Email</label>
+<input id="sEmail" type="email" autocomplete="email" readonly required>
+<div class="emailrow"><button type="button" class="link" id="sChange">Use a different email</button></div>
 <label for="sName">Full name</label>
 <input id="sName" autocomplete="name" required>
-<label for="sEmail">Email</label>
-<input id="sEmail" type="email" autocomplete="email" required>
 <label for="sPhone">Phone <small>(optional)</small></label>
 <input id="sPhone" type="tel" autocomplete="tel">
 <label for="sRole">I want to</label>
@@ -225,7 +234,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 var SITE = "https://kiranpatel001200-code.github.io/rentals/";
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
-var STEPS = ["stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
+var STEPS = ["stEmail","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
 var PAGES = ["index.html","listings.html","create-listing.html","account.html","reviews.html","my-listings.html","messages.html","admin.html"];
 function pageFrom(v){
   v = (v || "").split("#")[0].split("?")[0].split("/").pop();
@@ -242,10 +251,7 @@ var verifyInFlight = false;
 
 function show(step){
   STEPS.forEach(function(s){ $(s).classList.toggle("hide", s !== step); });
-  $("tabs").classList.toggle("hide", step !== "stLogin" && step !== "stSignup");
-  $("tabLogin").classList.toggle("on", step === "stLogin");
-  $("tabSignup").classList.toggle("on", step === "stSignup");
-  $("googleAuth").classList.toggle("hide", step !== "stLogin" && step !== "stSignup");
+  $("googleAuth").classList.toggle("hide", step !== "stEmail");
   say("");
 }
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
@@ -271,7 +277,7 @@ async function showSession(){
     $("who").textContent = "Signed in as " + r.data.session.user.email;
     show("stIn");
   } else {
-    show("stLogin");
+    show("stEmail");
     var params = new URLSearchParams(location.search);
     var hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
     var authError = params.get("error_description") || params.get("error") || params.get("error_code") ||
@@ -283,8 +289,34 @@ async function showSession(){
   }
 }
 
-$("tabLogin").onclick = function(){ show("stLogin"); };
-$("tabSignup").onclick = function(){ show("stSignup"); };
+/* Email first: ask who they are, then show only the form that fits (log in, sign up, Google, or verify). */
+$("stEmail").onsubmit = async function(e){
+  e.preventDefault();
+  var email = $("eEmail").value.trim().toLowerCase();
+  busy("eBtn", true); say("Checking...");
+  var res;
+  try{ res = await sb.functions.invoke("check-email", { body: { email: email } }); }
+  catch(err){ res = { error: err }; }
+  busy("eBtn", false);
+  if(res.error || !res.data || !res.data.status){
+    var msg = "We couldn’t check that email right now. Please try again.";
+    try{ if(res.error && res.error.context && res.error.context.json){ var j = await res.error.context.json(); if(j && j.error) msg = j.error; } }catch(ignore){}
+    say(msg, "err"); return;
+  }
+  var status = res.data.status;
+  if(status === "password"){
+    $("lEmail").value = email; $("lPass").value = ""; show("stLogin"); $("lPass").focus();
+  } else if(status === "new"){
+    $("sEmail").value = email; show("stSignup"); $("sName").focus();
+  } else if(status === "unconfirmed"){
+    openCheck("signup", email, true);
+  } else {
+    say("This email uses Google sign-in. Please use “Continue with Google” below.", "err");
+    $("googleAuth").classList.remove("hide");
+  }
+};
+$("lChange").onclick = function(){ $("eEmail").value = $("lEmail").value; show("stEmail"); };
+$("sChange").onclick = function(){ $("eEmail").value = $("sEmail").value; show("stEmail"); };
 
 /* Google OAuth: Supabase creates the profile through the existing auth.users trigger. */
 $("googleBtn").onclick = async function(){
@@ -323,7 +355,7 @@ $("stLogin").onsubmit = async function(e){
       openCheck("signup", email, true);
       return;
     }
-    say(friendly(res.error), "err"); return;
+    say(/invalid login/i.test(res.error.message || "") ? "That password isn’t right. Try again, or use “Forgot password?”." : friendly(res.error), "err"); return;
   }
   $("lPass").value = "";
   try { await sb.rpc("record_my_activity", { p_event_type: "login_success" }); } catch(ignore) {}
@@ -448,7 +480,7 @@ $("cResend").onclick = async function(){
     : await sb.auth.resetPasswordForEmail(pendingEmail, { redirectTo: SITE + "login.html" });
   say(res.error ? friendly(res.error) : "The email was sent again.", res.error ? "err" : "ok");
 };
-$("cBack").onclick = function(){ show("stLogin"); };
+$("cBack").onclick = function(){ show("stEmail"); };
 async function verifyCode(){
   if(verifyInFlight) return;
   var token = $("cCode").value.replace(/\D/g, "");
@@ -537,8 +569,8 @@ $("stReset").onsubmit = async function(e){
 /* Logout */
 $("logout").onclick = async function(){
   await sb.auth.signOut();
-  show("stLogin");
-  say("You are logged out. Log in again any time with your email and password.", "ok");
+  show("stEmail");
+  say("You are logged out. Log in again any time.", "ok");
 };
 $("goHome").onclick = function(){ location.href = "index.html"; };
 $("goAccount").onclick = function(){ location.href = "account.html"; };
