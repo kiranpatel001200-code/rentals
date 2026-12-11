@@ -103,8 +103,9 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-choices{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
 .rh-lp-choice{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
 .rh-lp-choice h3{font-size:.95rem;margin:0 0 9px;color:var(--navy)}
-.rh-lp-consent{display:flex;align-items:flex-start;gap:9px;margin:14px 0;padding:12px;background:#f4faf8;border:1px solid var(--line);border-radius:10px;font-size:.9rem}
-.rh-lp-consent input{width:18px;min-width:18px;margin:3px 0 0}
+.rh-lp-was{color:#8a97a5;text-decoration:line-through;font-weight:600;font-size:1.15rem;margin-right:8px}
+.rh-lp-offer{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;background:#e6f6ed;color:#0b6a3b;font-size:.8rem;font-weight:700;vertical-align:middle}
+.rh-lp-terms{margin:14px 0 0;color:var(--muted);font-size:.85rem}
 .rh-lp-note{min-height:1.4em;margin:10px 0 0;color:var(--muted);font-size:.9rem}
 .rh-lp-note.err{color:#b3261e}.rh-lp-note.ok{color:#0f6b4f}
 .premium-status{display:inline-flex;gap:5px;align-items:center;padding:2px 10px;border-radius:99px;background:#e1f5ea;color:#0f6b4f;font-size:.8rem;font-weight:700}
@@ -162,13 +163,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
       <div><h2 id="listingPremiumTitle">Promote your listing</h2><p class="sub" id="listingPremiumProperty">Make your property stand out in matching rental searches.</p></div>
       <button type="button" class="rh-lp-close" id="listingPremiumClose" aria-label="Close checkout">×</button>
     </div>
-    <div class="rh-lp-price"><strong>$35.00 USD</strong><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
+    <div class="rh-lp-price"><strong><span class="rh-lp-was" aria-label="Regular price $50">$50</span>$35.00 USD</strong><span class="rh-lp-offer">New offer · save $15</span><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
     <p class="sub">Your listing stays live and searchable by city without Premium. Premium adds featured visibility in matching searches and lets you edit this listing while its 7-month Premium period is active.</p>
-    <label class="rh-lp-consent"><input type="checkbox" id="listingPremiumConsent"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. This one-time purchase is for this listing only and is valid for 7 months.</span></label>
     <div class="rh-lp-choices">
       <section class="rh-lp-choice"><h3>Pay with Debit or Credit Card</h3><div id="listingPremiumCardButton"></div><p id="listingPremiumCardMessage" class="rh-lp-note"></p></section>
     </div>
-    <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Tick the box above to enable secure card checkout through PayPal.</p>
+    <p class="rh-lp-terms">By paying you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. One-time purchase for this listing only, valid for 7 months.</p>
+    <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Loading secure card checkout...</p>
   </div>
 </div>
 </div>
@@ -350,7 +351,6 @@ function closeListingPremium(){
   $("listingPremiumCardButton").replaceChildren();
 }
 async function listingPremiumCreateOrder(){
-  if(!$("listingPremiumConsent").checked) throw new Error("Please agree to the Terms of Service first.");
   listingPremiumNote("Preparing your secure card payment...");
   var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"create",listing_id:listingPremiumCurrentId}});
   if(r.error||!r.data||!r.data.id){
@@ -414,6 +414,17 @@ async function renderListingPremiumButtons(){
   }
   listingPremiumRendered=true;
 }
+function listingPremiumLoadSdk(extra){
+  return new Promise(function(resolve,reject){
+    var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
+    var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
+    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&disable-funding=paypal&currency=USD&intent=capture&locale=en_US"+(extra||"");
+    s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
+    s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
+    s.onerror=function(){reject(new Error("Could not load PayPal. Check your connection, turn off any ad blocker for this site, and try again."));};
+    document.head.appendChild(s);
+  });
+}
 async function initializeListingPremiumCheckout(){
   try{
     listingPremiumNote("Loading secure card checkout...");
@@ -424,43 +435,35 @@ async function initializeListingPremiumCheckout(){
     }
     if(!listingPremiumConfig.ready||!listingPremiumConfig.client_id) throw new Error("Online payments are not configured right now. Please contact support.");
     if(!listingPremiumSdkPromise){
-      listingPremiumSdkPromise=new Promise(function(resolve,reject){
-        if(window.paypal&&typeof window.paypal.Buttons==="function"){resolve();return;}
-        var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
-        var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
-        var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&disable-funding=paypal&currency=USD&intent=capture&locale=en_US";
-        if(listingPremiumConfig.environment!=="live")params+="&buyer-country=US";
-        s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
-        s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
-        s.onerror=function(){listingPremiumSdkPromise=null;reject(new Error("Could not load PayPal. Check your connection and try again."));};
-        document.head.appendChild(s);
-      });
+      listingPremiumSdkPromise=(async function(){
+        if(window.paypal&&typeof window.paypal.Buttons==="function") return;
+        /* buyer-country is a sandbox-only testing option. If PayPal refuses it, retry without it. */
+        if(listingPremiumConfig.environment!=="live"){
+          try{ await listingPremiumLoadSdk("&buyer-country=US"); return; }
+          catch(e){ console.warn("PayPal SDK did not load with buyer-country, retrying without it."); }
+        }
+        await listingPremiumLoadSdk("");
+      })();
     }
     await listingPremiumSdkPromise;
-    if($("listingPremiumConsent").checked&&!listingPremiumRendered){ await renderListingPremiumButtons(); listingPremiumNote(""); }
-    else if(!$("listingPremiumConsent").checked) listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");
+    if(!listingPremiumRendered){ await renderListingPremiumButtons(); listingPremiumNote(""); }
   }catch(e){listingPremiumSdkPromise=null;listingPremiumNote(e.message||"Could not initialize payment checkout.","err");}
 }
 function openListingPremium(id,title,options){
   listingPremiumCurrentId=id;
   listingPremiumRendered=false;
   listingPremiumEditAfter=!!(options&&options.editAfter);
-  $("listingPremiumProperty").textContent=title+" · $35 USD · 7 months · One-time payment";
-  $("listingPremiumConsent").checked=false;
+  $("listingPremiumProperty").textContent=title+" · $35 USD (was $50) · 7 months · One-time payment";
   $("listingPremiumCardButton").replaceChildren();
   $("listingPremiumCardMessage").textContent="";
   $("listingPremiumModal").classList.remove("hide");
   document.body.style.overflow="hidden";
-  listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");
+  listingPremiumNote("Loading secure card checkout...");
   initializeListingPremiumCheckout();
 }
 $("listingPremiumClose").addEventListener("click",closeListingPremium);
 $("listingPremiumModal").addEventListener("click",function(e){if(e.target===$("listingPremiumModal"))closeListingPremium();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("listingPremiumModal").classList.contains("hide"))closeListingPremium();});
-$("listingPremiumConsent").addEventListener("change",function(){
-  if(this.checked) initializeListingPremiumCheckout();
-  else if(!this.checked){$("listingPremiumCardButton").replaceChildren();listingPremiumRendered=false;listingPremiumNote("Tick the box above to enable secure card checkout through PayPal.");}
-});
 
 async function init(){
   var s = await sb.auth.getSession();
