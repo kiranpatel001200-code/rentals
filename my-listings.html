@@ -106,7 +106,8 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-was{color:#8a97a5;text-decoration:line-through;font-weight:600;font-size:1.15rem;margin-right:8px}
 .rh-lp-offer{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;background:#e6f6ed;color:#0b6a3b;font-size:.8rem;font-weight:700;vertical-align:middle}
 .rh-lp-terms{margin:14px 0 0;color:var(--muted);font-size:.85rem}
-.rh-lp-benefits{margin:14px 0 18px;padding-left:22px;color:var(--ink)}.rh-lp-benefits li{margin:9px 0}.rh-lp-primary{display:block;width:100%;margin:18px 0 0;padding:14px 20px;font-weight:750}
+.rh-lp-benefits{margin:14px 0 18px;padding-left:22px;color:var(--ink)}.rh-lp-benefits li{margin:11px 0;line-height:1.5}.rh-lp-benefits li strong{color:var(--navy)}.rh-lp-primary{display:block;width:100%;margin:18px 0 0;padding:14px 20px;font-weight:750}
+.rh-lp-see-benefits{display:inline-flex;align-items:center;margin:0 0 14px;padding:8px 12px;background:#f4faf8;color:var(--blue);border:1px solid var(--line);border-radius:9px;font-size:.92rem}
 .rh-lp-note{min-height:1.4em;margin:10px 0 0;color:var(--muted);font-size:.9rem}
 .rh-lp-note.err{color:#b3261e}.rh-lp-note.ok{color:#0f6b4f}
 .premium-status{display:inline-flex;gap:5px;align-items:center;padding:2px 10px;border-radius:99px;background:#e1f5ea;color:#0f6b4f;font-size:.8rem;font-weight:700}
@@ -162,18 +163,18 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
   <div class="rh-lp-dialog">
     <div class="rh-lp-head"><div><h2 id="listingPremiumTitle">Promote your listing</h2><p class="sub" id="listingPremiumBenefitProperty">Make your property stand out in matching rental searches.</p></div><button type="button" class="rh-lp-close" id="listingPremiumBenefitsClose" aria-label="Close benefits">×</button></div>
     <div class="rh-lp-price"><strong><span class="rh-lp-was" aria-label="Regular price $50">$50</span>$35.00 USD</strong><span class="rh-lp-offer">New offer · save $15</span><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
-    <ul class="rh-lp-benefits"><li>Your listing stays live and searchable by city without Premium.</li><li>Premium adds featured visibility in matching searches.</li><li>Edit this listing while its 7-month Premium period is active.</li></ul>
+    <ul class="rh-lp-benefits"><li><strong>Stay live and searchable:</strong> Your listing stays live and searchable by city without Premium.</li><li><strong>Featured visibility:</strong> Eligible listings get featured visibility in matching rental searches.</li><li><strong>Editing access:</strong> Edit this listing while its 7-month Premium period is active.</li></ul>
     <button type="button" class="rh-lp-primary" id="listingPremiumPromote">Promote Your Listing</button>
   </div>
 </div>
 <div id="listingPremiumPaymentModal" class="rh-lp-overlay hide" role="dialog" aria-modal="true" aria-labelledby="listingPremiumPaymentTitle">
   <div class="rh-lp-dialog">
+    <button type="button" class="rh-lp-see-benefits" id="listingPremiumSeeBenefits">← See Benefits</button>
     <div class="rh-lp-head">
       <div><h2 id="listingPremiumPaymentTitle">Complete your promotion</h2><p class="sub" id="listingPremiumProperty">Make your property stand out in matching rental searches.</p></div>
       <button type="button" class="rh-lp-close" id="listingPremiumClose" aria-label="Close checkout">×</button>
     </div>
     <div class="rh-lp-price"><strong><span class="rh-lp-was" aria-label="Regular price $50">$50</span>$35.00 USD</strong><span class="rh-lp-offer">New offer · save $15</span><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
-    <button type="button" class="act" id="listingPremiumSeeBenefits">See Benefits</button>
     <div class="rh-lp-choices">
       <section class="rh-lp-choice"><h3>Pay with Debit or Credit Card</h3><div id="listingPremiumCardButton"></div><p id="listingPremiumCardMessage" class="rh-lp-note"></p></section>
     </div>
