@@ -418,7 +418,7 @@ function listingPremiumLoadSdk(extra){
   return new Promise(function(resolve,reject){
     var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
     var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
-    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&disable-funding=paypal&currency=USD&intent=capture&locale=en_US"+(extra||"");
+    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&currency=USD&intent=capture&locale=en_US"+(extra||"");
     s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
     s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
     s.onerror=function(){reject(new Error("Could not load PayPal. Check your connection, turn off any ad blocker for this site, and try again."));};
