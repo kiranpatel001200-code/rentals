@@ -93,12 +93,12 @@ Deno.serve(async (req: Request) => {
       .select("id,listing_id,landlord_id,renter_id,notified_at")
       .eq("id", inquiryId)
       .maybeSingle();
-    if (inquiryError) return json({ error: "Could not check message" }, 503);
-    if (!inq) return json({ error: "Message not found" }, 404);
+    if (inquiryError) return json({ error: "Could not check message" }, 503, origin);
+    if (!inq) return json({ error: "Message not found" }, 404, origin);
 
     // Only the renter who created this inquiry may trigger its landlord notification.
-    if (inq.renter_id !== callerId) return json({ error: "Not allowed" }, 403);
-    if (inq.notified_at || !inq.landlord_id) return json({ skipped: "already notified or no recipient" });
+    if (inq.renter_id !== callerId) return json({ error: "Not allowed" }, 403, origin);
+    if (inq.notified_at || !inq.landlord_id) return json({ skipped: "already notified or no recipient" }, 200, origin);
 
     const [{ data: listing }, { data: landlord }, { data: renter }, { data: authRenter }, { data: authLandlord }] = await Promise.all([
       admin.from("listings").select("title").eq("id", inq.listing_id).maybeSingle(),
@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
       admin.auth.admin.getUserById(inq.landlord_id),
     ]);
     const landlordEmail = landlord?.email || authLandlord?.user?.email || "";
-    if (!landlordEmail) return json({ error: "Recipient email is unavailable" }, 503);
+    if (!landlordEmail) return json({ error: "Recipient email is unavailable" }, 503, origin);
 
     const fullName = (renter?.full_name || "").trim();
     const firstName = (fullName.split(/\s+/)[0] || "Someone").slice(0, 40);
@@ -146,8 +146,8 @@ Deno.serve(async (req: Request) => {
       .is("notified_at", null)
       .select("id")
       .maybeSingle();
-    if (claimError) return json({ error: "Could not reserve the email notification" }, 503);
-    if (!claimed) return json({ skipped: "already notified" });
+    if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
+    if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
     const configuredSender = Deno.env.get("RESEND_FROM") || "onboarding@resend.dev";
     const senderEmail = configuredSender.match(/<([^<>]+)>/)?.[1] || configuredSender.trim();
