@@ -1,7 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RECIPIENT = "kiranpatel001200@gmail.com";
-const ALLOWED_ORIGINS = new Set(["https://kiranpatel001200-code.github.io"]);
+const ALLOWED_ORIGINS = new Set([
+  "https://kiranpatel001200-code.github.io",
+  "https://renterhere.com",
+  "https://www.renterhere.com",
+]);
 const TOPICS = new Set(["Renting a home", "Listing a property", "Premium contact upgrade", "Report a listing", "Other"]);
 const json = (body: unknown, status = 200, origin = "") => new Response(JSON.stringify(body), {
   status,
