@@ -1,18 +1,49 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SITE = "https://kiranpatel001200-code.github.io/rentals/";
-const ALLOWED_ORIGIN = "https://kiranpatel001200-code.github.io";
-const cors = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (body: unknown, status = 200) =>
+const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
+const ALLOWED_ORIGINS = new Set([
+  DEFAULT_ORIGIN,
+  "https://renterhere.com",
+  "https://www.renterhere.com",
+]);
+function corsHeaders(origin: string | null) {
+  return {
+    "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : DEFAULT_ORIGIN,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+
+// Supabase verifies the JWT signature at the Edge gateway (verify_jwt=true) before
+// this handler runs. Read its verified subject/role claims here to avoid a second
+// Auth API round-trip that previously produced intermittent 401 responses.
+function verifiedUserId(req: Request, supabaseUrl: string): string | null {
+  const match = (req.headers.get("authorization") || "").match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
+  if (!match) return null;
+  try {
+    const parts = match[1].split(".");
+    if (parts.length !== 3) return null;
+    const encoded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(padded));
+    const baseUrl = supabaseUrl.replace(/\/+$/, "");
+    const validId = typeof claims.sub === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claims.sub);
+    if (!validId || claims.role !== "authenticated" ||
+        claims.iss !== baseUrl + "/auth/v1" ||
+        typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    return claims.sub;
+  } catch {
+    return null;
+  }
+}
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
@@ -33,27 +64,23 @@ function profilePhotoMarkup(rawUrl: string | null | undefined, firstName: string
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("origin");
-  if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403);
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
 
   try {
-    const authHeader = req.headers.get("authorization") || "";
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (!tokenMatch) return json({ error: "Sign in required" }, 401);
-
-    const url = Deno.env.get("SUPABASE_URL");
+    const url = Deno.env.get("SUPABASE_URL") || "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (!url || !serviceKey || !resendKey) return json({ error: "Notification service is not configured" }, 503);
+    if (!url || !serviceKey || !resendKey) return json({ error: "Notification service is not configured" }, 503, origin);
+
+    const callerId = verifiedUserId(req, url);
+    if (!callerId) return json({ error: "Please sign in again to receive message email alerts." }, 401, origin);
 
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: callerData, error: callerError } = await admin.auth.getUser(tokenMatch[1]);
-    const caller = callerData?.user;
-    if (callerError || !caller) return json({ error: "Invalid session" }, 401);
 
     const body = await req.json().catch(() => ({}));
     const inquiryId = typeof body.inquiry_id === "string" ? body.inquiry_id : "";
@@ -70,7 +97,7 @@ Deno.serve(async (req: Request) => {
     if (!inq) return json({ error: "Message not found" }, 404);
 
     // Only the renter who created this inquiry may trigger its landlord notification.
-    if (inq.renter_id !== caller.id) return json({ error: "Not allowed" }, 403);
+    if (inq.renter_id !== callerId) return json({ error: "Not allowed" }, 403);
     if (inq.notified_at || !inq.landlord_id) return json({ skipped: "already notified or no recipient" });
 
     const [{ data: listing }, { data: landlord }, { data: renter }, { data: authRenter }, { data: authLandlord }] = await Promise.all([
@@ -137,6 +164,7 @@ Deno.serve(async (req: Request) => {
           subject,
           html,
         }),
+        signal: AbortSignal.timeout(12000),
       });
     } catch {
       await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
@@ -144,10 +172,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!response.ok) {
+      console.error("RenterHere inquiry email provider rejected request", { status: response.status });
       await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
-      return json({ error: "Email provider refused the message" }, 502);
+      return json({ error: "Email provider refused the message", provider_status: response.status }, 502, origin);
     }
-    return json({ ok: true });
+    const providerResult = await response.json().catch(() => ({}));
+    console.log("RenterHere inquiry email accepted by provider", { hasMessageId: !!providerResult?.id });
+    return json({ ok: true, message_id: providerResult?.id || null }, 200, origin);
   } catch {
     return json({ error: "Unexpected notification error" }, 500);
   }
