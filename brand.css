@@ -155,5 +155,8 @@ body>header.top, #nav header.top{position:sticky;top:0;z-index:50;background:rgb
 }
 
 
+/* Avoid layout jumps on editorial pages whose shared header/footer are hydrated by nav.js. */
+#nav{min-height:66px;background:#fff}
+@media(max-width:760px){#nav{min-height:60px}}
 /* Core Web Vitals: reserve room for the fixed mobile navigation before it is injected. */
 @media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
