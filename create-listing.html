@@ -432,7 +432,7 @@ $("publish").onclick = async function(){
   $("publish").disabled = true; say(editId ? "Saving..." : "Publishing...");
   var picked = chosen();
   var f = {
-    title: $("title").value.trim(), description: $("desc").value.trim(),
+    title: $("title").value.trim(), description: $("desc").value.trim() || null,
     monthly_rent: Number($("rent").value), security_deposit: Number($("deposit").value || 0),
     bedrooms: parseInt($("beds").value || "0", 10), bathrooms: Number($("baths").value || 0),
     square_feet: $("sqft").value ? parseInt($("sqft").value, 10) : null,
@@ -514,7 +514,7 @@ async function loadEdit(id){
   var tile = document.querySelector('.tile[data-type="' + l.property_type + '"]'); if(tile){ tile.click(); }
   $("street").value = l.street_address; $("city").value = l.city; $("hood").value = l.neighborhood || ""; $("state").value = String(l.state).trim(); $("zip").value = l.zip_code;
   $("rent").value = l.monthly_rent; $("deposit").value = l.security_deposit; $("beds").value = l.bedrooms; $("baths").value = l.bathrooms;
-  $("sqft").value = l.square_feet || ""; $("avail").value = l.available_date; $("lease").value = l.lease_type; $("title").value = l.title; $("desc").value = l.description;
+  $("sqft").value = l.square_feet || ""; $("avail").value = l.available_date; $("lease").value = l.lease_type; $("title").value = l.title; $("desc").value = l.description || "";
   document.querySelectorAll("#ams input").forEach(function(i){
     var a = AMEN.filter(function(x){ return x[0] === i.value; })[0];
     i.checked = a[3] ? !!l[a[0]] : (l.amenities || []).indexOf(a[0]) !== -1;
