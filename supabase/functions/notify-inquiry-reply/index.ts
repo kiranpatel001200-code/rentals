@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
 </body>
 </html>`;
 
-    const configuredSender = Deno.env.get("RESEND_FROM") || "onboarding@resend.dev";
+    const configuredSender = Deno.env.get("RESEND_FROM") || "RenterHere <notifications@mail.renterhere.com>";
     const senderEmail = configuredSender.match(/<([^<>]+)>/)?.[1] || configuredSender.trim();
     const from = `RenterHere <${senderEmail}>`;
     let response: Response;
