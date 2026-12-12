@@ -216,6 +216,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </div></footer>
 <script src="payment-toast.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="role-switch.js?v=20261212-visible-actions"></script>
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
@@ -494,8 +495,40 @@ async function init(){
     var g = $("gate"); g.className = "notice"; g.appendChild(el("p", "", "Log in to see your listings.")); g.appendChild(link("Log in or sign up", "login.html?next=my-listings.html", "btnlink")); return;
   }
   uid = s.data.session.user.id;
+
+  /* My Listings is a landlord workspace. Renter mode gets a clear switch prompt
+     instead of an empty listings screen or confusing extra action. */
+  var profile = await sb.from("profiles").select("role").eq("id", uid).maybeSingle();
+  if(!profile.error && profile.data && profile.data.role === "renter"){
+    var gate = $("gate");
+    gate.className = "notice";
+    gate.textContent = "";
+    if(window.RoleSwitch){
+      gate.appendChild(window.RoleSwitch.notice({
+        to: "landlord",
+        title: "You're in your Renter account",
+        text: "My Listings is available in Landlord mode. Switch accounts to create, edit and manage your rental listings.",
+        cancelHref: "listings.html",
+        cancelText: "Browse Rentals"
+      }));
+    }else{
+      gate.appendChild(el("p", "", "My Listings is available in Landlord mode. Switch to your Landlord account to manage properties."));
+      var actions = el("div", "acts");
+      var switchButton = act("Switch to Landlord Account", async function(){
+        switchButton.disabled = true;
+        var changed = await sb.rpc("switch_my_role", { p_role: "landlord" });
+        if(changed.error){ switchButton.disabled = false; say(changed.error.message || "Could not switch accounts. Please try again.", "err"); return; }
+        location.reload();
+      });
+      actions.appendChild(switchButton);
+      actions.appendChild(link("Browse Rentals", "listings.html", "act"));
+      gate.appendChild(actions);
+    }
+    return;
+  }
+
   $("area").classList.remove("hide");
-  load();
+  await load();
 }
 init();
 </script>
