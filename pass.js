@@ -448,7 +448,7 @@ function buildPay(d, onDone, role){
       modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
       paymentUiReady=true;
       if(modal && modal._payButton) modal._payButton.disabled=false;
-      note("Enter your card details below and select Pay to complete your purchase.");
+      note("Enter your card details below and select Pay to complete your purchase. PayPal may request billing details in its secure hosted form when needed.");
     }catch(error){
       console.error("Renter Premium card checkout initialization:",error);
       note(error.message || "Could not load secure card checkout. Please try again.","err");
