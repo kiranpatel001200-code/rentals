@@ -87,10 +87,6 @@
   }
   renderSharedShell();
   var URL_ = "https://abppfpgazlngdhrejrog.supabase.co", KEY = "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5";
-  /* Premium popup: premium.js adds the Premium button to the header and opens the popup. */
-  if(!window.openPremium && !document.getElementById("premJs")){ var pj = document.createElement("script"); pj.id = "premJs"; pj.src = "premium.js?v=20261212-shellfix"; pj.defer = true; document.head.appendChild(pj); }
-  /* Role switch helper for contextual notices; the account-mode control lives in My Account. */
-  if(!window.RoleSwitch && !document.getElementById("rsJs")){ var rj = document.createElement("script"); rj.id = "rsJs"; rj.src = "role-switch.js"; rj.defer = true; document.head.appendChild(rj); }
   function showPage(){ document.documentElement.style.display = ""; }
   function notFound(){
     try{ localStorage.setItem("rn_blk", "1"); }catch(e){}
@@ -127,7 +123,7 @@
   var mobileCss=document.createElement("style");
   mobileCss.textContent=
     ".rn-mobile-nav{display:none!important}" +
-    "@media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}.rn-mobile-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:2px;position:fixed;z-index:10000;left:0;right:0;bottom:0;width:100%;box-sizing:border-box;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);border-top:1px solid #dce5f2;box-shadow:0 -5px 22px rgba(15,35,40,.09);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}.rn-mobile-item{position:relative;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;margin:0!important;border:0!important;border-radius:12px;text-decoration:none!important;color:#66758f!important;font:600 10.5px/1.15 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;white-space:nowrap;-webkit-tap-highlight-color:transparent}.rn-mobile-item svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}.rn-mobile-item.active{color:#0b367d!important;background:#e8f0fc}.rn-mobile-item:focus-visible{outline:2px solid #f36a16;outline-offset:-2px}.rn-mobile-badge{position:absolute;top:0;left:calc(50% + 5px);min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:#d93025;color:#fff;font:700 9px/15px system-ui,sans-serif;text-align:center}.rn-mobile-badge[hidden]{display:none!important}}@media(max-width:360px){.rn-mobile-item{font-size:9.5px;gap:3px}.rn-mobile-item svg{width:19px;height:19px}.rn-mobile-nav{padding-left:3px;padding-right:3px;gap:1px}}";
+    "@media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}.rn-mobile-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:2px;position:fixed;z-index:10000;left:0;right:0;bottom:0;width:100%;box-sizing:border-box;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);border-top:1px solid #dce5f2;box-shadow:0 -5px 22px rgba(15,35,40,.09);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.rn-mobile-item{position:relative;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 1px;margin:0!important;border:0!important;border-radius:12px;text-decoration:none!important;color:#66758f!important;font:600 10.5px/1.15 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;white-space:nowrap;-webkit-tap-highlight-color:transparent}.rn-mobile-item svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}.rn-mobile-item.active{color:#0b367d!important;background:#e8f0fc}.rn-mobile-item:focus-visible{outline:2px solid #f36a16;outline-offset:-2px}.rn-mobile-badge{position:absolute;top:0;left:calc(50% + 5px);min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:#d93025;color:#fff;font:700 9px/15px system-ui,sans-serif;text-align:center}.rn-mobile-badge[hidden]{display:none!important}}@media(max-width:360px){.rn-mobile-item{font-size:9.5px;gap:3px}.rn-mobile-item svg{width:19px;height:19px}.rn-mobile-nav{padding-left:3px;padding-right:3px;gap:1px}}";
   document.head.appendChild(mobileCss);
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",addMobileNav,{once:true}); else addMobileNav();
 
@@ -135,6 +131,23 @@
   var css = document.createElement("style");
   css.textContent = ".mbadge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#d93025;color:#fff;font:700 .75rem/20px system-ui,sans-serif;text-align:center;vertical-align:middle}.mbadge.hide{display:none!important}";
   document.head.appendChild(css);
+
+  /* Avoid loading the Supabase SDK on public pages for visitors without a saved session. */
+  function hasStoredSession(){
+    try { return !!localStorage.getItem("sb-abppfpgazlngdhrejrog-auth-token"); }
+    catch(e) { return true; }
+  }
+  function loadOptionalScript(id, src){
+    if(document.getElementById(id)) return;
+    var s=document.createElement("script");
+    s.id=id; s.src=src; s.async=true;
+    document.head.appendChild(s);
+  }
+  if(!hasStoredSession()){
+    try{ localStorage.removeItem("rn_blk"); }catch(e){}
+    showPage();
+    return;
+  }
   function ready(cb){
     if(window.supabase && window.supabase.createClient) return cb();
     var s = document.createElement("script");
@@ -149,6 +162,9 @@
       if(b.data === true){ notFound(); return; }
       try{ localStorage.removeItem("rn_blk"); }catch(e){}
       showPage();
+      /* Load account-only enhancements after confirming an authenticated session. */
+      if(!window.openPremium) loadOptionalScript("premJs","premium.js?v=20261212-shellfix");
+      if(!window.RoleSwitch) loadOptionalScript("rsJs","role-switch.js");
       /* Landlord reminder: once per browser session, a landlord who has a live listing without active Listing Premium
          (never paid, or the 7 months ended) is taken to the Listing Premium popup for that listing. */
       try{
@@ -195,9 +211,16 @@
           link.setAttribute("aria-label", n > 0 ? "Messages, " + n + " unread" : "Messages");
         }catch(e){}
       };
-      refresh(); setInterval(refresh, 60000);
-      window.addEventListener("focus", refresh); window.addEventListener("rn:unread", refresh);
-      document.addEventListener("visibilitychange", function(){ if(!document.hidden){ refresh(); } });
+      var unreadTimer=null;
+      function startUnreadPolling(){ if(unreadTimer===null && !document.hidden) unreadTimer=setInterval(refresh,60000); }
+      function stopUnreadPolling(){ if(unreadTimer!==null){ clearInterval(unreadTimer); unreadTimer=null; } }
+      refresh(); startUnreadPolling();
+      window.addEventListener("focus", function(){ refresh(); startUnreadPolling(); });
+      window.addEventListener("blur", stopUnreadPolling);
+      window.addEventListener("rn:unread", refresh);
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden){ refresh(); startUnreadPolling(); } else { stopUnreadPolling(); }
+      });
     }catch(e){ showPage(); }
   });
 })();
