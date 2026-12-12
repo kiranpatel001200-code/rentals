@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
   if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403);
 
   try {
-    const tokenMatch = (req.headers.get("authorization") || "").match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch = (req.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) return json({ error: "Sign in required" }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
     if (claimError) return json({ error: "Could not reserve the email notification" }, 503);
     if (!claimed) return json({ skipped: "already notified" });
 
-    const firstName = ((sender?.full_name || "").trim().split(/\\s+/)[0] || "Someone").slice(0, 40);
+    const firstName = ((sender?.full_name || "").trim().split(/\s+/)[0] || "Someone").slice(0, 40);
     const avatar = profilePhotoMarkup(sender?.avatar_url, firstName);
     const listingTitle = (listing?.title || "your listing").slice(0, 180);
     const recipientRole = recipient?.role || "renter";
