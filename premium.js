@@ -148,7 +148,7 @@
       li.appendChild(txt); parts.list.appendChild(li);
     });
     if(mode === "landlord"){
-      parts.foot.appendChild(st.loggedIn ? cta("my-listings.html", "Open My Listings to get Listing Premium") : cta("login.html?next=my-listings.html", "Log in to manage your listings"));
+      parts.foot.appendChild(st.loggedIn ? cta("my-listings.html", "Open My Listings to Get Live") : cta("login.html?next=my-listings.html", "Log in to manage your listings"));
     } else if(!st.loggedIn){
       parts.foot.appendChild(cta("login.html?next=account.html", "Log in or sign up"));
     } else if(st.pass && st.pass.active){
