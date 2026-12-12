@@ -140,6 +140,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .thread-note.err{color:#b3261e}
 .thread-note.ok{color:#0f6b4f}
 @media(max-width:600px){.thread-message{max-width:100%}.thread-form button{width:100%;min-height:44px}}
+.modepill{display:inline-block;margin:0 0 12px;padding:4px 14px;border-radius:99px;font:700 .82rem system-ui,sans-serif;letter-spacing:.2px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);color:#fff}
+.modepill.ll{background:#f5b301;border-color:#f5b301;color:#0a2e36}
+#switchNote:empty,#otherHint:empty{display:none}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -153,11 +156,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="create-listing.html" class="hide-sm">List your property</a><a href="account.html" class="pill">My account</a>
 </nav>
 </div></header>
-<section class="banner"><div class="wrap"><h1>Messages</h1><p>Messages you received from renters and messages you sent to landlords.</p></div></section>
+<section class="banner"><div class="wrap"><span id="modePill" class="modepill hide"></span><h1 id="pgTitle">Messages</h1><p id="pgSub">Your RenterHere messages.</p></div></section>
 <main class="wrap">
 <div id="gate" class="hide"></div>
 <div id="area" class="hide">
-<div class="tabs" role="group" aria-label="Message folders"><button type="button" class="tab" data-tab="received">Received</button><button type="button" class="tab" data-tab="sent">Sent</button></div>
+<div class="tabs hide" id="tabs" role="group" aria-label="Message folders"><button type="button" class="tab" data-tab="received">Received</button><button type="button" class="tab" data-tab="sent">Sent</button></div>
+<div id="switchNote"></div>
+<div id="otherHint"></div>
 <p id="msg" role="status"></p>
 <div id="list"></div>
 </div>
@@ -195,10 +200,11 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="payment-toast.js"></script>
 <script src="pass.js"></script>
+<script src="role-switch.js"></script>
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
-var tab = "received", currentUserId = null, currentRole = null;
+var tab = "received", currentUserId = null, currentRole = null, otherChecked = false;
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function when(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }); }
 function contactLine(label, value, kind, emptyText){
@@ -277,6 +283,7 @@ function addConversation(container, inquiry, openNow){
     note.textContent="";
     loaded=true;
     showUnread();
+    window.dispatchEvent(new Event("rn:unread"));
   }
   toggle.onclick=function(){
     var opening=section.classList.contains("hide");
@@ -379,12 +386,60 @@ function sentItem(r){
   addConversation(d,r,false);
   return d;
 }
+/* Landlord and renter modes are kept fully separate. This page only ever lists the messages of the
+   mode the user is in. The other mode is shown as a count and a one-click switch, never as content. */
+function renderOtherHint(n){
+  var holder = $("otherHint"); holder.textContent = "";
+  if(!(n > 0) || currentRole === "admin" || !window.RoleSwitch) return;
+  var inLandlord = currentRole === "landlord";
+  holder.appendChild(window.RoleSwitch.notice({
+    to: inLandlord ? "renter" : "landlord",
+    title: inLandlord
+      ? n + (n === 1 ? " new reply" : " new replies") + " in your Renter account"
+      : n + (n === 1 ? " new message" : " new messages") + " in your Landlord inbox",
+    text: "You are in " + (inLandlord ? "Landlord" : "Renter") + " mode, so those are kept separate and are not shown here. Nothing is lost when you switch."
+  }));
+}
 async function showUnread(){
-  var r = await sb.rpc("my_unread_count"); var n = typeof r.data === "number" ? r.data : 0;
-  var isLandlord=currentRole === "landlord" || currentRole === "admin";
-  var selector=isLandlord ? '[data-tab="received"]' : '[data-tab="sent"]';
-  var t=document.querySelector(selector);
-  if(t){ t.textContent=isLandlord ? (n>0 ? "Received ("+n+" unread)" : "Received") : (n>0 ? "Sent ("+n+" new replies)" : "Sent"); }
+  var r = await sb.rpc("my_unread_by_mode");
+  var row = Array.isArray(r.data) ? r.data[0] : r.data;
+  if(r.error || !row){ return; }
+  var other = currentRole === "landlord" ? row.renter_unread : row.landlord_unread;
+  renderOtherHint(typeof other === "number" ? other : 0);
+}
+/* A link (for example from an email) can point at a conversation that belongs to the other mode.
+   Offer a one-click switch instead of an empty page. Only the id is compared, no content is shown. */
+async function offerOtherMode(id){
+  if(otherChecked || currentRole === "admin" || !window.RoleSwitch) return;
+  otherChecked = true;
+  var res = await sb.rpc(tab === "received" ? "my_sent_inquiries" : "my_inbox");
+  if(res.error || !res.data) return;
+  var hit = res.data.some(function(x){ return x.id === id; });
+  if(!hit) return;
+  var toRenter = tab === "received";
+  var holder = $("switchNote"); holder.textContent = "";
+  holder.appendChild(window.RoleSwitch.notice({
+    to: toRenter ? "renter" : "landlord",
+    title: toRenter ? "This conversation is in your Renter account" : "This message is in your Landlord inbox",
+    text: "You are in " + (toRenter ? "Landlord" : "Renter") + " mode right now. Switch to read it. Nothing is lost when you switch.",
+    cancelHref: "messages.html",
+    cancelText: "Stay here"
+  }));
+}
+function setModeHeader(mode){
+  var pill = $("modePill");
+  if(mode === "landlord"){
+    pill.textContent = "Landlord mode"; pill.className = "modepill ll";
+    $("pgTitle").textContent = "Landlord inbox";
+    $("pgSub").textContent = "Messages from renters about your listings.";
+  } else if(mode === "renter"){
+    pill.textContent = "Renter mode"; pill.className = "modepill";
+    $("pgTitle").textContent = "My messages";
+    $("pgSub").textContent = "Messages you sent to landlords, and their replies.";
+  } else {
+    pill.textContent = "Admin"; pill.className = "modepill";
+    $("pgSub").textContent = "Messages you received from renters and messages you sent to landlords.";
+  }
 }
 async function render(){
   showUnread();
@@ -395,21 +450,22 @@ async function render(){
   var rows = res.data || [];
   if(!rows.length){
     box.appendChild(el("p", "empty", tab === "received" ? "No messages yet. When a renter contacts you about a listing, it shows here." : "You have not sent any messages. Open a listing and use the Contact form."));
-    return;
+  } else {
+    rows.forEach(function(r){ box.appendChild(tab === "received" ? receivedItem(r) : sentItem(r)); });
   }
-  rows.forEach(function(r){ box.appendChild(tab === "received" ? receivedItem(r) : sentItem(r)); });
   var focusId = new URLSearchParams(location.search).get("inquiry");
-  if(focusId){
-    var cards = box.querySelectorAll(".mi");
-    for(var i = 0; i < cards.length; i++){
-      if(cards[i].dataset.inquiryId === focusId){
-        var viewButton = cards[i].querySelector(".viewbtn");
-        if(viewButton) viewButton.click();
-        cards[i].scrollIntoView({ behavior: "smooth", block: "center" });
-        break;
-      }
+  if(!focusId){ return; }
+  var cards = box.querySelectorAll(".mi"), found = false;
+  for(var i = 0; i < cards.length; i++){
+    if(cards[i].dataset.inquiryId === focusId){
+      var viewButton = cards[i].querySelector(".viewbtn");
+      if(viewButton) viewButton.click();
+      cards[i].scrollIntoView({ behavior: "smooth", block: "center" });
+      found = true;
+      break;
     }
   }
+  if(!found){ offerOtherMode(focusId); }
 }
 async function init(){
   var s = await sb.auth.getSession();
@@ -424,11 +480,21 @@ async function init(){
   currentUserId=uid;
   var p = await sb.from("profiles").select("role").eq("id", uid).maybeSingle();
   currentRole=p.data ? p.data.role : null;
-  var landlord = currentRole === "landlord" || currentRole === "admin";
   var want = new URLSearchParams(location.search).get("tab");
-  tab = want === "sent" || !landlord ? "sent" : "received";
-  if(!landlord){ document.querySelector('[data-tab="received"]').classList.add("hide"); }
-  document.querySelectorAll(".tab").forEach(function(t){ t.onclick = function(){ tab = t.dataset.tab; render(); }; });
+  if(currentRole === "admin"){
+    /* Admins keep both folders. */
+    tab = want === "sent" ? "sent" : "received";
+    $("tabs").classList.remove("hide");
+    document.querySelectorAll(".tab").forEach(function(t){ t.onclick = function(){ tab = t.dataset.tab; render(); }; });
+    setModeHeader("admin");
+  } else if(currentRole === "landlord"){
+    tab = "received";
+    setModeHeader("landlord");
+  } else {
+    tab = "sent";
+    setModeHeader("renter");
+  }
+  $("modePill").classList.remove("hide");
   $("area").classList.remove("hide");
   render();
 }
