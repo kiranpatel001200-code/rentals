@@ -43,6 +43,84 @@ async function paypalToken(): Promise<string> {
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
+function escapeEmailHtml(value: string): string {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+    if (ch === "&") return "&amp;";
+    if (ch === "<") return "&lt;";
+    if (ch === ">") return "&gt;";
+    if (ch === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+
+async function sendPaymentFailureAlert(
+  admin: any, user: any, product: string, amount: string, stage: string,
+  reason: string, orderId: string | null, attemptId: string,
+): Promise<boolean> {
+  const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  const from = (Deno.env.get("RESEND_FROM") ?? "RenterHere <notifications@mail.renterhere.com>").trim();
+  if (!apiKey || !from) {
+    console.error("Payment alert email is not configured (RESEND_API_KEY / RESEND_FROM).");
+    return false;
+  }
+  const { data: adminRows, error: adminError } = await admin.from("profiles").select("email").eq("role", "admin");
+  if (adminError) {
+    console.error("Could not find payment alert recipients:", adminError.message);
+    return false;
+  }
+  const recipients = [...new Set((adminRows ?? []).map((row: any) => String(row.email ?? "").trim()).filter(Boolean))];
+  if (!recipients.length) {
+    console.error("No admin email address is configured for payment alerts.");
+    return false;
+  }
+  const safeProduct = String(product).slice(0, 100);
+  const safeStage = String(stage).slice(0, 80);
+  const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
+  const safeOrder = String(orderId || "Not created").slice(0, 80);
+  const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
+  const subject = "RenterHere payment not completed — " + safeProduct;
+  const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
+    <h2 style="margin-bottom:8px">RenterHere payment needs attention</h2>
+    <p>A buyer's checkout did not complete. Do not grant Premium unless PayPal confirms a completed capture.</p>
+    <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
+      <tr><td><b>Amount</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
+      <tr><td><b>Buyer account</b></td><td>${escapeEmailHtml(buyer)}</td></tr>
+      <tr><td><b>Checkout stage</b></td><td>${escapeEmailHtml(safeStage)}</td></tr>
+      <tr><td><b>PayPal order</b></td><td>${escapeEmailHtml(safeOrder)}</td></tr>
+      <tr><td><b>Details</b></td><td>${escapeEmailHtml(safeReason)}</td></tr>
+    </table>
+    <p>Check PayPal activity and RenterHere payment records before taking action.</p>
+    <p>RenterHere automated payment alert</p>
+  </div>`;
+  const textBody = [
+    "RenterHere payment needs attention", "Product: " + safeProduct,
+    "Amount: " + amount + " USD", "Buyer account: " + buyer,
+    "Checkout stage: " + safeStage, "PayPal order: " + safeOrder,
+    "Details: " + safeReason,
+    "Check PayPal activity and RenterHere records before taking action.",
+  ].join("\n");
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
+        "Idempotency-Key": "renterhere-payment-alert-" + attemptId,
+      },
+      body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
+    });
+    if (!response.ok) {
+      console.error("Resend rejected the payment alert email. HTTP status:", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Payment alert email request failed:", error);
+    return false;
+  }
+}
+
+
 Deno.serve(async (req) => {
   const CORS = corsFor(req);
   const json = (body: unknown, status = 200) =>
@@ -102,6 +180,18 @@ Deno.serve(async (req) => {
         source: "paypal",
       });
       return { error, exp };
+    }
+
+    if (body.action === "report-failure") {
+      const attemptIdRaw = String(body.attempt_id ?? "");
+      const attemptId = /^[a-f0-9-]{36}$/i.test(attemptIdRaw) ? attemptIdRaw : crypto.randomUUID();
+      const orderId = String(body.orderID ?? "").slice(0, 40);
+      if (orderId && !/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid order reference." }, 400);
+      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility"].includes(String(body.stage))
+        ? String(body.stage) : "checkout";
+      const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
+      const emailed = await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(PRICE), stage, reason, orderId || null, attemptId);
+      return json({ ok: true, emailed });
     }
 
     if (body.action === "create") {
