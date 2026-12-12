@@ -68,7 +68,45 @@ function passBox(onDone){
   });
   return d;
 }
+function ensurePassCheckoutStyles(){
+  if(document.getElementById("rhPassCheckoutStyles")) return;
+  var style = passEl("style", "");
+  style.id = "rhPassCheckoutStyles";
+  style.textContent = [
+    ".rh-checkout-overlay{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,25,30,.78);overflow-y:auto;overscroll-behavior:contain}",
+    ".rh-checkout-overlay.hide{display:none!important}",
+    ".rh-checkout-dialog{width:min(100%,560px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d6e8e3;border-radius:20px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.32);color:#1a2e2c}",
+    ".rh-checkout-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}",
+    ".rh-checkout-kicker{display:block;color:#0b7a6e;font-size:.68rem;font-weight:800;letter-spacing:.12em;margin-bottom:5px}",
+    ".rh-checkout-head h2{margin:0;color:#0a2e36;font-size:1.25rem;line-height:1.2}",
+    ".rh-checkout-close{width:38px;height:38px;min-width:38px;margin:0;padding:0;border:1px solid #d6e8e3;border-radius:50%;background:#f4faf8;color:#0a2e36;font-size:1.55rem;line-height:1;cursor:pointer}",
+    ".rh-checkout-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border:1px solid #d6e8e3;border-radius:12px;background:#f4faf8}",
+    ".rh-checkout-total b,.rh-checkout-total span{display:block}",
+    ".rh-checkout-total span{margin-top:3px;color:#5a6e6b;font-size:.78rem;line-height:1.35}",
+    ".rh-checkout-total>strong{white-space:nowrap;color:#0a2e36;font-size:1.25rem}",
+    ".rh-checkout-total>strong small{font-size:.7rem}",
+    ".rh-checkout-safe,.rh-checkout-foot{margin:8px 0;color:#5a6e6b;font-size:.78rem;line-height:1.45}",
+    ".rh-card-panel{margin-top:14px;padding:16px;border:1px solid #d6e8e3;border-radius:14px;background:#fbfefd}",
+    ".rh-card-panel h3{margin:0 0 8px;color:#0a2e36;font-size:1rem}",
+    ".rh-card-panel label{display:block;margin:10px 0 5px;color:#25423e;font-size:.83rem;font-weight:650}",
+    ".rh-card-field{min-height:46px;width:100%;padding:9px 11px;border:1px solid #cbdcd7;border-radius:9px;background:#fff;overflow:hidden}",
+    ".rh-card-field:focus-within{outline:2px solid #0b7a6e;outline-offset:1px}",
+    ".rh-card-field iframe{width:100%;min-height:26px}",
+    ".rh-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
+    ".rh-card-pay{width:100%;min-height:48px;margin:16px 0 0;padding:12px 16px;border:0;border-radius:11px;background:#0b7a6e;color:#fff;font:700 1rem system-ui,sans-serif;cursor:pointer}",
+    ".rh-card-pay:disabled{opacity:.55;cursor:wait}",
+    ".rh-checkout-foot{text-align:center;margin-top:11px}",
+    "#renterPassCheckoutMessage{min-height:1.3em;margin:9px 0 0;font-size:.86rem;line-height:1.4}",
+    "#renterPassCheckoutMessage.err{color:#b3261e}",
+    "#renterPassCheckoutMessage.ok{color:#0f6b4f}",
+    "@media(max-width:600px){.rh-checkout-overlay{align-items:center;padding:10px}.rh-checkout-dialog{width:100%;max-height:calc(100dvh - 20px);padding:calc(15px + env(safe-area-inset-top)) 14px calc(15px + env(safe-area-inset-bottom));border-radius:16px}.rh-checkout-head{margin-bottom:9px}.rh-checkout-head h2{font-size:1.08rem}.rh-checkout-total{padding:9px 10px}.rh-card-panel{padding:12px}.rh-card-field{min-height:43px;padding:8px}.rh-card-panel label{margin:8px 0 4px}.rh-card-pay{min-height:46px;margin-top:13px}}",
+    "@media(max-width:360px){.rh-checkout-overlay{padding:7px}.rh-checkout-dialog{max-height:calc(100dvh - 14px);padding:13px 11px}.rh-card-grid{gap:8px}.rh-checkout-safe,.rh-checkout-foot{font-size:.72rem}}",
+    "@media(max-height:650px){.rh-checkout-dialog{padding-top:12px;padding-bottom:12px}.rh-checkout-head{margin-bottom:7px}.rh-card-panel label{margin:6px 0 3px}.rh-card-field{min-height:38px}.rh-card-pay{min-height:42px;margin-top:10px}}"
+  ].join("\n");
+  document.head.appendChild(style);
+}
 function buildPay(d, onDone, role){
+  ensurePassCheckoutStyles();
   var price = passEl("p", "pass-plan-price");
   price.appendChild(document.createTextNode(PASS.price + " USD "));
   price.appendChild(passEl("small", "", "/ 7 months"));
@@ -83,8 +121,9 @@ function buildPay(d, onDone, role){
   continueButton.type = "button";
   continueButton.style.cssText = "margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
   d.appendChild(continueButton);
-  d.appendChild(passEl("p", "passfine", "Pay securely using your Debit or Credit Card in the secure checkout popup."));
-  var modal = null, sdkPromise = null, paymentUiReady = false;
+  d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
+  var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
+  var cardFields = null, paymentBusy = false;
 
   function note(message, kind){
     var el = modal && modal.querySelector("#renterPassCheckoutMessage");
@@ -93,7 +132,7 @@ function buildPay(d, onDone, role){
   function closeModal(){
     if(!modal) return;
     modal.classList.add("hide");
-    document.body.style.overflow = "";
+    document.body.style.overflow = modal.dataset.previousOverflow || "";
   }
   function createModal(){
     if(modal) return modal;
@@ -122,7 +161,7 @@ function buildPay(d, onDone, role){
     var amount = passEl("strong", "", PASS.price + " ");
     amount.appendChild(passEl("small","","USD"));
     total.appendChild(amount); dialog.appendChild(total);
-    dialog.appendChild(passEl("p","rh-checkout-safe","🔒 Pay securely with a Debit or Credit Card. PayPal processes the payment; RenterHere never receives or stores your card number or CVV."));
+    dialog.appendChild(passEl("p","rh-checkout-safe","🔒 Card details are entered into secure PayPal-hosted fields. RenterHere does not receive or store your card number or CVV."));
 
     var terms = passEl("p","pass-consent-copy");
     terms.style.cssText = "margin:8px 0;padding:10px 12px;border:1px solid #d6e8e3;border-radius:10px;background:#f4faf8;color:#526966;font-size:13px;line-height:1.45";
@@ -132,27 +171,45 @@ function buildPay(d, onDone, role){
     terms.appendChild(document.createTextNode(". This is a one-time payment with no automatic renewal."));
     dialog.appendChild(terms);
 
-    var choices=passEl("div","rh-payment-choices");
-    choices.style.cssText="display:grid;grid-template-columns:minmax(0,1fr);max-width:500px;width:100%;margin:10px auto 0";
-    var card=passEl("section","rh-payment-choice");
+    var card=passEl("section","rh-card-panel");
     card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
-    card.appendChild(passEl("p","rh-card-hint","Pay securely through PayPal. A PayPal account is not required when guest card checkout is available."));
-    var cardSlot=passEl("div","rh-paypal-button-slot"); cardSlot.id="renterPassCardButton";
-    card.appendChild(cardSlot);
-    var cardMessage=passEl("p","rh-card-hint",""); cardMessage.id="renterPassCardMessage"; card.appendChild(cardMessage);
-    choices.appendChild(card); dialog.appendChild(choices);
-    dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Contact Pass is separate from Listing Premium."));
-    var message=passEl("p","note",""); message.id="renterPassCheckoutMessage"; message.setAttribute("role","status"); message.setAttribute("aria-live","polite");
-    dialog.appendChild(message); modal.appendChild(dialog);
+    var nameLabel=passEl("label","","Cardholder name");
+    card.appendChild(nameLabel);
+    var nameSlot=passEl("div","rh-card-field"); nameSlot.id="renterPassCardNameField"; card.appendChild(nameSlot);
+
+    var numberLabel=passEl("label","","Card number");
+    card.appendChild(numberLabel);
+    var numberSlot=passEl("div","rh-card-field"); numberSlot.id="renterPassCardNumberField"; card.appendChild(numberSlot);
+
+    var grid=passEl("div","rh-card-grid");
+    var expiryWrap=passEl("div","");
+    expiryWrap.appendChild(passEl("label","","Expiry date"));
+    var expirySlot=passEl("div","rh-card-field"); expirySlot.id="renterPassCardExpiryField"; expiryWrap.appendChild(expirySlot);
+    var cvvWrap=passEl("div","");
+    cvvWrap.appendChild(passEl("label","","Security code (CVV)"));
+    var cvvSlot=passEl("div","rh-card-field"); cvvSlot.id="renterPassCardCvvField"; cvvWrap.appendChild(cvvSlot);
+    grid.appendChild(expiryWrap); grid.appendChild(cvvWrap); card.appendChild(grid);
+
+    var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
+    payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
+    card.appendChild(payButton);
+    dialog.appendChild(card);
+    var message=passEl("p","note","");
+    message.id="renterPassCheckoutMessage";
+    message.setAttribute("role","status");
+    message.setAttribute("aria-live","polite");
+    dialog.appendChild(message);
+    dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Your pass activates after PayPal confirms the payment."));
+    modal.appendChild(dialog);
     modal.addEventListener("click",function(event){if(event.target===modal) closeModal();});
     document.addEventListener("keydown",function(event){if(event.key==="Escape" && !modal.classList.contains("hide")) closeModal();});
     document.body.appendChild(modal);
-    modal._checkbox=null;
+    modal._payButton=payButton;
     return modal;
   }
   async function loadSdk(config){
     if(sdkPromise) return sdkPromise;
-    if(window.paypal && typeof window.paypal.Buttons==="function" && window.paypal.FUNDING){
+    if(window.paypal && typeof window.paypal.CardFields==="function"){
       sdkPromise=Promise.resolve(); return sdkPromise;
     }
     sdkPromise=new Promise(function(resolve,reject){
@@ -163,73 +220,133 @@ function buildPay(d, onDone, role){
         settled=true;
         if(timeoutId) clearTimeout(timeoutId);
         if(error){ sdkPromise=null; reject(error); }
-        else if(window.paypal && typeof window.paypal.Buttons==="function" && window.paypal.FUNDING){ resolve(); }
-        else { sdkPromise=null; reject(new Error("PayPal loaded but its checkout buttons were unavailable. Please retry.")); }
+        else if(window.paypal && typeof window.paypal.CardFields==="function"){ resolve(); }
+        else { sdkPromise=null; reject(new Error("PayPal card fields could not be loaded. Please retry.")); }
+      }
+      if(script && script.dataset.rhComponents!=="card-fields"){
+        script.remove();
+        script=null;
       }
       if(!script){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons&enable-funding=card&currency=USD&intent=capture&locale=en_US";
+        script.dataset.rhComponents="card-fields";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
         script.onload=function(){ finish(); };
-        script.onerror=function(){ finish(new Error("PayPal's secure checkout service could not be reached. Check the connection and tap Continue to retry.")); };
+        script.onerror=function(){ finish(new Error("PayPal's secure card service could not be reached. Check your connection and try again.")); };
         document.head.appendChild(script);
       }else{
         script.addEventListener("load",function(){ finish(); },{once:true});
-        script.addEventListener("error",function(){ finish(new Error("PayPal's secure checkout service could not be reached. Check the connection and tap Continue to retry.")); },{once:true});
-        if(window.paypal && typeof window.paypal.Buttons==="function") finish();
+        script.addEventListener("error",function(){ finish(new Error("PayPal's secure card service could not be reached. Check your connection and try again.")); },{once:true});
+        if(window.paypal && typeof window.paypal.CardFields==="function") finish();
       }
       timeoutId=setTimeout(function(){
-        finish(new Error("PayPal is taking too long to respond. Check your connection and tap Continue to retry."));
+        finish(new Error("PayPal is taking too long to respond. Check your connection and try again."));
       },20000);
     });
     return sdkPromise;
   }
   async function createOrder(){
-    note("Preparing your secure payment...");
+    note("Preparing your secure card payment...");
     var result=await passCall({action:"create"});
     if(!result || !result.id) throw new Error("Could not create the PayPal order.");
-    note(""); return result.id;
+    note("");
+    return result.id;
   }
   async function capture(data){
-    var orderID=data && data.orderID;
-    if(!orderID) throw new Error("PayPal did not return a payment order ID.");
-    note("Verifying your payment and activating Renter Premium...");
-    var result=await passCall({action:"capture",orderID:orderID});
-    if(!result || result.ok!==true) throw new Error("Payment verification is still pending. Please contact support.");
-    var expiry=result.expires_at ? " until " + passDate(result.expires_at) : "";
-    note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
-    if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful","PayPal confirmed your Renter Premium" + expiry + ".");
-    closeModal();
-    if(onDone) setTimeout(onDone,900);
-    return result;
+    try{
+      var orderID=data && data.orderID;
+      if(!orderID) throw new Error("PayPal did not return a payment order ID.");
+      note("Verifying your payment and activating Renter Premium...");
+      var result=await passCall({action:"capture",orderID:orderID});
+      if(!result || result.ok!==true) throw new Error("Payment verification is still pending. Please contact support.");
+      var expiry=result.expires_at ? " until " + passDate(result.expires_at) : "";
+      note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
+      if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful","PayPal confirmed your Renter Premium" + expiry + ".");
+      closeModal();
+      if(onDone) setTimeout(onDone,900);
+      return result;
+    }catch(error){
+      paymentBusy=false;
+      if(modal && modal._payButton) modal._payButton.disabled=false;
+      note(error.message || "Your payment could not be confirmed. Please try again.","err");
+      throw error;
+    }
   }
   async function initialise(){
-    if(paymentUiReady) return;
-    note("Loading secure payment options...");
+    if(paymentUiReady || paymentLoading) return;
+    paymentLoading=true;
+    note("Loading secure card fields...");
     try{
       if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
-      var common={style:{layout:"vertical",shape:"rect",height:48,label:"pay"},createOrder:createOrder,onApprove:capture,onCancel:function(){note("Payment canceled. You can try again.");},onError:function(error){console.error("Renter Premium PayPal error:",error);note("PayPal could not complete checkout. Please try again.","err");}};
-      var cardSlot=modal.querySelector("#renterPassCardButton");
-      var cardButton=window.paypal.Buttons(Object.assign({},common,{fundingSource:window.paypal.FUNDING.CARD,style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}}));
-      if(cardButton.isEligible()){
-        await cardButton.render("#renterPassCardButton");
-        modal.querySelector("#renterPassCardMessage").textContent="Card payments are securely processed by PayPal.";
-      }else{
-        modal.querySelector("#renterPassCardMessage").textContent="Guest card checkout is not currently available for this buyer and merchant account.";
-        cardSlot.textContent="Debit/Credit Card checkout is not currently eligible.";
+      cardFields=window.paypal.CardFields({
+        createOrder:createOrder,
+        onApprove:capture,
+        onError:function(error){
+          console.error("Renter Premium card payment error:",error);
+          paymentBusy=false;
+          if(modal && modal._payButton) modal._payButton.disabled=false;
+          note("Your card payment could not be completed. Check the card details and try again.","err");
+        },
+        style:{
+          input:{
+            "font-family":"system-ui, -apple-system, Segoe UI, sans-serif",
+            "font-size":"16px",
+            "font-weight":"400",
+            color:"#1a2e2c"
+          },
+          ".invalid":{color:"#b3261e"}
+        }
+      });
+      if(!cardFields || !cardFields.isEligible()){
+        var form=modal.querySelector(".rh-card-panel");
+        if(form) form.classList.add("hide");
+        note("Debit and credit card checkout is not available for this buyer or merchant account right now. Please contact RenterHere support.","err");
+        paymentLoading=false;
+        return;
       }
-      paymentUiReady=true; note("");
-    }catch(error){ console.error("Renter Premium checkout initialization:",error); note(error.message || "Could not load secure checkout.","err"); }
+      var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
+      await Promise.all([
+        cardFields.NameField({style:fieldStyle}).render("#renterPassCardNameField"),
+        cardFields.NumberField({style:fieldStyle}).render("#renterPassCardNumberField"),
+        cardFields.ExpiryField({style:fieldStyle}).render("#renterPassCardExpiryField"),
+        cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
+      ]);
+      paymentUiReady=true;
+      if(modal && modal._payButton) modal._payButton.disabled=false;
+      note("Enter your card details, then select Pay to complete your purchase.");
+    }catch(error){
+      console.error("Renter Premium card fields initialization:",error);
+      note(error.message || "Could not load secure card fields. Please try again.","err");
+    }finally{
+      paymentLoading=false;
+    }
   }
   continueButton.onclick=function(){
     createModal();
+    modal.dataset.previousOverflow=document.body.style.overflow || "";
     modal.classList.remove("hide");
     document.body.style.overflow="hidden";
     if(!paymentUiReady) initialise();
     modal.querySelector(".rh-checkout-close").focus();
   };
+  document.addEventListener("click",function(event){
+    if(!modal || !modal.contains(event.target) || !event.target.matches("#renterPassCardPay")) return;
+    event.preventDefault();
+    var payButton=modal._payButton;
+    if(!paymentUiReady || !cardFields || paymentBusy) return;
+    paymentBusy=true;
+    payButton.disabled=true;
+    note("Submitting your card payment securely...");
+    Promise.resolve(cardFields.submit({})).catch(function(error){
+      console.error("Renter Premium card submission:",error);
+      paymentBusy=false;
+      payButton.disabled=false;
+      note(error && error.message ? error.message : "Please check your card details and try again.","err");
+    });
+  });
 }
