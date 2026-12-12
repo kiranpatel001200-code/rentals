@@ -27,13 +27,13 @@
       '<div class="ft-grid">'+
       '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
       '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="blog.html">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
-      '<div><h3>Why renters like RenterHere</h3><ul><li>Easy to use: search by city, ZIP code or address</li><li>Report any listing that looks suspicious and we look into it</li><li>Landlord contact details are protected until you unlock them</li><li>Accounts are verified by email</li></ul></div>'+
+      '<div><h3>Why renters like RenterHere</h3><ul><li>Browse apartments, houses and rooms without signing in</li><li>Search by city, ZIP code or address</li><li>Message landlords directly through RenterHere</li><li>Optional Contact Pass unlocks direct contact details for up to three listings</li><li>Accounts are verified by email</li></ul></div>'+
       '</div>'+
-      '<p class="ft-note"><b>For people in the United States only.</b> RenterHere is for renters and landlords in the USA, and all rents are in US dollars.</p>'+
-      '<p class="ft-note"><b>Equal Housing Opportunity.</b> RenterHere supports the Fair Housing Act. Listings may not discriminate based on race, color, religion, sex, disability, familial status or national origin.</p>'+
+      '<p class="ft-note"><b>Made for the U.S. rental market.</b> RenterHere helps renters and landlords connect across the United States. Rent prices are shown in U.S. dollars (USD).</p>'+
+      '<p class="ft-note"><b>Equal Housing Opportunity.</b> Listings on RenterHere must comply with the federal Fair Housing Act and applicable state and local fair-housing laws. Discriminatory listings are not allowed.</p>'+
       '<p class="ft-note"><b>Stay safe when you rent.</b> We act on reports, but no website can promise that every listing is perfect. Always see the home in person, read the lease before you sign, and never send money to someone you have not met. If something feels wrong, walk away.</p>'+
       '<p class="ft-legal"><a href="contact.html">Contact Us</a> &middot; <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms of Service</a> &middot; <a href="safety.html">Rental safety tips</a> &middot; <a href="sitemap.html">Sitemap</a></p>'+
-      '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Operated by Nagesh Fulse &middot; Better Homes. Happier Lives.</p>'+
+      '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Better Homes. Happier Lives.</p>'+
       '</div></footer>';
     var footerMount=document.getElementById("footer");
     if(footerMount && footerMount.tagName==="DIV"){
