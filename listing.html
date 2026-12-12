@@ -303,7 +303,7 @@ function messageForm(box, l, onSent){
     var note = $("cfNote"), msg = $("cfMsg").value.trim();
     if(msg.length < 10){ note.className = "err"; note.textContent = "Please write at least 10 characters."; return; }
     $("cfBtn").disabled = true; note.className = ""; note.textContent = "Sending...";
-    var r = await sb.from("inquiries").insert({ listing_id: l.id, message: msg, move_in_date: $("cfDate").value || null, wants_tour: $("cfTour").checked });
+    var r = await sb.from("inquiries").insert({ listing_id: l.id, message: msg, move_in_date: $("cfDate").value || null, wants_tour: $("cfTour").checked }).select("id").single();
     $("cfBtn").disabled = false;
     if(r.error){
       if(r.error.code === "23505" || /already sent/i.test(r.error.message || "")){
@@ -321,8 +321,9 @@ function messageForm(box, l, onSent){
     box.replaceChild(confirmation, wrap);
     /* Show the renter's Premium offer only after the inquiry has been saved successfully. */
     if(onSent) await onSent();
-    if(savedMessage && savedMessage.id){
-      var emailNotice = await window.renterHereNotify.invoke(sb, "notify-inquiry", { inquiry_id: savedMessage.id });
+    var inquiryId = (r.data && r.data.id) || (savedMessage && savedMessage.id);
+    if(inquiryId){
+      var emailNotice = await window.renterHereNotify.invoke(sb, "notify-inquiry", { inquiry_id: inquiryId });
       if(emailNotice.error || (emailNotice.data && emailNotice.data.error)){
         confirmation.appendChild(el("p", "passfine", "Your message was sent, but the email alert could not be confirmed. The landlord can still see your message in RenterHere."));
       }else{
