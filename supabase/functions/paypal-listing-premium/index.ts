@@ -55,6 +55,84 @@ async function paypalApi(path: string, token: string, method = "GET", body?: unk
   return d;
 }
 
+
+function escapeEmailHtml(value: string): string {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+    if (ch === "&") return "&amp;";
+    if (ch === "<") return "&lt;";
+    if (ch === ">") return "&gt;";
+    if (ch === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+
+async function sendPaymentFailureAlert(
+  admin: any, user: any, product: string, amount: string, stage: string,
+  reason: string, orderId: string | null, attemptId: string,
+): Promise<boolean> {
+  const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  const from = (Deno.env.get("RESEND_FROM") ?? "RenterHere <notifications@mail.renterhere.com>").trim();
+  if (!apiKey || !from) {
+    console.error("Payment alert email is not configured (RESEND_API_KEY / RESEND_FROM).");
+    return false;
+  }
+  const { data: adminRows, error: adminError } = await admin.from("profiles").select("email").eq("role", "admin");
+  if (adminError) {
+    console.error("Could not find payment alert recipients:", adminError.message);
+    return false;
+  }
+  const recipients = [...new Set((adminRows ?? []).map((row: any) => String(row.email ?? "").trim()).filter(Boolean))];
+  if (!recipients.length) {
+    console.error("No admin email address is configured for payment alerts.");
+    return false;
+  }
+  const safeProduct = String(product).slice(0, 100);
+  const safeStage = String(stage).slice(0, 80);
+  const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
+  const safeOrder = String(orderId || "Not created").slice(0, 80);
+  const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
+  const subject = "RenterHere payment not completed — " + safeProduct;
+  const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
+    <h2 style="margin-bottom:8px">RenterHere payment needs attention</h2>
+    <p>A buyer's checkout did not complete. Do not grant Premium unless PayPal confirms a completed capture.</p>
+    <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
+      <tr><td><b>Amount</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
+      <tr><td><b>Buyer account</b></td><td>${escapeEmailHtml(buyer)}</td></tr>
+      <tr><td><b>Checkout stage</b></td><td>${escapeEmailHtml(safeStage)}</td></tr>
+      <tr><td><b>PayPal order</b></td><td>${escapeEmailHtml(safeOrder)}</td></tr>
+      <tr><td><b>Details</b></td><td>${escapeEmailHtml(safeReason)}</td></tr>
+    </table>
+    <p>Check PayPal activity and RenterHere payment records before taking action.</p>
+    <p>RenterHere automated payment alert</p>
+  </div>`;
+  const textBody = [
+    "RenterHere payment needs attention", "Product: " + safeProduct,
+    "Amount: " + amount + " USD", "Buyer account: " + buyer,
+    "Checkout stage: " + safeStage, "PayPal order: " + safeOrder,
+    "Details: " + safeReason,
+    "Check PayPal activity and RenterHere records before taking action.",
+  ].join("\n");
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
+        "Idempotency-Key": "renterhere-payment-alert-" + attemptId,
+      },
+      body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
+    });
+    if (!response.ok) {
+      console.error("Resend rejected the payment alert email. HTTP status:", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Payment alert email request failed:", error);
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   const respond = (body: unknown, status = 200) => json(body, status, origin);
@@ -122,6 +200,39 @@ Deno.serve(async (req: Request) => {
     const { data: blocked, error: blockedError } = await admin.rpc("is_blocked", { p_uid: user.id });
     if (blockedError) throw new Error("Could not verify account eligibility.");
     if (blocked === true) return respond({ error: "This account cannot make purchases. Contact support." }, 403);
+
+    if (action === "report-failure") {
+      const orderId = String(body.orderID ?? "").slice(0, 40);
+      const listingId = String(body.listing_id ?? "");
+      let ownedListing: any = null;
+      if (orderId && /^[A-Z0-9-]{8,40}$/i.test(orderId)) {
+        const { data: existingOrder, error: orderLookupError } = await admin
+          .from("listing_premium_orders").select("listing_id")
+          .eq("paypal_order_id", orderId).eq("user_id", user.id).maybeSingle();
+        if (orderLookupError) throw new Error("Could not verify the payment alert reference.");
+        if (existingOrder?.listing_id) {
+          const { data } = await admin.from("listings").select("id,title")
+            .eq("id", existingOrder.listing_id).eq("landlord_id", user.id).maybeSingle();
+          ownedListing = data;
+        }
+      }
+      if (!ownedListing && /^[0-9a-f-]{36}$/i.test(listingId)) {
+        const { data } = await admin.from("listings").select("id,title")
+          .eq("id", listingId).eq("landlord_id", user.id).maybeSingle();
+        ownedListing = data;
+      }
+      if (!ownedListing) return respond({ error: "Could not verify the listing for this payment alert." }, 403);
+      const attemptIdRaw = String(body.attempt_id ?? "");
+      const attemptId = /^[a-f0-9-]{36}$/i.test(attemptIdRaw) ? attemptIdRaw : crypto.randomUUID();
+      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility"].includes(String(body.stage))
+        ? String(body.stage) : "checkout";
+      const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
+      const emailed = await sendPaymentFailureAlert(
+        admin, user, "Landlord Listing Premium — " + String(ownedListing.title ?? "Listing").slice(0, 80),
+        PRICE, stage, reason, orderId || null, attemptId,
+      );
+      return respond({ ok: true, emailed });
+    }
 
     if (action === "create") {
       const listingId = String(body.listing_id ?? "");
