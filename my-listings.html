@@ -265,7 +265,7 @@ var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 var uid = null;
 var listingPremiumConfig = null, listingPremiumCurrentId = null, listingPremiumSdkPromise = null, listingPremiumRendered = false, listingPremiumEditAfter = false, activePremiumIds = new Set();
-var listingPremiumCardFields = null, listingPremiumCardBusy = false, listingPremiumBillingUI = null;
+var listingPremiumCardFields = null, listingPremiumCardBusy = false, listingPremiumBillingUI = null, listingPremiumAttemptId = null;
 var STATUS = {
   pending: ["In review", "pend", "Our team is looking at it. Only you can see it for now."],
   approved: ["Live", "live", "Everyone can find it in Rentals."],
@@ -512,44 +512,68 @@ function closeListingPremium(){
   $("listingPremiumCardButton").classList.remove("hide");
   if(listingPremiumBillingUI) listingPremiumBillingUI.reset();
 }
+async function listingPremiumReportFailure(stage,reason,orderID){
+  if(!listingPremiumAttemptId) listingPremiumAttemptId=crypto.randomUUID();
+  try{
+    await sb.functions.invoke("paypal-listing-premium",{body:{
+      action:"report-failure",listing_id:listingPremiumCurrentId,orderID:orderID||null,
+      attempt_id:listingPremiumAttemptId,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)
+    }});
+  }catch(error){console.warn("RenterHere payment alert could not be queued:",error);}
+}
 async function listingPremiumCreateOrder(){
+  listingPremiumAttemptId=crypto.randomUUID();
   listingPremiumNote("Preparing your secure card payment...");
-  var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"create",listing_id:listingPremiumCurrentId}});
-  if(r.error||!r.data||!r.data.id){
-    var m=r.data&&r.data.error||r.error&&r.error.message||"Could not create the PayPal order.";
-    listingPremiumNote(m,"err");throw new Error(m);
+  try{
+    var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"create",listing_id:listingPremiumCurrentId}});
+    if(r.error||!r.data||!r.data.id){
+      var m=r.data&&r.data.error||r.error&&r.error.message||"Could not create the PayPal order.";
+      throw new Error(m);
+    }
+    listingPremiumNote("");
+    return r.data.id;
+  }catch(error){
+    listingPremiumNote(error.message||"Could not create the PayPal order.","err");
+    await listingPremiumReportFailure("create",error.message);
+    throw error;
   }
-  listingPremiumNote("");
-  return r.data.id;
 }
 async function listingPremiumCapture(data){
-  if(!data||!data.orderID) throw new Error("PayPal did not return an order ID.");
-  listingPremiumSetCardButton(true,"Verifying payment...");
-  listingPremiumNote("Payment approved. Verifying the payment and activating Listing Premium...");
-  var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"capture",orderID:data.orderID}});
-  if(r.error||!r.data||r.data.ok!==true){
-    var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
+  var orderID=data&&data.orderID;
+  try{
+    if(!orderID) throw new Error("PayPal did not return an order ID.");
+    listingPremiumSetCardButton(true,"Verifying payment...");
+    listingPremiumNote("Payment approved. Verifying the payment and activating Listing Premium...");
+    var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"capture",orderID:orderID}});
+    if(r.error||!r.data||r.data.ok!==true){
+      var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
+      throw new Error(m);
+    }
+    var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
+    var editAfter = listingPremiumEditAfter;
+    var paidListingId = listingPremiumCurrentId;
+    listingPremiumCardBusy=false;
+    listingPremiumAttemptId=null;
+    listingPremiumSetCardButton(true,"\u2713 Payment successful");
+    listingPremiumNote("Payment successful! This listing has Premium and editing access until "+expiry+".","ok");
+    if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful", "PayPal confirmed 7 months of Listing Premium for this property, until " + expiry + ".");
+    setTimeout(function(){
+      closeListingPremium();
+      if(editAfter && paidListingId){
+        location.href="create-listing.html?edit="+encodeURIComponent(paidListingId);
+      }else{
+        say("Listing Premium is active until "+expiry+".","ok");
+        load();
+      }
+    },1800);
+    return r.data;
+  }catch(error){
     listingPremiumCardBusy=false;
     listingPremiumSetCardButton(false,"Get Live");
-    listingPremiumNote(m,"err");throw new Error(m);
+    listingPremiumNote(error.message||"Payment verification is still pending.","err");
+    await listingPremiumReportFailure("capture",error.message,orderID);
+    throw error;
   }
-  var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
-  var editAfter = listingPremiumEditAfter;
-  var paidListingId = listingPremiumCurrentId;
-  listingPremiumCardBusy=false;
-  listingPremiumSetCardButton(true,"\u2713 Payment successful");
-  listingPremiumNote("Payment successful! This listing has Premium and editing access until "+expiry+".","ok");
-  if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful", "PayPal confirmed 7 months of Listing Premium for this property, until " + expiry + ".");
-  setTimeout(function(){
-    closeListingPremium();
-    if(editAfter && paidListingId){
-      location.href="create-listing.html?edit="+encodeURIComponent(paidListingId);
-    }else{
-      say("Listing Premium is active until "+expiry+".","ok");
-      load();
-    }
-  },1800);
-  return r.data;
 }
 function listingPremiumCallbacks(){
   return {
@@ -559,9 +583,10 @@ function listingPremiumCallbacks(){
     onCancel:async function(data){
       listingPremiumNote("Payment canceled. Closing the pending order...");
       try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:data&&data.orderID}});}catch(e){}
+      await listingPremiumReportFailure("cancel","Buyer canceled the hosted card checkout.",data&&data.orderID);
       listingPremiumNote("Payment canceled. You can try again whenever you are ready.");
     },
-    onError:function(error){console.error("Listing Premium PayPal error:",error);listingPremiumNote("PayPal could not complete checkout. Please try again.","err");}
+    onError:async function(error){console.error("Listing Premium PayPal error:",error);listingPremiumNote("PayPal could not complete checkout. Please try again.","err");await listingPremiumReportFailure("card-checkout",error&&error.message?error.message:"PayPal reported a hosted card checkout error.");}
   };
 }
 async function renderListingPremiumButtons(){
@@ -572,62 +597,17 @@ async function renderListingPremiumButtons(){
   listingPremiumCardFields=null;
   listingPremiumCardBusy=false;
 
-  if(typeof window.paypal.CardFields==="function"){
-    var fields=window.paypal.CardFields({
-      createOrder:listingPremiumCreateOrder,
-      onApprove:listingPremiumCapture,
-      onError:function(error){
-        console.error("Listing Premium advanced card payment error:",error);
-        listingPremiumCardBusy=false;
-        listingPremiumSetCardButton(false,"Get Live");
-        if($("listingPremiumNote").className.indexOf("err")<0) listingPremiumNote("Your card payment could not be completed. Check the card details and try again.","err");
-      },
-      style:{
-        input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},
-        ".invalid":{color:"#b3261e"}
-      }
-    });
-    if(fields&&fields.isEligible()){
-      try{
-        listingPremiumCardFields=fields;
-        $("listingPremiumAdvancedCardFields").classList.remove("hide");
-        $("listingPremiumCardButton").classList.add("hide");
-        var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
-        await Promise.all([
-          fields.NameField({style:fieldStyle}).render("#listingPremiumCardNameField"),
-          fields.NumberField({style:fieldStyle}).render("#listingPremiumCardNumberField"),
-          fields.ExpiryField({style:fieldStyle}).render("#listingPremiumCardExpiryField"),
-          fields.CVVField({style:fieldStyle}).render("#listingPremiumCardCvvField")
-        ]);
-        ensureListingPremiumBillingUI();
-        $("listingPremiumCardPay").classList.remove("hide");
-        $("listingPremiumCardPay").disabled=false;
-        $("listingPremiumCardMessage").textContent="Enter your card details, then select Get Live. Card details are securely processed by PayPal. Billing address is optional.";
-        listingPremiumRendered=true;
-        return;
-      }catch(error){
-        console.warn("Listing Premium advanced card fields could not render; using PayPal hosted card checkout.",error);
-        listingPremiumCardFields=null;
-        $("listingPremiumCardNameField").replaceChildren();
-        $("listingPremiumCardNumberField").replaceChildren();
-        $("listingPremiumCardExpiryField").replaceChildren();
-        $("listingPremiumCardCvvField").replaceChildren();
-        $("listingPremiumAdvancedCardFields").classList.add("hide");
-        $("listingPremiumCardPay").classList.add("hide");
-        $("listingPremiumCardButton").classList.remove("hide");
-      }
-    }
-  }
-
   var cardButton=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
     fundingSource:window.paypal.FUNDING.CARD,
     style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}
   }));
   if(cardButton.isEligible()){
     await cardButton.render("#listingPremiumCardButton");
-    $("listingPremiumCardMessage").textContent="Card payments are securely processed by PayPal.";
+    $("listingPremiumCardMessage").textContent="Select Debit or Credit Card to enter your details securely on PayPal.";
   }else{
     $("listingPremiumCardMessage").textContent="Card checkout is not available for your location or card right now. Please try another device or network, or contact support@renterhere.com.";
+    await listingPremiumReportFailure("eligibility","PayPal did not mark hosted card checkout as eligible for this buyer and merchant.");
+    listingPremiumAttemptId=null;
     try{console.warn("PayPal card button is not eligible. Funding eligibility:",window.paypal.isFundingEligible&&window.paypal.isFundingEligible(window.paypal.FUNDING.CARD),"| SDK:",window.paypal.version);}catch(e){}
   }
   listingPremiumRendered=true;
@@ -636,7 +616,7 @@ function listingPremiumLoadSdk(extra){
   return new Promise(function(resolve,reject){
     var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
     var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
-    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility,card-fields&enable-funding=card&currency=USD&intent=capture&locale=en_US"+(extra||"");
+    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&enable-funding=card&currency=USD&intent=capture&locale=en_US"+(extra||"");
     s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
     s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
     s.onerror=function(){reject(new Error("Could not load PayPal. Check your connection, turn off any ad blocker for this site, and try again."));};
@@ -665,7 +645,7 @@ async function initializeListingPremiumCheckout(){
     }
     await listingPremiumSdkPromise;
     if(!listingPremiumRendered){ await renderListingPremiumButtons(); listingPremiumNote(""); }
-  }catch(e){listingPremiumSdkPromise=null;listingPremiumNote(e.message||"Could not initialize payment checkout.","err");}
+  }catch(e){listingPremiumSdkPromise=null;listingPremiumNote(e.message||"Could not initialize payment checkout.","err");await listingPremiumReportFailure("sdk-load",e.message);listingPremiumAttemptId=null;}
 }
 function openListingPremium(id,title,options){
   listingPremiumCurrentId=id;
