@@ -69,6 +69,22 @@
         menu.setAttribute("aria-expanded",open?"true":"false");
       });
     }
+    if(!document.getElementById("rnSharedShellStyles")){
+      var sharedStyle=document.createElement("style");
+      sharedStyle.id="rnSharedShellStyles";
+      sharedStyle.textContent=
+        "header.top{background:#fff;border-bottom:1px solid #dce5f2;box-shadow:0 5px 22px rgba(11,40,88,.055);position:sticky;top:0;z-index:50}"+
+        "header.top .wrap{max-width:1100px;margin:0 auto;padding:10px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px}"+
+        "header.top nav{display:flex;align-items:center;gap:24px;min-width:0}"+
+        "header.top nav a{margin:0;padding:6px 0;border-bottom:2px solid transparent;text-decoration:none;color:#172b4d;font-weight:600;white-space:nowrap}"+
+        "header.top nav a.on{color:#0b367d;border-bottom-color:#f36a16}"+
+        "header.top nav a.pill{display:inline-flex;align-items:center;justify-content:center;padding:10px 22px;border:0;border-radius:99px;background:linear-gradient(135deg,#1768ca,#0b367d);color:#fff;box-shadow:0 5px 14px rgba(11,54,125,.2)}"+
+        "header.top .menu{display:none;margin:0;padding:10px 12px;background:#fff;border:1px solid #dce5f2;border-radius:10px;cursor:pointer}"+
+        "header.top .menu span{display:block;width:22px;height:2px;background:#0b2858;margin:5px 0;border-radius:2px}"+
+        "@media(max-width:900px){header.top nav{gap:14px}header.top nav a{font-size:.94rem}}"+
+        "@media(max-width:760px){header.top .wrap{flex-wrap:wrap;gap:10px}header.top .menu{display:block;min-width:44px;min-height:44px}header.top nav{display:none!important;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:6px 0 4px}header.top nav.open{display:flex!important}header.top nav a{padding:13px 4px;border-bottom:1px solid #dce5f2;white-space:normal}header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;border:0}}";
+      document.head.appendChild(sharedStyle);
+    }
   }
   renderSharedShell();
   var URL_ = "https://abppfpgazlngdhrejrog.supabase.co", KEY = "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5";
