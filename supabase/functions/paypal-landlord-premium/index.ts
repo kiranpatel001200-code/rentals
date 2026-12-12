@@ -1,14 +1,19 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const CORS = {
-  "Access-Control-Allow-Origin": "https://kiranpatel001200-code.github.io",
+const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
+const ALLOWED_ORIGINS = new Set([
+  DEFAULT_ORIGIN,
+  "https://renterhere.com",
+  "https://www.renterhere.com",
+]);
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : DEFAULT_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
+  "Vary": "Origin",
+});
+const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
 const PRICE = "35.00";
@@ -51,12 +56,15 @@ async function paypalApi(path: string, token: string, method = "GET", body?: unk
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const origin = req.headers.get("origin");
+  const respond = (body: unknown, status = 200) => json(body, status, origin);
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return respond({ error: "Origin not allowed." }, 403);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader.startsWith("Bearer ")) return json({ error: "Please log in first." }, 401);
+    if (!authHeader.startsWith("Bearer ")) return respond({ error: "Please log in first." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -69,7 +77,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await userClient.auth.getUser();
     const user = authData?.user;
-    if (authError || !user) return json({ error: "Please log in first." }, 401);
+    if (authError || !user) return respond({ error: "Please log in first." }, 401);
 
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -83,9 +91,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
 
+    // Account-wide Landlord Premium has been retired. Keep capture available only
+    // for previously created orders; no new yearly account-wide purchases are accepted.
+    if (action === "config") return respond({ ready: false, retired: true, error: "Account-wide Landlord Premium is no longer sold. Each listing has its own 7-month Listing Premium." });
+    if (action === "create") return respond({ error: "Account-wide Landlord Premium is no longer available. Use Listing Premium on the property you want to promote." }, 410);
+
     // Administrator-only payment management. The browser never receives PayPal credentials.
     if (action === "admin_list" || action === "admin_refund") {
-      if (!profile || profile.role !== "admin") return json({ error: "Administrator access required." }, 403);
+      if (!profile || profile.role !== "admin") return respond({ error: "Administrator access required." }, 403);
       if (action === "admin_list") {
         const [landlordResult, renterResult, listingResult] = await Promise.all([
           admin.from("payments")
@@ -139,34 +152,34 @@ Deno.serve(async (req: Request) => {
         const payments = [...landlordPayments, ...renterPayments, ...listingPayments]
           .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 500);
-        return json({ ok: true, environment: isLive ? "live" : "sandbox", total: payments.length, payments });
+        return respond({ ok: true, environment: isLive ? "live" : "sandbox", total: payments.length, payments });
       }
 
       const paymentId = String(body.payment_id ?? "");
       const note = String(body.note ?? "").trim().slice(0, 500);
       const requested = Number(body.amount);
       if (!/^[0-9a-f-]{36}$/i.test(paymentId) || !Number.isFinite(requested) || requested <= 0) {
-        return json({ error: "Choose a valid payment and refund amount." }, 400);
+        return respond({ error: "Choose a valid payment and refund amount." }, 400);
       }
       const { data: payment, error: paymentError } = await admin.from("payments")
         .select("id,user_id,payment_type,subscription_id,paypal_capture_id,amount,currency,status,refund_status,refund_request_id,refunded_amount")
         .eq("id", paymentId).maybeSingle();
-      if (paymentError || !payment) return json({ error: "Payment record was not found." }, 404);
+      if (paymentError || !payment) return respond({ error: "Payment record was not found." }, 404);
       if (payment.payment_type !== "subscription" || payment.status !== "completed" || !payment.paypal_capture_id) {
-        return json({ error: "Only completed PayPal Premium payments can be refunded here." }, 409);
+        return respond({ error: "Only completed PayPal Premium payments can be refunded here." }, 409);
       }
-      if (payment.refund_status === "completed") return json({ error: "This payment has already been fully refunded." }, 409);
-      if (payment.refund_status === "pending") return json({ error: "A refund request is already pending. Check PayPal before trying again." }, 409);
+      if (payment.refund_status === "completed") return respond({ error: "This payment has already been fully refunded." }, 409);
+      if (payment.refund_status === "pending") return respond({ error: "A refund request is already pending. Check PayPal before trying again." }, 409);
       const remaining = Math.round((Number(payment.amount) - Number(payment.refunded_amount || 0)) * 100) / 100;
       const refundAmount = Math.round(requested * 100) / 100;
-      if (refundAmount > remaining || refundAmount <= 0) return json({ error: "Refund amount exceeds the remaining captured amount." }, 400);
+      if (refundAmount > remaining || refundAmount <= 0) return respond({ error: "Refund amount exceeds the remaining captured amount." }, 400);
 
       const requestId = crypto.randomUUID(); // Every distinct partial/full refund gets its own idempotency key.
       const { data: locked, error: lockError } = await admin.from("payments")
         .update({ refund_status: "pending", refund_request_id: requestId, refund_note: note || null, refund_error: null })
         .eq("id", paymentId).eq("refund_status", payment.refund_status)
         .select("id").maybeSingle();
-      if (lockError || !locked) return json({ error: "This payment is already being processed. Refresh the dashboard." }, 409);
+      if (lockError || !locked) return respond({ error: "This payment is already being processed. Refresh the dashboard." }, 409);
 
       const token = await paypalToken();
       let refund: any;
@@ -187,20 +200,20 @@ Deno.serve(async (req: Request) => {
         if (!response.ok) {
           const issue = Array.isArray(refund.details) ? refund.details[0]?.issue : null;
           await admin.from("payments").update({ refund_status: "failed", refund_error: issue || "PayPal rejected the refund request." }).eq("id", paymentId).eq("refund_request_id", requestId);
-          return json({ error: issue ? "PayPal could not issue the refund (" + issue + ")." : "PayPal could not issue the refund. Check PayPal activity." }, 502);
+          return respond({ error: issue ? "PayPal could not issue the refund (" + issue + ")." : "PayPal could not issue the refund. Check PayPal activity." }, 502);
         }
       } catch (_networkError) {
         // Keep the request pending: PayPal may have received it even if the connection dropped.
-        return json({ error: "Refund result is not yet confirmed. Check PayPal activity before retrying.", pending: true }, 202);
+        return respond({ error: "Refund result is not yet confirmed. Check PayPal activity before retrying.", pending: true }, 202);
       }
 
       if (!refund?.id || !["COMPLETED", "PENDING"].includes(String(refund.status || ""))) {
         await admin.from("payments").update({ refund_status: "pending", refund_error: "PayPal refund status is not final. Verify in PayPal." }).eq("id", paymentId).eq("refund_request_id", requestId);
-        return json({ error: "PayPal accepted or is processing the request, but the final refund status is not confirmed yet.", pending: true }, 202);
+        return respond({ error: "PayPal accepted or is processing the request, but the final refund status is not confirmed yet.", pending: true }, 202);
       }
       if (refund.status === "PENDING") {
         await admin.from("payments").update({ refund_status: "pending", paypal_refund_id: refund.id, refund_error: "PayPal is processing this refund." }).eq("id", paymentId).eq("refund_request_id", requestId);
-        return json({ ok: true, pending: true, refund_id: refund.id });
+        return respond({ ok: true, pending: true, refund_id: refund.id });
       }
 
       const totalRefunded = Math.round((Number(payment.refunded_amount || 0) + refundAmount) * 100) / 100;
@@ -213,7 +226,7 @@ Deno.serve(async (req: Request) => {
         refund_error: null,
         refunded_at: new Date().toISOString(),
       }).eq("id", paymentId).eq("refund_request_id", requestId);
-      if (saveError) return json({ error: "PayPal refunded the payment, but RenterHere could not save the result. Keep PayPal refund ID " + refund.id + " for reconciliation." }, 500);
+      if (saveError) return respond({ error: "PayPal refunded the payment, but RenterHere could not save the result. Keep PayPal refund ID " + refund.id + " for reconciliation." }, 500);
 
       if (fullyRefunded && payment.subscription_id) {
         const { count } = await admin.from("payments").select("id", { count: "exact", head: true })
@@ -228,16 +241,16 @@ Deno.serve(async (req: Request) => {
         target_table: "payments", target_id: paymentId,
         details: { refund_id: refund.id, amount: refundAmount, currency: payment.currency, fully_refunded: fullyRefunded, note: note || null },
       });
-      return json({ ok: true, refund_id: refund.id, refunded_amount: totalRefunded, fully_refunded: fullyRefunded });
+      return respond({ ok: true, refund_id: refund.id, refunded_amount: totalRefunded, fully_refunded: fullyRefunded });
     }
 
-    if (!profile || profile.role !== "landlord") return json({ error: "Landlord accounts only can buy Landlord Premium." }, 403);
-    if (profile.is_banned) return json({ error: "This account cannot make purchases. Contact support." }, 403);
+    if (!profile || profile.role !== "landlord") return respond({ error: "Landlord accounts only can buy Landlord Premium." }, 403);
+    if (profile.is_banned) return respond({ error: "This account cannot make purchases. Contact support." }, 403);
 
     if (action === "config") {
       const clientId = Deno.env.get("PAYPAL_CLIENT_ID") ?? "";
       const secret = Deno.env.get("PAYPAL_SECRET") ?? "";
-      return json({
+      return respond({
         ready: Boolean(clientId && secret),
         client_id: clientId || null,
         environment: isLive ? "live" : "sandbox",
@@ -246,11 +259,11 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (!user.email_confirmed_at) return json({ error: "Please verify your email address before purchasing." }, 403);
+    if (!user.email_confirmed_at) return respond({ error: "Please verify your email address before purchasing." }, 403);
 
     const { data: blocked, error: blockedError } = await admin.rpc("is_blocked", { p_uid: user.id });
     if (blockedError) throw new Error("Could not verify account eligibility.");
-    if (blocked === true) return json({ error: "This account cannot make purchases. Contact support." }, 403);
+    if (blocked === true) return respond({ error: "This account cannot make purchases. Contact support." }, 403);
 
     const { data: plan, error: planError } = await admin
       .from("subscription_plans")
@@ -271,7 +284,7 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (activeError) throw new Error("Could not check the current Premium status.");
       if (active && (!active.current_period_end || new Date(active.current_period_end).getTime() > Date.now())) {
-        return json({ error: "Your Landlord Premium is already active. You can renew after it expires." }, 409);
+        return respond({ error: "Your Landlord Premium is already active. You can renew after it expires." }, 409);
       }
 
       const token = await paypalToken();
@@ -307,12 +320,12 @@ Deno.serve(async (req: Request) => {
         paypal_environment: isLive ? "live" : "sandbox",
       });
       if (pendingError) throw new Error("The payment order could not be saved. Please contact support before trying again.");
-      return json({ id: order.id });
+      return respond({ id: order.id });
     }
 
     if (action === "capture") {
       const orderId = String(body.orderID ?? "");
-      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid PayPal order." }, 400);
+      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return respond({ error: "Invalid PayPal order." }, 400);
 
       const { data: pending, error: pendingError } = await admin
         .from("payments")
@@ -322,17 +335,17 @@ Deno.serve(async (req: Request) => {
         .eq("payment_type", "subscription")
         .maybeSingle();
       if (pendingError) throw new Error("Could not verify the pending payment.");
-      if (!pending) return json({ error: "This PayPal order was not created for your account." }, 403);
+      if (!pending) return respond({ error: "This PayPal order was not created for your account." }, 403);
       if (pending.status === "completed" && pending.subscription_id) {
         const { data: existing } = await admin
           .from("landlord_subscriptions")
           .select("current_period_end")
           .eq("id", pending.subscription_id)
           .maybeSingle();
-        return json({ ok: true, already_completed: true, expires_at: existing?.current_period_end ?? null });
+        return respond({ ok: true, already_completed: true, expires_at: existing?.current_period_end ?? null });
       }
       if (pending.status !== "pending" || Number(pending.amount) !== 35 || pending.currency !== "USD") {
-        return json({ error: "This payment is not in a payable state." }, 409);
+        return respond({ error: "This payment is not in a payable state." }, 409);
       }
 
       const token = await paypalToken();
@@ -342,12 +355,12 @@ Deno.serve(async (req: Request) => {
         ? order.purchase_units.find((item: any) => item.reference_id === PLAN_SLUG && item.custom_id === user.id)
         : null;
       if (!unit || unit.amount?.currency_code !== "USD" || String(unit.amount?.value) !== PRICE) {
-        return json({ error: "The PayPal order amount or account did not match this purchase." }, 402);
+        return respond({ error: "The PayPal order amount or account did not match this purchase." }, 402);
       }
 
       let capture = unit.payments?.captures?.find((item: any) => item.status === "COMPLETED");
       if (order.status !== "COMPLETED") {
-        if (order.status !== "APPROVED") return json({ error: "Approve the PayPal payment before returning here." }, 409);
+        if (order.status !== "APPROVED") return respond({ error: "Approve the PayPal payment before returning here." }, 409);
         const capturedOrder = await paypalApi(
           "/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
           token,
@@ -357,10 +370,10 @@ Deno.serve(async (req: Request) => {
         orderDetails = capturedOrder;
         const capturedUnit = capturedOrder.purchase_units?.find((item: any) => item.reference_id === PLAN_SLUG && item.custom_id === user.id);
         capture = capturedUnit?.payments?.captures?.find((item: any) => item.status === "COMPLETED");
-        if (capturedOrder.status !== "COMPLETED") return json({ error: "PayPal has not marked this payment as completed." }, 402);
+        if (capturedOrder.status !== "COMPLETED") return respond({ error: "PayPal has not marked this payment as completed." }, 402);
       }
       if (!capture?.id || capture.amount?.currency_code !== "USD" || String(capture.amount?.value) !== PRICE) {
-        return json({ error: "The captured payment did not match the $35.00 USD annual plan." }, 402);
+        return respond({ error: "The captured payment did not match the $35.00 USD annual plan." }, 402);
       }
 
       const { data: subscriptionId, error: activationError } = await admin.rpc("activate_landlord_premium_payment", {
@@ -371,7 +384,7 @@ Deno.serve(async (req: Request) => {
       });
       if (activationError || !subscriptionId) {
         console.error("Landlord Premium activation error:", activationError?.message ?? "No subscription id returned");
-        return json({ error: "PayPal received the payment, but Premium activation needs support. Contact us and provide PayPal order ID " + orderId + "." }, 500);
+        return respond({ error: "PayPal received the payment, but Premium activation needs support. Contact us and provide PayPal order ID " + orderId + "." }, 500);
       }
 
       const payer = orderDetails.payer ?? {};
@@ -401,12 +414,12 @@ Deno.serve(async (req: Request) => {
         .select("current_period_end")
         .eq("id", subscriptionId)
         .maybeSingle();
-      return json({ ok: true, expires_at: subscription?.current_period_end ?? null });
+      return respond({ ok: true, expires_at: subscription?.current_period_end ?? null });
     }
 
-    return json({ error: "Unknown action." }, 400);
+    return respond({ error: "Unknown action." }, 400);
   } catch (error) {
     console.error("Landlord Premium error:", error);
-    return json({ error: error instanceof Error ? error.message : "Something went wrong. Please try again." }, 500);
+    return respond({ error: error instanceof Error ? error.message : "Something went wrong. Please try again." }, 500);
   }
 });
