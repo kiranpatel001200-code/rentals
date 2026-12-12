@@ -199,7 +199,7 @@ function buildPay(d, onDone, role){
   d.appendChild(benefits);
   d.appendChild(passEl("p", "passfine", "Need more than 3 contact leads? Contact RenterHere about additional access."));
 
-  var continueButton = passEl("button", "main", "Continue to secure checkout — " + PASS.price + " / 7 months");
+  var continueButton = passEl("button", "main", "Get Verified");
   continueButton.type = "button";
   continueButton.style.cssText = "margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
   d.appendChild(continueButton);
