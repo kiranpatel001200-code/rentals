@@ -34,10 +34,10 @@
       title: "Listing Premium",
       sub: "$35 USD per listing for 7 months · one-time payment · no automatic renewal",
       items: [
-        ["\\u2709", "Edit this property", "Update this listing while its individual 7-month Premium period is active."],
-        ["\\uD83D\\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
-        ["\\uD83D\\uDCBB", "Featured visibility", "Give this eligible property extra visibility in matching city searches."],
-        ["\\u2705", "One property per purchase", "Each property has its own Premium status. Other listings need their own purchase."]
+        ["\u2709", "Edit this property", "Update this listing while its individual 7-month Premium period is active."],
+        ["\uD83D\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
+        ["\uD83D\uDCBB", "Featured visibility", "Give this eligible property extra visibility in matching city searches."],
+        ["\u2705", "One property per purchase", "Each property has its own Premium status. Other listings need their own purchase."]
       ],
       fine: ""
     };
