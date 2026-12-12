@@ -551,8 +551,9 @@ async function init(){
 
   document.title = l.title + " | RenterHere";
   await renderOwnerProfile(l.id);
+  var listingDescription = String(l.description || "").trim();
   var md = document.querySelector('meta[name="description"]');
-  if(md){ md.content = (l.bedrooms === 0 ? "Studio" : l.bedrooms + " bedroom") + " " + l.property_type + " for rent in " + l.city + ", " + String(l.state).trim() + " for $" + Number(l.monthly_rent).toLocaleString("en-US") + " a month. " + String(l.description).slice(0, 100); }
+  if(md){ md.content = (l.bedrooms === 0 ? "Studio" : l.bedrooms + " bedroom") + " " + l.property_type + " for rent in " + l.city + ", " + String(l.state).trim() + " for $" + Number(l.monthly_rent).toLocaleString("en-US") + " a month." + (listingDescription ? " " + listingDescription.slice(0, 100) : ""); }
   $("price").textContent = "$" + Number(l.monthly_rent).toLocaleString("en-US") + " / month";
   $("ttl").textContent = l.title;
   $("posted").textContent = "Listed " + ago(l.created_at);
@@ -562,7 +563,7 @@ async function init(){
   facts.push(String(l.property_type).charAt(0).toUpperCase() + String(l.property_type).slice(1));
   if(l.neighborhood){ facts.push(l.neighborhood); }
   $("facts").textContent = facts.join("  \u00B7  ");
-  $("descr").textContent = l.description;
+  $("descr").textContent = listingDescription || "No description provided.";
   var rows = [["Available from", new Date(l.available_date + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })], ["Lease", LEASE[l.lease_type] || l.lease_type], ["Security deposit", "$" + Number(l.security_deposit).toLocaleString("en-US")]];
   rows.forEach(function(x){ var d = el("div", "kv"); d.appendChild(el("span", "", x[0])); d.appendChild(el("b", "", x[1])); $("kv").appendChild(d); });
 
