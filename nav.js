@@ -10,7 +10,6 @@
       '<nav id="nav" aria-label="Main navigation">'+
       '<a href="index.html">Home</a>'+
       '<a href="reviews.html">Reviews</a>'+
-      '<a href="blog.html">Guides &amp; FAQ</a>'+
       '<a href="create-listing.html">List your property</a>'+
       '<a href="messages.html" id="navMsg">Messages</a>'+
       '<a href="account.html" class="pill">My account</a>'+
@@ -27,14 +26,14 @@
     var footerHTML='<footer class="site-footer"><div class="wrap">'+
       '<div class="ft-grid">'+
       '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
-      '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
+      '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="blog.html">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
       '<div><h3>Why renters like RenterHere</h3><ul><li>Easy to use: search by city, ZIP code or address</li><li>Report any listing that looks suspicious and we look into it</li><li>Landlord contact details are protected until you unlock them</li><li>Accounts are verified by email</li></ul></div>'+
       '</div>'+
       '<p class="ft-note"><b>For people in the United States only.</b> RenterHere is for renters and landlords in the USA, and all rents are in US dollars.</p>'+
       '<p class="ft-note"><b>Equal Housing Opportunity.</b> RenterHere supports the Fair Housing Act. Listings may not discriminate based on race, color, religion, sex, disability, familial status or national origin.</p>'+
       '<p class="ft-note"><b>Stay safe when you rent.</b> We act on reports, but no website can promise that every listing is perfect. Always see the home in person, read the lease before you sign, and never send money to someone you have not met. If something feels wrong, walk away.</p>'+
       '<p class="ft-legal"><a href="contact.html">Contact Us</a> &middot; <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms of Service</a> &middot; <a href="safety.html">Rental safety tips</a> &middot; <a href="sitemap.html">Sitemap</a></p>'+
-      '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Operated by RenterHere &middot; Better Homes. Happier Lives.</p>'+
+      '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Operated by Nagesh Fulse &middot; Better Homes. Happier Lives.</p>'+
       '</div></footer>';
     var footerMount=document.getElementById("footer");
     if(footerMount && footerMount.tagName==="DIV"){
@@ -89,7 +88,7 @@
   renderSharedShell();
   var URL_ = "https://abppfpgazlngdhrejrog.supabase.co", KEY = "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5";
   /* Premium popup: premium.js adds the Premium button to the header and opens the popup. */
-  if(!window.openPremium && !document.getElementById("premJs")){ var pj = document.createElement("script"); pj.id = "premJs"; pj.src = "premium.js?v=20261212-premiumfix"; pj.defer = true; document.head.appendChild(pj); }
+  if(!window.openPremium && !document.getElementById("premJs")){ var pj = document.createElement("script"); pj.id = "premJs"; pj.src = "premium.js?v=20261212-shellfix"; pj.defer = true; document.head.appendChild(pj); }
   /* Role switch helper for contextual notices; the account-mode control lives in My Account. */
   if(!window.RoleSwitch && !document.getElementById("rsJs")){ var rj = document.createElement("script"); rj.id = "rsJs"; rj.src = "role-switch.js"; rj.defer = true; document.head.appendChild(rj); }
   function showPage(){ document.documentElement.style.display = ""; }
