@@ -1,5 +1,76 @@
 /* Header: Messages link with an unread count. Also: a blocked account sees only a 404 page, everywhere. */
 (function(){
+
+  /* One shared RenterHere site shell for every normal page. */
+  function renderSharedShell(){
+    var current=(location.pathname.split("/").pop() || "index.html").toLowerCase();
+    var headerHTML='<header class="top"><div class="wrap">'+
+      '<a class="brand" href="index.html" aria-label="RenterHere home"><img class="brand-mark" src="renterhere-mark.svg" width="46" height="46" alt=""><span><b><span class="brand-main">Renter</span><span class="brand-accent">Here</span></b><small>Find • Rent • Live Better</small></span></a>'+
+      '<button type="button" class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>'+
+      '<nav id="nav" aria-label="Main navigation">'+
+      '<a href="index.html">Home</a>'+
+      '<a href="reviews.html">Reviews</a>'+
+      '<a href="blog.html">Guides &amp; FAQ</a>'+
+      '<a href="create-listing.html">List your property</a>'+
+      '<a href="messages.html" id="navMsg">Messages</a>'+
+      '<a href="account.html" class="pill">My account</a>'+
+      '</nav></div></header>';
+    var navMount=document.getElementById("nav");
+    if(navMount && navMount.tagName==="DIV"){
+      navMount.outerHTML=headerHTML;
+    }else{
+      var oldHeader=document.querySelector("header");
+      if(oldHeader) oldHeader.outerHTML=headerHTML;
+      else document.body.insertAdjacentHTML("afterbegin",headerHTML);
+    }
+
+    var footerHTML='<footer class="site-footer"><div class="wrap">'+
+      '<div class="ft-grid">'+
+      '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
+      '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
+      '<div><h3>Why renters like RenterHere</h3><ul><li>Easy to use: search by city, ZIP code or address</li><li>Report any listing that looks suspicious and we look into it</li><li>Landlord contact details are protected until you unlock them</li><li>Accounts are verified by email</li></ul></div>'+
+      '</div>'+
+      '<p class="ft-note"><b>For people in the United States only.</b> RenterHere is for renters and landlords in the USA, and all rents are in US dollars.</p>'+
+      '<p class="ft-note"><b>Equal Housing Opportunity.</b> RenterHere supports the Fair Housing Act. Listings may not discriminate based on race, color, religion, sex, disability, familial status or national origin.</p>'+
+      '<p class="ft-note"><b>Stay safe when you rent.</b> We act on reports, but no website can promise that every listing is perfect. Always see the home in person, read the lease before you sign, and never send money to someone you have not met. If something feels wrong, walk away.</p>'+
+      '<p class="ft-legal"><a href="contact.html">Contact Us</a> &middot; <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms of Service</a> &middot; <a href="safety.html">Rental safety tips</a> &middot; <a href="sitemap.html">Sitemap</a></p>'+
+      '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Operated by RenterHere &middot; Better Homes. Happier Lives.</p>'+
+      '</div></footer>';
+    var footerMount=document.getElementById("footer");
+    if(footerMount && footerMount.tagName==="DIV"){
+      footerMount.outerHTML=footerHTML;
+    }else{
+      var oldFooter=document.querySelector("footer");
+      if(oldFooter) oldFooter.outerHTML=footerHTML;
+      else document.body.insertAdjacentHTML("beforeend",footerHTML);
+    }
+
+    var nav=document.getElementById("nav");
+    if(nav){
+      var active=current;
+      if(current==="login.html") active="account.html";
+      if(current==="my-listings.html") active="create-listing.html";
+      if(current==="listing.html" || current==="listings.html") active="index.html";
+      Array.prototype.forEach.call(nav.querySelectorAll("a[href]"),function(a){
+        var target=(a.getAttribute("href").split("?")[0].split("#")[0] || "").toLowerCase();
+        if(target===active){
+          a.classList.add("on");
+          a.setAttribute("aria-current","page");
+        }else{
+          a.classList.remove("on");
+          a.removeAttribute("aria-current");
+        }
+      });
+    }
+    var menu=document.getElementById("menuBtn");
+    if(menu && nav){
+      menu.addEventListener("click",function(){
+        var open=nav.classList.toggle("open");
+        menu.setAttribute("aria-expanded",open?"true":"false");
+      });
+    }
+  }
+  renderSharedShell();
   var URL_ = "https://abppfpgazlngdhrejrog.supabase.co", KEY = "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5";
   /* Premium popup: premium.js adds the Premium button to the header and opens the popup. */
   if(!window.openPremium && !document.getElementById("premJs")){ var pj = document.createElement("script"); pj.id = "premJs"; pj.src = "premium.js?v=20261128a"; pj.defer = true; document.head.appendChild(pj); }
@@ -83,10 +154,23 @@
         }
       }catch(e){}
       if(!nav) return;
-      var link = document.createElement("a"); link.href = "messages.html"; link.id = "navMsg"; link.appendChild(document.createTextNode("Messages"));
-      var badge = document.createElement("span"); badge.className = "mbadge hide"; link.appendChild(badge);
-      if(location.pathname.split("/").pop() === "messages.html"){ link.className = "on"; }
-      nav.insertBefore(link, nav.querySelector("a.pill") || null);
+      var link = nav.querySelector("#navMsg");
+      if(!link){
+        link = document.createElement("a");
+        link.href = "messages.html"; link.id = "navMsg";
+        link.appendChild(document.createTextNode("Messages"));
+        nav.insertBefore(link, nav.querySelector("a.pill") || null);
+      }
+      var badge = link.querySelector(".mbadge");
+      if(!badge){
+        badge = document.createElement("span");
+        badge.className = "mbadge hide";
+        link.appendChild(badge);
+      }
+      if(location.pathname.split("/").pop() === "messages.html"){
+        link.classList.add("on");
+        link.setAttribute("aria-current","page");
+      }
       var refresh = async function(){
         try{
           var r = await client.rpc("my_unread_count"); var n = typeof r.data === "number" ? r.data : 0;
