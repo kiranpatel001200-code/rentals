@@ -1,25 +1,31 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const CORS = {
-  "Access-Control-Allow-Origin": "https://kiranpatel001200-code.github.io",
+const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
+const ALLOWED_ORIGINS = new Set([
+  DEFAULT_ORIGIN,
+  "https://renterhere.com",
+  "https://www.renterhere.com",
+]);
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : DEFAULT_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
+  "Vary": "Origin",
+});
+const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
 const PRICE = (Number(Deno.env.get("LISTING_PREMIUM_PRICE") ?? "35")).toFixed(2);
-const TERM_DAYS = Math.max(1, Math.min(365, Number.parseInt(Deno.env.get("LISTING_PREMIUM_DAYS") ?? "365", 10) || 365));
+const TERM_DAYS = 210; // Fixed seven-month Listing Premium term.
 const REFERENCE_ID = "renterhere-listing-premium";
-const isLive = Deno.env.get("PAYPAL_ENV") === "live";
+// PAYPAL_ENV is compared without caring about capital letters or stray spaces ("Live ", "LIVE" all mean live).
+const isLive = (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live";
 const PAYPAL_BASE = isLive ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 
 async function paypalToken(): Promise<string> {
-  const clientId = Deno.env.get("PAYPAL_CLIENT_ID") ?? "";
-  const secret = Deno.env.get("PAYPAL_SECRET") ?? "";
+  const clientId = (Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim();
+  const secret = (Deno.env.get("PAYPAL_SECRET") ?? "").trim();
   if (!clientId || !secret) throw new Error("PayPal checkout is not configured yet.");
   const r = await fetch(PAYPAL_BASE + "/v1/oauth2/token", {
     method: "POST",
@@ -49,12 +55,15 @@ async function paypalApi(path: string, token: string, method = "GET", body?: unk
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const origin = req.headers.get("origin");
+  const respond = (body: unknown, status = 200) => json(body, status, origin);
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return respond({ error: "Origin not allowed." }, 403);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader.startsWith("Bearer ")) return json({ error: "Please log in first." }, 401);
+    if (!authHeader.startsWith("Bearer ")) return respond({ error: "Please log in first." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -67,7 +76,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await userClient.auth.getUser();
     const user = authData?.user;
-    if (authError || !user) return json({ error: "Please log in first." }, 401);
+    if (authError || !user) return respond({ error: "Please log in first." }, 401);
 
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -79,18 +88,28 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (profileError) throw new Error("Could not verify the account profile.");
     if (!profile || !["renter", "landlord"].includes(profile.role)) {
-      return json({ error: "A renter or landlord account is required." }, 403);
+      return respond({ error: "A renter or landlord account is required." }, 403);
     }
-    if (profile.is_banned) return json({ error: "This account cannot make purchases. Contact support." }, 403);
+    if (profile.is_banned) return respond({ error: "This account cannot make purchases. Contact support." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
 
     if (action === "config") {
-      if (!user.email_confirmed_at) return json({ error: "Please verify your email address first." }, 403);
-      return json({
-        ready: Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_SECRET")),
-        client_id: Deno.env.get("PAYPAL_CLIENT_ID") ?? null,
+      if (!user.email_confirmed_at) return respond({ error: "Please verify your email address first." }, 403);
+      const clientId = (Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim();
+      let ready = Boolean(clientId && (Deno.env.get("PAYPAL_SECRET") ?? "").trim());
+      // Prove the keys really work for the selected environment before the page loads PayPal's script.
+      if (ready) {
+        try { await paypalToken(); }
+        catch (_e) {
+          ready = false;
+          console.error("PayPal rejected the saved credentials. PAYPAL_ENV is treated as '" + (isLive ? "live" : "sandbox") + "'. Check that PAYPAL_CLIENT_ID and PAYPAL_SECRET are from the same (Live or Sandbox) app as PAYPAL_ENV.");
+        }
+      }
+      return respond({
+        ready,
+        client_id: clientId || null,
         environment: isLive ? "live" : "sandbox",
         amount: PRICE,
         currency: "USD",
@@ -98,14 +117,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (!user.email_confirmed_at) return json({ error: "Please verify your email address before purchasing." }, 403);
+    if (!user.email_confirmed_at) return respond({ error: "Please verify your email address before purchasing." }, 403);
     const { data: blocked, error: blockedError } = await admin.rpc("is_blocked", { p_uid: user.id });
     if (blockedError) throw new Error("Could not verify account eligibility.");
-    if (blocked === true) return json({ error: "This account cannot make purchases. Contact support." }, 403);
+    if (blocked === true) return respond({ error: "This account cannot make purchases. Contact support." }, 403);
 
     if (action === "create") {
       const listingId = String(body.listing_id ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(listingId)) return json({ error: "Choose a valid listing." }, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(listingId)) return respond({ error: "Choose a valid listing." }, 400);
 
       const { data: listing, error: listingError } = await admin
         .from("listings")
@@ -114,11 +133,11 @@ Deno.serve(async (req: Request) => {
         .eq("landlord_id", user.id)
         .maybeSingle();
       if (listingError) throw new Error("Could not verify your listing.");
-      if (!listing || listing.deleted_at || listing.status !== "approved") {
-        return json({ error: "Only your live listing can be upgraded. Make it live first." }, 409);
+      if (!listing || listing.deleted_at || !["approved", "inactive"].includes(listing.status)) {
+        return respond({ error: "Only your live listing can be upgraded. Make it live first." }, 409);
       }
       if (listing.premium_priority && (!listing.premium_priority_until || new Date(listing.premium_priority_until).getTime() > Date.now())) {
-        return json({ error: "This listing already has active Premium priority." }, 409);
+        return respond({ error: "This listing already has active Premium priority." }, 409);
       }
 
       // Supersede an abandoned checkout for this listing before creating a fresh order.
@@ -140,9 +159,11 @@ Deno.serve(async (req: Request) => {
         .limit(1)
         .maybeSingle();
       if (activeError) throw new Error("Could not check this listing's Premium status.");
-      if (activeOrder) return json({ error: "Listing Premium is already active for this property." }, 409);
+      if (activeOrder) return respond({ error: "Listing Premium is already active for this property." }, 409);
 
       const token = await paypalToken();
+      // No payment_source here on purpose: the order must stay open to whichever method the buyer
+      // picks in the PayPal button (card checkout), so it is not locked to a PayPal wallet login.
       const order = await paypalApi("/v2/checkout/orders", token, "POST", {
         intent: "CAPTURE",
         purchase_units: [{
@@ -152,15 +173,6 @@ Deno.serve(async (req: Request) => {
           description: "RenterHere Listing Premium - " + TERM_DAYS + " days",
           amount: { currency_code: "USD", value: PRICE },
         }],
-        payment_source: {
-          paypal: {
-            experience_context: {
-              brand_name: "RenterHere",
-              shipping_preference: "NO_SHIPPING",
-              user_action: "PAY_NOW",
-            },
-          },
-        },
       });
       if (!order.id) throw new Error("PayPal did not return a valid order.");
 
@@ -175,12 +187,12 @@ Deno.serve(async (req: Request) => {
         account_role: profile.role,
       });
       if (saveError) throw new Error("The payment order could not be saved. Contact support before retrying.");
-      return json({ id: order.id });
+      return respond({ id: order.id });
     }
 
     if (action === "cancel") {
       const orderId = String(body.orderID ?? "");
-      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid PayPal order." }, 400);
+      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return respond({ error: "Invalid PayPal order." }, 400);
       const { data: cancelled, error: cancelError } = await admin.from("listing_premium_orders")
         .update({ status: "cancelled", updated_at: new Date().toISOString() })
         .eq("paypal_order_id", orderId)
@@ -189,12 +201,12 @@ Deno.serve(async (req: Request) => {
         .select("id")
         .maybeSingle();
       if (cancelError) throw new Error("Could not update the canceled checkout.");
-      return json({ ok: true, cancelled: Boolean(cancelled) });
+      return respond({ ok: true, cancelled: Boolean(cancelled) });
     }
 
     if (action === "capture") {
       const orderId = String(body.orderID ?? "");
-      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid PayPal order." }, 400);
+      if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return respond({ error: "Invalid PayPal order." }, 400);
 
       const { data: pending, error: pendingError } = await admin
         .from("listing_premium_orders")
@@ -203,12 +215,12 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", user.id)
         .maybeSingle();
       if (pendingError) throw new Error("Could not verify the pending payment.");
-      if (!pending) return json({ error: "This PayPal order was not created for your account." }, 403);
+      if (!pending) return respond({ error: "This PayPal order was not created for your account." }, 403);
       if (pending.status === "completed") {
-        return json({ ok: true, already_completed: true, expires_at: pending.expires_at });
+        return respond({ ok: true, already_completed: true, expires_at: pending.expires_at });
       }
       if (pending.status !== "pending" || Number(pending.amount) !== Number(PRICE) || pending.currency !== "USD") {
-        return json({ error: "This payment is not in a payable state." }, 409);
+        return respond({ error: "This payment is not in a payable state." }, 409);
       }
 
       // Re-check ownership and non-deleted state before taking payment; role may be renter or landlord.
@@ -219,7 +231,7 @@ Deno.serve(async (req: Request) => {
         .eq("landlord_id", user.id)
         .maybeSingle();
       if (listingError) throw new Error("Could not recheck listing ownership.");
-      if (!listing || listing.deleted_at) return json({ error: "This listing is no longer available for upgrade." }, 409);
+      if (!listing || listing.deleted_at) return respond({ error: "This listing is no longer available for upgrade." }, 409);
 
       const token = await paypalToken();
       let order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId), token);
@@ -228,18 +240,18 @@ Deno.serve(async (req: Request) => {
         : null;
       let unit = findUnit(order);
       if (!unit || unit.amount?.currency_code !== "USD" || String(unit.amount?.value) !== PRICE) {
-        return json({ error: "The PayPal order did not match this listing and amount." }, 402);
+        return respond({ error: "The PayPal order did not match this listing and amount." }, 402);
       }
 
       if (order.status !== "COMPLETED") {
-        if (order.status !== "APPROVED") return json({ error: "Approve the PayPal payment before returning here." }, 409);
+        if (order.status !== "APPROVED") return respond({ error: "Approve the PayPal payment before returning here." }, 409);
         order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture", token, "POST", {});
-        if (order.status !== "COMPLETED") return json({ error: "PayPal has not marked this payment as completed." }, 402);
+        if (order.status !== "COMPLETED") return respond({ error: "PayPal has not marked this payment as completed." }, 402);
         unit = findUnit(order);
       }
       const capture = unit?.payments?.captures?.find((item: any) => item.status === "COMPLETED");
       if (!capture?.id || capture.amount?.currency_code !== "USD" || String(capture.amount?.value) !== PRICE) {
-        return json({ error: "The captured payment did not match the Listing Premium price." }, 402);
+        return respond({ error: "The captured payment did not match the Listing Premium price." }, 402);
       }
 
       const payer = order.payer ?? {};
@@ -271,15 +283,15 @@ Deno.serve(async (req: Request) => {
       });
       if (activationError || !expiry) {
         console.error("Listing Premium activation error:", activationError?.message ?? "No expiry returned");
-        return json({ error: "PayPal received the payment, but Premium activation needs support. Contact us with PayPal order ID " + orderId + "." }, 500);
+        return respond({ error: "PayPal received the payment, but Premium activation needs support. Contact us with PayPal order ID " + orderId + "." }, 500);
       }
 
-      return json({ ok: true, expires_at: expiry });
+      return respond({ ok: true, expires_at: expiry });
     }
 
-    return json({ error: "Unknown action." }, 400);
+    return respond({ error: "Unknown action." }, 400);
   } catch (error) {
     console.error("Listing Premium error:", error);
-    return json({ error: error instanceof Error ? error.message : "Something went wrong. Please try again." }, 500);
+    return respond({ error: error instanceof Error ? error.message : "Something went wrong. Please try again." }, 500);
   }
 });
