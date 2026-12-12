@@ -244,6 +244,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <script src="payment-toast.js"></script>
 <script src="pass.js?v=20261212-getverified"></script>
 <script src="role-switch.js"></script>
+<script src="notification-client.js?v=20261212-notifyfix1"></script>
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
@@ -321,7 +322,7 @@ function messageForm(box, l, onSent){
     /* Show the renter's Premium offer only after the inquiry has been saved successfully. */
     if(onSent) await onSent();
     if(savedMessage && savedMessage.id){
-      var emailNotice = await sb.functions.invoke("notify-inquiry", { body: { inquiry_id: savedMessage.id } });
+      var emailNotice = await window.renterHereNotify.invoke(sb, "notify-inquiry", { inquiry_id: savedMessage.id });
       if(emailNotice.error || (emailNotice.data && emailNotice.data.error)){
         confirmation.appendChild(el("p", "passfine", "Your message was sent, but the email alert could not be confirmed. The landlord can still see your message in RenterHere."));
       }else{
