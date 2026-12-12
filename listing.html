@@ -179,12 +179,12 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <div id="ownerBar" class="obar hide"></div>
 <div id="missing" class="hide" style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px"><h2>Listing not found</h2><p class="sub">This listing is not available. It may have been removed or is not live yet.</p><a href="listings.html" style="color:var(--blue);font-weight:600">Browse rentals</a></div>
 <article id="detail" class="hide">
-<div><img id="mainImg" alt=""><div id="noimg" class="hide">No photos added</div><div id="thumbs"></div></div>
+<div><img id="mainImg" alt="" width="1200" height="900" decoding="async" fetchpriority="high"><div id="noimg" class="hide">No photos added</div><div id="thumbs"></div></div>
 <div>
 <p class="price" id="price"></p>
 <h2 id="ttl"></h2>
 <div id="ownerProfile" class="owner-profile hide" aria-label="Landlord profile">
-<img id="ownerAvatar" class="owner-avatar hide" alt="">
+<img id="ownerAvatar" class="owner-avatar hide" alt="" width="64" height="64" decoding="async">
 <div id="ownerAvatarFallback" class="owner-avatar-fallback" aria-hidden="true">RN</div>
 <div><div class="owner-profile-name" id="ownerFirstName">Landlord</div><div class="owner-profile-meta" id="ownerJoined"></div></div>
 </div>
@@ -537,7 +537,7 @@ async function init(){
   var imgs = (l.listing_images || []).slice().sort(function(x, y){ return (y.is_primary - x.is_primary) || (x.display_order - y.display_order); });
   var main = $("mainImg");
   if(imgs.length){
-    main.src = imgs[0].url; main.alt = l.title;
+    main.width = 1200; main.height = 900; main.decoding = "async"; main.fetchPriority = "high"; main.src = imgs[0].url; main.alt = l.title;
     if(imgs.length > 1){
       imgs.forEach(function(im, i){
         var b = el("button", "th"); b.type = "button"; b.setAttribute("aria-label", "Show photo " + (i + 1));
