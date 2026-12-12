@@ -1,59 +1,60 @@
-RENTERHERE - COMPLETE SITE PACKAGE (everything built so far, in one folder)
+RENTERHERE — CURRENT DEPLOYMENT NOTES
+Last checked: December 12, 2026
 
-HOW TO PUT IT ON GITHUB (website, no tokens needed)
-1. Unzip this folder.
-2. Open https://github.com/kiranpatel001200-code/rentals
-3. Add file > Upload files. Drag in ALL files and the "images" folder. Same names replace the old files.
-4. Choose "Create a new branch" > Propose changes > Create pull request > Merge (or commit to main).
-5. Wait 1-2 minutes, then press Ctrl+Shift+R on the site.
+LIVE SITE AND SOURCE
+- Current published site: https://kiranpatel001200-code.github.io/rentals/
+- GitHub repository: https://github.com/kiranpatel001200-code/rentals
+- The GitHub Pages custom-domain cutover to renterhere.com is not confirmed yet. Do not change canonical URLs or Auth redirect URLs until the custom domain is added in GitHub Pages and its DNS records are configured.
+- Make changes in the existing repository files. Do not upload an older ZIP over the current project; that can overwrite newer fixes.
+- Shared header, footer, mobile navigation and unread-message badge are rendered by nav.js. Keep the RenterHere logo assets renterhere-logo.svg and renterhere-mark.svg.
 
-ONE-TIME SETTINGS (only you can do these)
-- site-config.js        : put your support email and your state.
-- pass.js               : put your PayPal Client ID in clientId (public). Price text must match the secrets below.
+SUPABASE PROJECT
+- Project ref: abppfpgazlngdhrejrog
+- Production migrations through 20261212080414 are applied.
+- Keep SUPABASE_SERVICE_ROLE_KEY and all secret keys out of browser files, GitHub and public documentation. The website uses only the public publishable key.
+
+PAYPAL CONFIGURATION
 - Supabase > Edge Functions > Secrets:
-    PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_ENV (sandbox first, then live)   [Contact Pass payments]
-    PASS_PRICE (must match the displayed Contact Pass price), PASS_DAYS (backend now fixes 210 days / 7 months) [Renter Contact Pass]
-    PAYPAL_CLIENT_ID, PAYPAL_SECRET, PAYPAL_ENV (sandbox then live)     [Listing Premium: $35 USD / 7 months per listing]
-    RESEND_API_KEY, RESEND_FROM                                              [new inquiry/reply + Contact Us emails]
-- Contact Us notifications are sent to kiranpatel001200@gmail.com by the notify-contact-request Edge Function.
-- Set RESEND_API_KEY and RESEND_FROM in Supabase > Edge Functions > Secrets. RESEND_FROM must be an allowed sender; for production, verify a domain in Resend and use an address on that domain.
-- Contact requests are saved even when an email fails. The Contact Us page reports the notification status, and retries use the same submission ID to avoid duplicate emails.
-- Supabase > Authentication > URL Configuration: Site URL + Redirect URLs for the GitHub Pages address.
-- First admin (run once in the Supabase SQL Editor):
-    update public.profiles set role = 'admin' where email = 'YOUR@EMAIL';
-- Deploy the `paypal-landlord-premium` Edge Function. It requires PAYPAL_CLIENT_ID, PAYPAL_SECRET and PAYPAL_ENV (set to sandbox for testing, then live after PayPal approval).
-- Listing Premium is a one-time $35 USD payment for 7 months per listing. Basic listings remain live and searchable; active Listing Premium is required to edit a listing and adds featured visibility.
-- Before switching PAYPAL_ENV to live, create a PayPal REST app in Live mode and add its Live Client ID/Secret to Supabase Edge Function secrets. Never place the Secret in GitHub or browser code.
-- Google Search Console: submit sitemap.xml.
+    PAYPAL_CLIENT_ID
+    PAYPAL_SECRET
+    PAYPAL_ENV       (sandbox for testing; live only with matching Live app credentials)
+    PASS_PRICE_RENTER (optional; Renter Premium defaults to USD 25.00)
+- The same PayPal REST app credentials are used by the renter Contact Pass and per-listing Listing Premium functions. Client ID and Secret must belong to the same environment selected by PAYPAL_ENV.
+- Renter Premium / Contact Pass: USD 25.00 for 210 days (7 months), one-time payment, no automatic renewal. It is purchasable only while the account is in Renter mode. It unlocks contact details for up to 3 distinct approved rental listings during the pass period.
+- Listing Premium: USD 35.00 per listing for 210 days (7 months), one-time payment, no automatic renewal. Basic listings remain live and searchable without it. Active Listing Premium is required to edit that listing and to read/reply to enquiries for that listing; it also enables eligible featured visibility.
+- The renter checkout gets its PayPal Client ID and environment from the paypal-pass Edge Function. Do not put a PayPal Client ID in pass.js and never put a PayPal Secret in browser code.
+- paypal-landlord-premium is a retired account-wide annual checkout. It remains deployed for admin handling of historic payment records/refunds; do not use it for new purchases. New landlord purchases are per-listing through paypal-listing-premium.
 
-RENTER CONTACT PASS RULES (enforced in the database)
-- Email must be verified before paying.
-- Renter and landlord accounts can buy the separate Renter Contact Pass add-on; landlord premium alone does not unlock other landlords' contact details.
-- One active pass at a time. The pass expires after the configured number of days.
-- Each Renter Contact Pass unlocks contact details for up to 3 distinct approved listings. Reopening the same listing is included.
-- When the 3 contacts are used, the listing page points renters to Contact us for a larger premium offer.
-- The allowance resets when a new pass starts after the current pass expires.
-- The expiry date and the used/3 count are shown in My account and listing details.
-- Configure PayPal before collecting live payments; prices/duration must match the Supabase PASS_PRICE and PASS_DAYS secrets.
+EMAIL AND RESEND
+- Supabase > Edge Functions > Secrets:
+    RESEND_API_KEY
+    RESEND_FROM     (used by welcome-email and Contact Us notifications; must be a verified sender)
+- Inquiry and reply notifications use notifications@mail.renterhere.com as their From address.
+- The Resend domain mail.renterhere.com currently needs DNS verification. Add the exact DKIM TXT, SPF MX, SPF TXT and CNAME records shown in Resend to the DNS provider. Do not create a second SPF TXT record at the same hostname; merge SPF mechanisms if one already exists. Do not replace unrelated MX records.
+- Until Resend verifies mail.renterhere.com and the sender, app messages still save in RenterHere, but email alerts cannot be considered operational or guaranteed.
+- Contact Us submissions are saved in the database even when email delivery fails; the page supports retrying the notification.
 
-MESSAGES (enforced in the database)
-- Anyone logged in sees "Messages" in the header with an unread count. The count includes new inquiries and unread conversation replies, and survives refreshes.
-- Renters can send one first inquiry per listing. The renter and landlord can then continue the same conversation with replies in RenterHere Messages.
-- Landlords must have active Listing Premium for that property to read the original inquiry and reply. Renters can read and reply to their own conversations.
-- The conversation is private to its two participants and authorized admins. Replies are stored in a separate table that is not directly exposed to browser API roles.
-- Each new inquiry or reply can send a transactional email showing the sender's first name and profile photo (when available), with a View Message link to the exact conversation. Email alerts do not include message text or private contact details.
-- Opening a conversation marks replies received by the current user as read. Sending an inquiry or reply is free.
+AUTHENTICATION
+- Supabase Auth uses email verification/6-digit OTP and a 24-hour lock after repeated invalid OTP attempts.
+- Keep the GitHub Pages site URL and its login redirect URL in Supabase Authentication > URL Configuration.
+- Add renterhere.com and www.renterhere.com redirect URLs only after the GitHub Pages custom-domain setup is completed and both hostnames resolve correctly.
+- Google OAuth needs the correct Supabase redirect URL and Google OAuth client configuration.
 
-TESTING PREMIUM WITHOUT PAYPAL
-- Supabase > Table Editor > premium_grants > Insert row: email = the user's email, days = 365 (0 = no end date).
-  The user becomes premium straight away (same as a paid Contact Pass). It also works if the email signs up later.
-- To test "expired": set expires_at to a past date. The pay button should appear again.
-- Delete the row and the pass is removed.
-- Before you go live, keep this table EMPTY (every row gives a free pass). Real payments use PayPal.
+ADMIN AND TESTING
+- Use the website Admin page to manage users, review reports, inspect payments and grant test access.
+- Admin > Listings supports a free Listing Premium grant per listing for 1–210 days. This does not create a PayPal payment record. Remove the grant after testing.
+- Admin > Users includes account-level Contact Pass testing controls. A Contact Pass is usable in Renter mode; Listing Premium is separate and is managed per listing.
+- The old README instructions about a global premium_grants email row granting universal Premium are obsolete. Use the current Admin UI and its specific grant controls instead.
+- Block or unblock users through Admin > Users. Do not run the old block-list-migration.sql instruction; that file is not part of the current repository.
 
-BLOCK LIST (spam users)
-- Run block-list-migration.sql ONCE in the Supabase SQL Editor (it is safe to run again).
-- Then block someone: website > Admin > Users > "Block user", or Table Editor > blocked_users > Insert row (email + reason).
-- A blocked person can log in but sees only a 404 page, and the database refuses everything they try
-  (listings, messages, reviews, reports, uploads, payments). Their listings disappear for everyone. Delete the row to unblock.
-- Upload 404.html with the other files (GitHub Pages shows it for pages that do not exist).
+BACKUPS
+- Follow BACKUP-RESTORE-GUIDE.md for the database backup/restore process.
+- backup-renterhere.ps1 coordinates the database and Storage backup workflow on Windows.
+- scripts/backup-storage.mjs backs up Storage objects; it requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY supplied locally through environment variables. Never commit those values.
+- Confirm that backup files are being saved somewhere separate from the website repository and periodically test a restore.
+
+IMPORTANT PRODUCTION CHECKS
+- Verify Resend DNS before treating instant message emails as working.
+- Run a real renter + landlord test with two separate accounts to verify inquiry creation, landlord Premium locking, replies, unread counts and email notifications.
+- Use PayPal Sandbox cards/orders first. Do not create a live capture just to test the UI.
+- OTP, Google sign-in, photo uploads, payment capture and expiry should be checked in a real browser session after any related changes.
