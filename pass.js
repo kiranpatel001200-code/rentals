@@ -192,6 +192,7 @@ function buildPay(d, onDone, role){
 
     var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
     payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
+    payButton.onclick=submitCardPayment;
     card.appendChild(payButton);
     dialog.appendChild(card);
     var message=passEl("p","note","");
@@ -334,19 +335,19 @@ function buildPay(d, onDone, role){
     if(!paymentUiReady) initialise();
     modal.querySelector(".rh-checkout-close").focus();
   };
-  document.addEventListener("click",function(event){
-    if(!modal || !modal.contains(event.target) || !event.target.matches("#renterPassCardPay")) return;
-    event.preventDefault();
-    var payButton=modal._payButton;
-    if(!paymentUiReady || !cardFields || paymentBusy) return;
+  async function submitCardPayment(){
+    var payButton=modal && modal._payButton;
+    if(!payButton || !paymentUiReady || !cardFields || paymentBusy) return;
     paymentBusy=true;
     payButton.disabled=true;
     note("Submitting your card payment securely...");
-    Promise.resolve(cardFields.submit({})).catch(function(error){
+    try{
+      await cardFields.submit({});
+    }catch(error){
       console.error("Renter Premium card submission:",error);
       paymentBusy=false;
       payButton.disabled=false;
       note(error && error.message ? error.message : "Please check your card details and try again.","err");
-    });
-  });
+    }
+  }
 }
