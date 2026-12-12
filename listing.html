@@ -352,7 +352,7 @@ async function contactForm(box, l){
   if(prior){
     box.appendChild(sentCard(prior));
     /* An earlier successful message counts as the post-message step on a return visit. */
-    if(!landlordMode) await renderContactAccess(box, l, myRole);
+    await renderContactAccess(box, l, myRole);
   }
   else if(landlordMode){
     box.appendChild(window.RoleSwitch.notice({
