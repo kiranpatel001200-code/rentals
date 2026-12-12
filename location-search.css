@@ -7,3 +7,23 @@
 .rn-location-main{display:block;font-weight:650;line-height:1.35}
 .rn-location-sub{display:block;color:#667784;font-size:12px;margin-top:3px}
 .rn-location-empty{padding:12px;color:#667784;font-size:13px}
+
+/* Keep address suggestions independent from the orange hero search button styling. */
+.hero3 form.search .rn-location-option{
+  background:#fff;
+  color:#172b4d;
+  border:0;
+  border-radius:9px;
+  box-shadow:none;
+  text-align:left;
+}
+.hero3 form.search .rn-location-option:hover,
+.hero3 form.search .rn-location-option.active,
+.hero3 form.search .rn-location-option:focus-visible{
+  background:#edf3fc;
+  color:#0b2858;
+  box-shadow:none;
+}
+.hero3 form.search .rn-location-main{color:#172b4d}
+.hero3 form.search .rn-location-sub{color:#66758f}
+.hero3 form.search .rn-location-empty{background:#fff;color:#66758f}
