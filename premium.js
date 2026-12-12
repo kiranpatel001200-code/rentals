@@ -91,7 +91,7 @@
       st.loggedIn = true;
       var p = await c.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
       st.role = p.data && p.data.role ? p.data.role : "renter";
-      if(st.role === "landlord") st.passPrice = "$17.99";
+      st.passPrice = "$25.00"; // Server checkout quote is authoritative for every eligible renter pass.
       /* Listing Premium is purchased separately for each property in My Listings. */
       /* Keep the popup responsive: prices are configured in this file and the
          payment screen confirms the authoritative price before checkout. */
