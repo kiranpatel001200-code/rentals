@@ -411,6 +411,7 @@ function listingPremiumBillingAddressBlock(prefix){
   var state=makeField("state","State / Province","State or province","address-level1",false);
   var postal=makeField("postal","ZIP / Postal code","ZIP or postal code","postal-code",false);
   var country=makeField("country","Country code","US","country",false);
+  country.value="US";
   toggle.onclick=function(){
     var opening=fields.classList.contains("hide");
     fields.classList.toggle("hide");
@@ -431,7 +432,7 @@ function listingPremiumBillingAddressBlock(prefix){
         postalCode:postal.value.trim(),
         countryCode:country.value.trim().toUpperCase()
       };
-      if(![a.addressLine1,a.addressLine2,a.adminArea1,a.adminArea2,a.postalCode,a.countryCode].some(Boolean)) return null;
+      if(![a.addressLine1,a.addressLine2,a.adminArea1,a.adminArea2,a.postalCode].some(Boolean)) return null;
       if(!a.addressLine1||!a.adminArea2||!a.postalCode||!a.countryCode){
         throw new Error("Complete the street address, city, ZIP / postal code and country code, or leave the optional address empty.");
       }
