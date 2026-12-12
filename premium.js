@@ -37,7 +37,6 @@
         ["\\u2709", "Edit this property", "Update this listing while its individual 7-month Premium period is active."],
         ["\\uD83D\\uDD17", "Shareable Listing URL", "Every listing you create on RenterHere gets its own unique URL. Share it on Facebook, Instagram, WhatsApp, or anywhere else."],
         ["\\uD83D\\uDCBB", "Featured visibility", "Give this eligible property extra visibility in matching city searches."],
-        ["\\uD83D\\uDCE3", "Featured visibility for eligible listings", "Help eligible listings stand out to renters searching in your area."],
         ["\\u2705", "One property per purchase", "Each property has its own Premium status. Other listings need their own purchase."]
       ],
       fine: ""
