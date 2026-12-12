@@ -194,10 +194,6 @@ function buildPay(d, onDone, role){
     var cvvSlot=passEl("div","rh-card-field"); cvvSlot.id="renterPassCardCvvField"; cvvWrap.appendChild(cvvSlot);
     grid.appendChild(expiryWrap); grid.appendChild(cvvWrap); advancedFields.appendChild(grid);
 
-    var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
-    payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
-    payButton.onclick=submitCardPayment;
-    advancedFields.appendChild(payButton);
     card.appendChild(advancedFields);
 
     var standardFields=passEl("div","hide");
@@ -206,6 +202,11 @@ function buildPay(d, onDone, role){
     standardSlot.id="renterPassStandardCardButton";
     standardFields.appendChild(standardSlot);
     card.appendChild(standardFields);
+
+    var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
+    payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
+    payButton.onclick=submitCardPayment;
+    card.appendChild(payButton);
 
     dialog.appendChild(card);
     var message=passEl("p","note","");
