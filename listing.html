@@ -255,7 +255,7 @@ function sentCard(r){
   d.appendChild(el("p", "passfine", "You can send one message per listing. Continue the conversation in RenterHere Messages. You will receive an email when someone replies."));
   return d;
 }
-function messageForm(box, l){
+function messageForm(box, l, onSent){
   var wrap = el("div", "msgwrap"); box.appendChild(wrap);
   wrap.appendChild(el("p", "sub", "Interested? Send the landlord a message. They will contact you."));
   var f = el("form", "cf");
@@ -275,13 +275,19 @@ function messageForm(box, l){
     if(r.error){
       if(r.error.code === "23505" || /already sent/i.test(r.error.message || "")){
         var again = await sentInquiry(l.id);
-        if(again){ box.replaceChild(sentCard(again), wrap); return; }
+        if(again){
+          box.replaceChild(sentCard(again), wrap);
+          if(onSent) await onSent();
+          return;
+        }
       }
       note.className = "err"; note.textContent = r.error.message; return;
     }
     var savedMessage = await sentInquiry(l.id);
     var confirmation = sentCard(savedMessage || { message: msg, created_at: new Date().toISOString(), status: "new", move_in_date: $("cfDate").value || null, wants_tour: $("cfTour").checked });
     box.replaceChild(confirmation, wrap);
+    /* Show the renter's Premium offer only after the inquiry has been saved successfully. */
+    if(onSent) await onSent();
     if(savedMessage && savedMessage.id){
       var emailNotice = await sb.functions.invoke("notify-inquiry", { body: { inquiry_id: savedMessage.id } });
       if(emailNotice.error || (emailNotice.data && emailNotice.data.error)){
@@ -292,20 +298,14 @@ function messageForm(box, l){
     }
   };
 }
-async function contactForm(box, l){
-  var prior = await sentInquiry(l.id);
-  var myRole = window.RoleSwitch ? await window.RoleSwitch.getRole() : null;
-  var landlordMode = myRole === "landlord";
-  if(prior){ box.appendChild(sentCard(prior)); }
-  else if(landlordMode){
-    box.appendChild(window.RoleSwitch.notice({
-      to: "renter",
-      title: "You are using your Landlord account",
-      text: "To message this landlord, switch to your Renter account. It is the same login and takes one tap. Your listings stay live while you browse as a renter."
-    }));
-  } else { messageForm(box, l); }
+async function renderContactAccess(box, l, myRole){
+  /* Replace an existing access panel when payment succeeds, rather than reloading the page. */
+  var oldLock = box.querySelector(".lockbox");
+  if(oldLock) oldLock.remove();
+
   var pr = await sb.rpc("my_contact_pass");
-  if(landlordMode && pr.data !== true){ return; }
+  if(myRole === "landlord" && pr.data !== true){ return; }
+
   var lock = el("div", "lockbox");
   lock.appendChild(el("h3", "", "Landlord phone and email"));
   if(pr.data === true){
@@ -340,9 +340,29 @@ async function contactForm(box, l){
     }
   } else {
     lock.appendChild(el("p", "sub", "Landlord details are protected. You can message the landlord for free above; a Renter Contact Pass unlocks up to 3 different listing contacts."));
-    lock.appendChild(passBox(function(){ location.reload(); }));
+    /* The callback refreshes this panel after PayPal confirms payment; it does not reload away the thank-you toast. */
+    lock.appendChild(passBox(function(){ return renderContactAccess(box, l, myRole); }));
   }
   box.appendChild(lock);
+}
+async function contactForm(box, l){
+  var prior = await sentInquiry(l.id);
+  var myRole = window.RoleSwitch ? await window.RoleSwitch.getRole() : null;
+  var landlordMode = myRole === "landlord";
+  if(prior){
+    box.appendChild(sentCard(prior));
+    /* An earlier successful message counts as the post-message step on a return visit. */
+    if(!landlordMode) await renderContactAccess(box, l, myRole);
+  }
+  else if(landlordMode){
+    box.appendChild(window.RoleSwitch.notice({
+      to: "renter",
+      title: "You are using your Landlord account",
+      text: "To message this landlord, switch to your Renter account. It is the same login and takes one tap. Your listings stay live while you browse as a renter."
+    }));
+  } else {
+    messageForm(box, l, function(){ return renderContactAccess(box, l, myRole); });
+  }
 }
 async function renderOwnerProfile(listingId){
   var panel = $("ownerProfile");
