@@ -121,6 +121,15 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-card-fields .rh-lp-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rh-lp-card-fields .rh-lp-card-pay{display:block;width:100%;min-height:46px;margin-top:14px;padding:12px 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:700 .98rem system-ui,sans-serif;cursor:pointer}
 .rh-lp-card-fields .rh-lp-card-pay:disabled{opacity:.72;cursor:wait}
+.rh-lp-billing-toggle{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid #cbdcd7;border-radius:9px;background:#f4faf8;color:#0b6b60;font:650 .84rem system-ui,sans-serif;cursor:pointer}
+.rh-lp-billing-toggle:hover{background:#eaf6f2}
+.rh-lp-billing-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:12px;border:1px solid #d6e8e3;border-radius:11px;background:#fff}
+.rh-lp-billing-item{min-width:0}
+.rh-lp-billing-item.wide{grid-column:1/-1}
+.rh-lp-billing-item label{display:block;margin:0 0 5px;color:#25423e;font-size:.78rem;font-weight:650}
+.rh-lp-billing-input{width:100%;min-height:42px;padding:9px 10px;border:1px solid #cbdcd7;border-radius:8px;background:#fff;color:#1a2e2c;font:400 .9rem system-ui,sans-serif;box-sizing:border-box}
+.rh-lp-billing-input:focus{outline:2px solid #0b7a6e;outline-offset:1px}
+@media(max-width:440px){.rh-lp-billing-fields{grid-template-columns:1fr}.rh-lp-billing-item.wide{grid-column:auto}}
 .rh-lp-card-fields .rh-lp-card-pay.is-processing::before{content:"";display:inline-block;width:14px;height:14px;margin-right:9px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:rhPaySpin .75s linear infinite}
 @keyframes rhPaySpin{to{transform:rotate(360deg)}}
 
@@ -205,6 +214,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
             <div><label for="listingPremiumCardExpiryField">Expiry date</label><div id="listingPremiumCardExpiryField" class="rh-lp-card-field"></div></div>
             <div><label for="listingPremiumCardCvvField">Security code (CVV)</label><div id="listingPremiumCardCvvField" class="rh-lp-card-field"></div></div>
           </div>
+          <div id="listingPremiumBillingAddress"></div>
           <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled aria-busy="false">Get Live</button>
         </div>
         <div id="listingPremiumCardButton"></div>
@@ -255,7 +265,7 @@ var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 var uid = null;
 var listingPremiumConfig = null, listingPremiumCurrentId = null, listingPremiumSdkPromise = null, listingPremiumRendered = false, listingPremiumEditAfter = false, activePremiumIds = new Set();
-var listingPremiumCardFields = null, listingPremiumCardBusy = false;
+var listingPremiumCardFields = null, listingPremiumCardBusy = false, listingPremiumBillingUI = null;
 var STATUS = {
   pending: ["In review", "pend", "Our team is looking at it. Only you can see it for now."],
   approved: ["Live", "live", "Everyone can find it in Rentals."],
@@ -384,6 +394,77 @@ async function load(){
   }
 }
 
+function listingPremiumBillingAddressBlock(prefix){
+  var root=el("div","rh-lp-billing-wrap");
+  var toggle=el("button","rh-lp-billing-toggle","+ Add billing address (Optional)");
+  toggle.type="button";
+  toggle.setAttribute("aria-expanded","false");
+  var fields=el("div","rh-lp-billing-fields hide");
+  function makeField(key,labelText,placeholder,autocomplete,wide){
+    var item=el("div","rh-lp-billing-item"+(wide?" wide":""));
+    var label=el("label","",labelText);
+    var input=el("input","rh-lp-billing-input");
+    input.type="text";
+    input.id=prefix+"-"+key;
+    input.placeholder=placeholder||"";
+    input.autocomplete=autocomplete||"off";
+    label.htmlFor=input.id;
+    item.appendChild(label);
+    item.appendChild(input);
+    fields.appendChild(item);
+    return input;
+  }
+  var line1=makeField("line1","Street address","Street address","address-line1",true);
+  var line2=makeField("line2","Apartment, suite or unit","Apt, suite, unit","address-line2",true);
+  var city=makeField("city","City","City","address-level2",false);
+  var state=makeField("state","State / Province","State or province","address-level1",false);
+  var postal=makeField("postal","ZIP / Postal code","ZIP or postal code","postal-code",false);
+  var country=makeField("country","Country code","US","country",false);
+  country.value="US";
+  toggle.onclick=function(){
+    var opening=fields.classList.contains("hide");
+    fields.classList.toggle("hide");
+    toggle.setAttribute("aria-expanded",opening?"true":"false");
+    toggle.textContent=opening?"− Hide billing address":"+ Add billing address (Optional)";
+  };
+  root.appendChild(toggle);
+  root.appendChild(fields);
+  return {
+    element:root,
+    read:function(){
+      if(fields.classList.contains("hide")) return null;
+      var a={
+        addressLine1:line1.value.trim(),
+        addressLine2:line2.value.trim(),
+        adminArea1:state.value.trim(),
+        adminArea2:city.value.trim(),
+        postalCode:postal.value.trim(),
+        countryCode:country.value.trim().toUpperCase()
+      };
+      if(![a.addressLine1,a.addressLine2,a.adminArea1,a.adminArea2,a.postalCode].some(Boolean)) return null;
+      if(!a.addressLine1||!a.adminArea2||!a.postalCode||!a.countryCode){
+        throw new Error("Complete the street address, city, ZIP / postal code and country code, or leave the optional address empty.");
+      }
+      if(!/^[A-Z]{2}$/.test(a.countryCode)){
+        throw new Error("Enter a valid 2-letter country code, such as US.");
+      }
+      Object.keys(a).forEach(function(key){if(!a[key]) delete a[key];});
+      return a;
+    },
+    reset:function(){
+      [line1,line2,city,state,postal,country].forEach(function(input){input.value="";});
+      fields.classList.add("hide");
+      toggle.textContent="+ Add billing address (Optional)";
+      toggle.setAttribute("aria-expanded","false");
+    }
+  };
+}
+function ensureListingPremiumBillingUI(){
+  if(listingPremiumBillingUI) return listingPremiumBillingUI;
+  listingPremiumBillingUI=listingPremiumBillingAddressBlock("listingPremiumBilling");
+  $("listingPremiumBillingAddress").appendChild(listingPremiumBillingUI.element);
+  return listingPremiumBillingUI;
+}
 function listingPremiumSetCardButton(processing,label){
   var button=$("listingPremiumCardPay");
   if(!button) return;
@@ -396,10 +477,11 @@ async function listingPremiumSubmitCard(){
   var button=$("listingPremiumCardPay");
   if(!listingPremiumCardFields||listingPremiumCardBusy||!button) return;
   try{
+    var billingAddress=ensureListingPremiumBillingUI().read();
     listingPremiumCardBusy=true;
     listingPremiumSetCardButton(true,"Processing payment...");
     listingPremiumNote("Processing your card payment securely. Please do not close this window.");
-    await listingPremiumCardFields.submit();
+    await listingPremiumCardFields.submit(billingAddress?{billingAddress:billingAddress}:{});
   }catch(error){
     listingPremiumCardBusy=false;
     listingPremiumSetCardButton(false,"Get Live");
@@ -428,6 +510,7 @@ function closeListingPremium(){
   $("listingPremiumCardPay").classList.add("hide");
   $("listingPremiumCardPay").disabled=true;
   $("listingPremiumCardButton").classList.remove("hide");
+  if(listingPremiumBillingUI) listingPremiumBillingUI.reset();
 }
 async function listingPremiumCreateOrder(){
   listingPremiumNote("Preparing your secure card payment...");
@@ -516,9 +599,10 @@ async function renderListingPremiumButtons(){
           fields.ExpiryField({style:fieldStyle}).render("#listingPremiumCardExpiryField"),
           fields.CVVField({style:fieldStyle}).render("#listingPremiumCardCvvField")
         ]);
+        ensureListingPremiumBillingUI();
         $("listingPremiumCardPay").classList.remove("hide");
         $("listingPremiumCardPay").disabled=false;
-        $("listingPremiumCardMessage").textContent="Enter your card details, then select Get Live. Card details are securely processed by PayPal.";
+        $("listingPremiumCardMessage").textContent="Enter your card details, then select Get Live. Card details are securely processed by PayPal. Billing address is optional.";
         listingPremiumRendered=true;
         return;
       }catch(error){
@@ -599,6 +683,7 @@ function openListingPremium(id,title,options){
   $("listingPremiumCardButton").classList.remove("hide");
   listingPremiumCardFields=null;
   listingPremiumCardBusy=false;
+  if(listingPremiumBillingUI) listingPremiumBillingUI.reset();
   $("listingPremiumCardMessage").textContent="";
   $("listingPremiumBenefitProperty").textContent=title+" · $35 USD (was $50) · 7 months · One-time payment";
   $("listingPremiumModal").classList.remove("hide");
