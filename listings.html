@@ -215,7 +215,7 @@ function distText(d){ return d < 1 ? "Less than 1 mi away" : d.toFixed(1) + " mi
 function card(l){
   var a = el("a", "card"); a.href = "listing.html?id=" + encodeURIComponent(l.id);
   var imgs = (l.listing_images || []).slice().sort(function(x, y){ return (y.is_primary - x.is_primary) || (x.display_order - y.display_order); });
-  var img = el("img", "ph"); img.loading = "lazy"; img.alt = l.title; img.src = imgs.length ? imgs[0].url : PH; a.appendChild(img);
+  var img = el("img", "ph"); img.loading = "lazy"; img.decoding = "async"; img.width = 640; img.height = 426; img.alt = l.title; img.src = imgs.length ? imgs[0].url : PH; a.appendChild(img);
   if(l._premiumPriority && l.status === "approved"){ a.appendChild(el("span", "premium-priority", "\u2605 Premium placement")); }
   if(l.status !== "approved"){
     var mine = uid && l.landlord_id === uid;
