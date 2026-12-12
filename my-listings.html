@@ -192,7 +192,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
     <div class="rh-lp-price"><strong><span class="rh-lp-was" aria-label="Regular price $50">$50</span>$35.00 USD</strong><span class="rh-lp-offer">New offer · save $15</span><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
     <ul class="rh-lp-benefits"><li><strong>Stay live and searchable:</strong> Your listing stays live and searchable by city without Premium.</li><li><strong>Featured visibility:</strong> Eligible listings get featured visibility in matching rental searches.</li><li><strong>Editing access:</strong> Edit this listing while its 7-month Premium period is active.</li><li><strong>Read renter messages:</strong> Without Premium, enquiries about this listing stay locked. Premium opens the full message, including move-in date and tour requests.</li><li><strong>See renter contact details:</strong> View the renter's email and phone number when they provide them.</li><li><strong>See who is contacting you:</strong> Each message shows the renter's name and a ✓ Verified email badge when their email is confirmed.</li><li><strong>Reply inside RenterHere:</strong> Answer renters in Messages and keep the whole conversation in one place.</li><li><strong>Use any device:</strong> Log in on your phone, tablet or computer to edit this listing and reply to renters while Premium is active.</li></ul>
     </div>
-    <div class="rh-lp-footer"><button type="button" class="rh-lp-primary" id="listingPremiumPromote">Promote Your Listing</button></div>
+    <div class="rh-lp-footer"><button type="button" class="rh-lp-primary" id="listingPremiumPromote">Get Live</button></div>
   </div>
 </div>
 <div id="listingPremiumPaymentModal" class="rh-lp-overlay hide" role="dialog" aria-modal="true" aria-labelledby="listingPremiumPaymentTitle">
@@ -215,7 +215,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
             <div><label for="listingPremiumCardCvvField">Security code (CVV)</label><div id="listingPremiumCardCvvField" class="rh-lp-card-field"></div></div>
           </div>
           <div id="listingPremiumBillingAddress"></div>
-          <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled aria-busy="false">Listing Live</button>
+          <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled aria-busy="false">Get Live</button>
         </div>
         <div id="listingPremiumCardButton"></div>
         <p id="listingPremiumCardMessage" class="rh-lp-note"></p>
@@ -323,7 +323,7 @@ function item(l){
     a.appendChild(link("Edit", "create-listing.html?edit=" + encodeURIComponent(l.id)));
     top.appendChild(el("span", "premium-status", "★ Premium active"));
   }else{
-    a.appendChild(link("Get Listing Premium · $35 / 7 months", "my-listings.html?edit=" + encodeURIComponent(l.id)));
+    a.appendChild(link("Get Live", "my-listings.html?edit=" + encodeURIComponent(l.id)));
   }
   if(l.status === "approved"){
     a.appendChild(act("Pause", function(){ setStatus(l.id, "inactive"); }));
@@ -469,7 +469,7 @@ function listingPremiumSetCardButton(processing,label){
   var button=$("listingPremiumCardPay");
   if(!button) return;
   button.disabled=!!processing;
-  button.textContent=label|| (processing?"Processing payment...":"Listing Live");
+  button.textContent=label|| (processing?"Processing payment...":"Get Live");
   button.classList.toggle("is-processing",!!processing);
   button.setAttribute("aria-busy",processing?"true":"false");
 }
@@ -484,7 +484,7 @@ async function listingPremiumSubmitCard(){
     await listingPremiumCardFields.submit(billingAddress?{billingAddress:billingAddress}:{});
   }catch(error){
     listingPremiumCardBusy=false;
-    listingPremiumSetCardButton(false,"Listing Live");
+    listingPremiumSetCardButton(false,"Get Live");
     listingPremiumNote(error&&error.message?error.message:"Please check your card details and try again.","err");
   }
 }
@@ -530,7 +530,7 @@ async function listingPremiumCapture(data){
   if(r.error||!r.data||r.data.ok!==true){
     var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
     listingPremiumCardBusy=false;
-    listingPremiumSetCardButton(false,"Listing Live");
+    listingPremiumSetCardButton(false,"Get Live");
     listingPremiumNote(m,"err");throw new Error(m);
   }
   var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
@@ -577,7 +577,7 @@ async function renderListingPremiumButtons(){
       onError:function(error){
         console.error("Listing Premium advanced card payment error:",error);
         listingPremiumCardBusy=false;
-        listingPremiumSetCardButton(false,"Listing Live");
+        listingPremiumSetCardButton(false,"Get Live");
         listingPremiumNote("Your card payment could not be completed. Check the card details and try again.","err");
       },
       style:{
