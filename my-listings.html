@@ -93,8 +93,11 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .act.restore{color:#0f6b4f;border-color:#8fc5ae}
 #msg{min-height:1.4em;margin:6px 0 20px}
 #msg.err{color:#b3261e}#msg.ok{color:#0f6b4f}
-.rh-lp-overlay{position:fixed;inset:0;z-index:100000;background:rgba(4,25,30,.76);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
-.rh-lp-dialog{width:min(100%,640px);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.32)}
+.rh-lp-overlay{position:fixed;inset:0;z-index:100000;background:rgba(4,25,30,.76);display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.rh-lp-dialog{display:flex;flex-direction:column;width:min(100%,560px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px rgba(0,0,0,.32)}
+.rh-lp-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:22px 24px 10px}
+.rh-lp-footer{flex:none;padding:14px 24px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#fff}
+.rh-lp-footer .rh-lp-primary{margin:0}
 .rh-lp-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .rh-lp-head h2{margin:0 0 6px}
 .rh-lp-close{margin:0;width:36px;height:36px;padding:0;border-radius:50%;background:#f4faf8;color:var(--navy);border:1px solid var(--line);font-size:1.35rem}
@@ -106,7 +109,7 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-was{color:#8a97a5;text-decoration:line-through;font-weight:600;font-size:1.15rem;margin-right:8px}
 .rh-lp-offer{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;background:#e6f6ed;color:#0b6a3b;font-size:.8rem;font-weight:700;vertical-align:middle}
 .rh-lp-terms{margin:14px 0 0;color:var(--muted);font-size:.85rem}
-.rh-lp-benefits{margin:14px 0 18px;padding-left:22px;color:var(--ink)}.rh-lp-benefits li{margin:11px 0;line-height:1.5}.rh-lp-benefits li strong{color:var(--navy)}.rh-lp-primary{display:block;width:100%;margin:18px 0 0;padding:14px 20px;font-weight:750}
+.rh-lp-benefits{margin:14px 0 8px;padding-left:22px;color:var(--ink)}.rh-lp-benefits li{margin:9px 0;line-height:1.5}.rh-lp-benefits li strong{color:var(--navy)}.rh-lp-primary{display:block;width:100%;margin:18px 0 0;padding:14px 20px;font-weight:750}
 .rh-lp-see-benefits{display:inline-flex;align-items:center;margin:0 0 14px;padding:8px 12px;background:#f4faf8;color:var(--blue);border:1px solid var(--line);border-radius:9px;font-size:.92rem}
 .rh-lp-note{min-height:1.4em;margin:10px 0 0;color:var(--muted);font-size:.9rem}
 .rh-lp-note.err{color:#b3261e}.rh-lp-note.ok{color:#0f6b4f}
@@ -129,7 +132,7 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 @media(max-width:440px){.rh-lp-billing-fields{grid-template-columns:1fr}.rh-lp-billing-item.wide{grid-column:auto}}
 
 .premium-status{display:inline-flex;gap:5px;align-items:center;padding:2px 10px;border-radius:99px;background:#e1f5ea;color:#0f6b4f;font-size:.8rem;font-weight:700}
-@media(max-width:560px){.rh-lp-overlay{padding:8px}.rh-lp-dialog{padding:16px;border-radius:14px;max-height:calc(100dvh - 16px)}.rh-lp-choices{grid-template-columns:1fr}}
+@media(max-width:560px){.rh-lp-overlay{padding:0;align-items:flex-end}.rh-lp-dialog{width:100%;max-height:92vh;max-height:92dvh;border-radius:18px 18px 0 0;border-bottom:0}.rh-lp-body{padding:18px 16px 8px}.rh-lp-footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}.rh-lp-price strong{font-size:1.3rem}.rh-lp-choices{grid-template-columns:1fr}}
 
 @media(max-width:600px){.li{flex-direction:column}.li .th{width:100%;height:170px}}.menu{display:none;margin:0;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .menu span{display:block;width:22px;height:2px;background:var(--navy);margin:5px 0;border-radius:2px}
@@ -178,16 +181,21 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
   </div>
   <div id="deletedList"></div>
 </section>
+</div>
+</main>
 <div id="listingPremiumModal" class="rh-lp-overlay hide" role="dialog" aria-modal="true" aria-labelledby="listingPremiumTitle">
   <div class="rh-lp-dialog">
+    <div class="rh-lp-body">
     <div class="rh-lp-head"><div><h2 id="listingPremiumTitle">Promote your listing</h2><p class="sub" id="listingPremiumBenefitProperty">Make your property stand out in matching rental searches.</p></div><button type="button" class="rh-lp-close" id="listingPremiumBenefitsClose" aria-label="Close benefits">×</button></div>
     <div class="rh-lp-price"><strong><span class="rh-lp-was" aria-label="Regular price $50">$50</span>$35.00 USD</strong><span class="rh-lp-offer">New offer · save $15</span><div>Per listing · 7 months · One-time payment · No automatic renewal</div></div>
     <ul class="rh-lp-benefits"><li><strong>Stay live and searchable:</strong> Your listing stays live and searchable by city without Premium.</li><li><strong>Featured visibility:</strong> Eligible listings get featured visibility in matching rental searches.</li><li><strong>Editing access:</strong> Edit this listing while its 7-month Premium period is active.</li><li><strong>Read renter messages:</strong> Without Premium, enquiries about this listing stay locked. Premium opens the full message, including move-in date and tour requests.</li><li><strong>See renter contact details:</strong> View the renter's email and phone number when they provide them.</li><li><strong>See who is contacting you:</strong> Each message shows the renter's name and a ✓ Verified email badge when their email is confirmed.</li><li><strong>Reply inside RenterHere:</strong> Answer renters in Messages and keep the whole conversation in one place.</li><li><strong>Use any device:</strong> Log in on your phone, tablet or computer to edit this listing and reply to renters while Premium is active.</li></ul>
-    <button type="button" class="rh-lp-primary" id="listingPremiumPromote">Promote Your Listing</button>
+    </div>
+    <div class="rh-lp-footer"><button type="button" class="rh-lp-primary" id="listingPremiumPromote">Promote Your Listing</button></div>
   </div>
 </div>
 <div id="listingPremiumPaymentModal" class="rh-lp-overlay hide" role="dialog" aria-modal="true" aria-labelledby="listingPremiumPaymentTitle">
   <div class="rh-lp-dialog">
+    <div class="rh-lp-body">
     <button type="button" class="rh-lp-see-benefits" id="listingPremiumSeeBenefits">← See Benefits</button>
     <div class="rh-lp-head">
       <div><h2 id="listingPremiumPaymentTitle">Complete your promotion</h2><p class="sub" id="listingPremiumProperty">Make your property stand out in matching rental searches.</p></div>
@@ -213,10 +221,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
     </div>
     <p class="rh-lp-terms">By paying you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. One-time purchase for this listing only, valid for 7 months.</p>
     <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Loading secure card checkout...</p>
+    </div>
   </div>
 </div>
-</div>
-</main>
 <footer class="site-footer"><div class="wrap">
 <div class="ft-grid">
 <div>
