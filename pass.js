@@ -201,7 +201,7 @@ function buildPay(d, onDone, role){
   d.appendChild(continueButton);
   d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
   var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
-  var cardFields = null, paymentBusy = false;
+  var cardFields = null, paymentBusy = false, billingAddressUi = null;
 
   function note(message, kind){
     var el = modal && modal.querySelector("#renterPassCheckoutMessage");
@@ -272,7 +272,7 @@ function buildPay(d, onDone, role){
 
     card.appendChild(advancedFields);
 
-    var billingAddressUi=passBillingAddressBlock("renterPassBillingAddress");
+    billingAddressUi=passBillingAddressBlock("renterPassBillingAddress");
     card.appendChild(billingAddressUi.element);
 
     var standardFields=passEl("div","hide");
