@@ -86,7 +86,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .blog-hero{background:linear-gradient(128deg,#09295d 0%,#104b92 68%,#1763ad 100%)!important}
 .blog-hero .eyebrow{color:#ffc18b!important}
 .blog-hero h1 span{color:#ffb16b}
-body>header.top, #nav header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+body>header.top, #nav header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 #nav header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:10px 22px}
 #nav header.top nav{display:flex;align-items:center;gap:18px}
 #nav header.top nav a{text-decoration:none;color:var(--ink);font-weight:600}
@@ -153,3 +153,7 @@ body>header.top, #nav header.top{position:sticky;top:0;z-index:50;background:rgb
   .rn-mobile-item svg{width:18px!important;height:18px!important}
   .rn-mobile-nav{gap:0!important;padding-left:2px!important;padding-right:2px!important}
 }
+
+
+/* Core Web Vitals: reserve room for the fixed mobile navigation before it is injected. */
+@media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}
