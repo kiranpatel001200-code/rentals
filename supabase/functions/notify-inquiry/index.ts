@@ -149,9 +149,7 @@ Deno.serve(async (req: Request) => {
     if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
     if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
-    const configuredSender = Deno.env.get("RESEND_FROM") || "RenterHere <notifications@mail.renterhere.com>";
-    const senderEmail = configuredSender.match(/<([^<>]+)>/)?.[1] || configuredSender.trim();
-    const sender = `RenterHere <${senderEmail}>`;
+    const sender = "RenterHere <notifications@mail.renterhere.com>";
 
     let response: Response;
     try {
