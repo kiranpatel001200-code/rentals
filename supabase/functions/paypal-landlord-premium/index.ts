@@ -1,3 +1,4 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
 const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
 const ALLOWED_ORIGINS = new Set([
   DEFAULT_ORIGIN,
