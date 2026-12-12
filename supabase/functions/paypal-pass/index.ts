@@ -1,19 +1,26 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const CORS = {
-  "Access-Control-Allow-Origin": "https://kiranpatel001200-code.github.io",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+// Browsers may call this function only from these sites. Add more (for example a custom domain)
+// with the ALLOWED_ORIGINS secret: comma-separated, e.g. "https://renterhere.com,https://www.renterhere.com".
+const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://kiranpatel001200-code.github.io")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+const corsFor = (req: Request) => {
+  const origin = req.headers.get("Origin") ?? "";
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
 };
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-// Contact Pass prices. Landlords pay one price, renters another. Change them with the secrets
-// PASS_PRICE_LANDLORD and PASS_PRICE_RENTER (and PASS_DAYS for how long a pass lasts).
-const PRICE_LANDLORD = Deno.env.get("PASS_PRICE_LANDLORD") ?? "17.99";
-const PRICE_RENTER = "25.00";
-const DAYS = parseInt(Deno.env.get("PASS_DAYS") ?? "365", 10);
+// Renter Contact Pass price (renters only). Change it with the secret PASS_PRICE_RENTER.
+// Landlords do not buy a Contact Pass: they buy Listing Premium per property (paypal-listing-premium).
+const PRICE = Deno.env.get("PASS_PRICE_RENTER") ?? "25.00";
+const DAYS = 210; // Fixed seven-month Contact Pass term.
 const BASE = Deno.env.get("PAYPAL_ENV") === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+// If a payment is recorded but the pass could not be saved, the same order may be retried for this long.
+const SELF_HEAL_MS = 15 * 60 * 1000;
 
 async function paypalToken(): Promise<string> {
   const id = Deno.env.get("PAYPAL_CLIENT_ID");
@@ -32,6 +39,10 @@ async function paypalToken(): Promise<string> {
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 Deno.serve(async (req) => {
+  const CORS = corsFor(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
@@ -44,16 +55,15 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // The price depends on the account type chosen at signup: renters pay the renter price, everybody else the landlord price.
+    // The Contact Pass is a renter-only product. Landlords pay for Listing Premium on each property instead.
     const { data: prof } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    const PRICE = prof?.role === "renter" ? PRICE_RENTER : PRICE_LANDLORD;
+    if (prof?.role !== "renter") {
+      return json({ error: "The Contact Pass is for renter accounts. Landlords get Listing Premium for each property in My Listings." }, 403);
+    }
 
-    // Public, authenticated quote used by the renter popup so its displayed price matches checkout.
+    // Authenticated quote used by the renter popup so its displayed price matches checkout.
     if (body.action === "config") {
-      if (!prof?.role || !["renter", "landlord"].includes(prof.role)) {
-        return json({ error: "This plan is not available for your account." }, 403);
-      }
-      return json({ price: PRICE, days: DAYS, client_id: Deno.env.get("PAYPAL_CLIENT_ID") ?? "" });
+      return json({ price: PRICE, days: DAYS, client_id: Deno.env.get("PAYPAL_CLIENT_ID") ?? "", environment: Deno.env.get("PAYPAL_ENV") === "live" ? "live" : "sandbox" });
     }
 
     // Gate 1: the email must be verified. Gate 2: no payment while a pass is still active.
@@ -69,6 +79,26 @@ Deno.serve(async (req) => {
       return null;
     }
 
+    // A new pass runs from the moment it is granted for seven calendar months.
+    async function grantPass(startMs: number) {
+      const expiryDate = new Date(startMs);
+      const targetYear = expiryDate.getUTCFullYear();
+      const targetMonth = expiryDate.getUTCMonth() + 7;
+      const originalDay = expiryDate.getUTCDate();
+      const target = new Date(Date.UTC(targetYear, targetMonth, 1,
+        expiryDate.getUTCHours(), expiryDate.getUTCMinutes(), expiryDate.getUTCSeconds(), expiryDate.getUTCMilliseconds()));
+      const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+      target.setUTCDate(Math.min(originalDay, lastDay));
+      const exp = target.toISOString();
+      const { error } = await admin.from("contact_passes").upsert({
+        user_id: user.id,
+        granted_at: new Date(startMs).toISOString(),
+        expires_at: exp,
+        source: "paypal",
+      });
+      return { error, exp };
+    }
+
     if (body.action === "create") {
       const blocked = await eligibility();
       if (blocked) return blocked;
@@ -78,7 +108,7 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           intent: "CAPTURE",
-          purchase_units: [{ description: prof?.role === "renter" ? "RenterHere Renter Premium - 1 year" : "RenterHere Landlord Contact Pass - 1 year", custom_id: user.id, amount: { currency_code: "USD", value: PRICE } }],
+          purchase_units: [{ description: "RenterHere Renter Premium - 7 months", custom_id: user.id, amount: { currency_code: "USD", value: PRICE } }],
         }),
       });
       const d = await r.json();
@@ -90,29 +120,56 @@ Deno.serve(async (req) => {
       const orderId = String(body.orderID ?? "");
       if (!/^[A-Z0-9]{10,30}$/i.test(orderId)) return json({ error: "Invalid order." }, 400);
 
-      const { data: used } = await admin.from("pass_payments").select("order_id,user_id").eq("order_id", orderId).maybeSingle();
-      if (used) return used.user_id === user.id ? json({ ok: true }) : json({ error: "This payment was already used." }, 409);
+      // 1) Already processed? Safe to call twice (double click, flaky connection).
+      const { data: used } = await admin.from("pass_payments").select("order_id,user_id,created_at").eq("order_id", orderId).maybeSingle();
+      if (used) {
+        if (used.user_id !== user.id) return json({ error: "This payment was already used." }, 409);
+        const { data: cp } = await admin.from("contact_passes").select("expires_at").eq("user_id", user.id).maybeSingle();
+        const paidAt = new Date(used.created_at).getTime();
+        const passRunning = cp?.expires_at && new Date(cp.expires_at).getTime() > Date.now();
+        // The money was taken and recorded, but saving the pass failed a moment ago: finish the job.
+        if (!passRunning && Date.now() - paidAt < SELF_HEAL_MS) {
+          const g = await grantPass(paidAt);
+          if (g.error) return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
+          return json({ ok: true, expires_at: g.exp });
+        }
+        return json({ ok: true, expires_at: cp?.expires_at ?? null });
+      }
 
-      // Checked again before any money is taken.
-      const blocked = await eligibility();
-      if (blocked) return blocked;
-
+      // 2) Look at the PayPal order BEFORE taking any money: it must belong to this user and match the price.
       const at = await paypalToken();
-      const r = await fetch(`${BASE}/v2/checkout/orders/${orderId}/capture`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
-      });
-      const d = await r.json();
-      const unit = d?.purchase_units?.[0];
-      const cap = unit?.payments?.captures?.[0];
-      if (!r.ok || d.status !== "COMPLETED" || !cap || cap.status !== "COMPLETED") return json({ error: "The payment was not completed." }, 402);
+      const orderRes = await fetch(`${BASE}/v2/checkout/orders/${orderId}`, { headers: { Authorization: `Bearer ${at}` } });
+      const order = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) return json({ error: "We could not find this PayPal order." }, 404);
+      const orderUnit = order?.purchase_units?.[0];
+      if (orderUnit?.custom_id !== user.id || orderUnit?.amount?.currency_code !== "USD" || Number(orderUnit?.amount?.value) !== Number(PRICE)) {
+        return json({ error: "The payment did not match this account." }, 402);
+      }
+
+      // 3) Capture (only when PayPal says the buyer approved it). An order that is already COMPLETED is simply recorded.
+      let done = order;
+      if (order.status !== "COMPLETED") {
+        const blocked = await eligibility();
+        if (blocked) return blocked;
+        if (order.status !== "APPROVED") return json({ error: "Please approve the PayPal payment first." }, 409);
+        const r = await fetch(`${BASE}/v2/checkout/orders/${orderId}/capture`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json", "PayPal-Request-Id": `rh-pass-${orderId}` },
+        });
+        done = await r.json().catch(() => ({}));
+        if (!r.ok || done.status !== "COMPLETED") return json({ error: "The payment was not completed." }, 402);
+      }
+      const unit = done?.purchase_units?.[0];
+      const cap = unit?.payments?.captures?.find((c: { status?: string }) => c.status === "COMPLETED");
+      if (!cap) return json({ error: "The payment was not completed." }, 402);
       const owner = cap.custom_id ?? unit?.custom_id;
       if (cap.amount?.currency_code !== "USD" || Number(cap.amount?.value) !== Number(PRICE) || owner !== user.id) {
         return json({ error: "The payment did not match this account." }, 402);
       }
 
-      const payer = d?.payer ?? {};
-      const source = d?.payment_source ?? {};
+      // 4) Record the payment, then grant the pass. The money is already taken, so a failed record never blocks the pass.
+      const payer = done?.payer ?? {};
+      const source = done?.payment_source ?? {};
       const card = source.card ?? {};
       const paypalWallet = source.paypal ?? {};
       const breakdown = cap.seller_receivable_breakdown ?? {};
@@ -134,19 +191,22 @@ Deno.serve(async (req) => {
         paypal_fee_amount: Number.isFinite(fee) ? fee : null,
         paypal_net_amount: Number.isFinite(net) ? net : null,
         paypal_environment: Deno.env.get("PAYPAL_ENV") === "live" ? "live" : "sandbox",
-        account_role: prof?.role === "renter" ? "renter" : "landlord",
+        account_role: "renter",
       });
-      if (pe) return json({ error: "Could not record the payment. Please contact support." }, 500);
+      // 23505 = a parallel request already recorded this same order, which is fine.
+      if (pe && pe.code !== "23505") console.error("pass_payments insert failed", orderId, cap.id, pe.message);
 
-      // A new pass only starts when there is no active one, so it always runs from today.
-      const exp = new Date(Date.now() + DAYS * 86400000).toISOString();
-      const { error: ge } = await admin.from("contact_passes").upsert({ user_id: user.id, granted_at: new Date().toISOString(), expires_at: exp, source: "paypal" });
-      if (ge) return json({ error: "Payment received but the pass could not be saved. Please contact support." }, 500);
-      return json({ ok: true, expires_at: exp });
+      const g = await grantPass(Date.now());
+      if (g.error) {
+        console.error("contact_passes upsert failed", orderId, cap.id, g.error.message);
+        return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
+      }
+      return json({ ok: true, expires_at: g.exp });
     }
 
     return json({ error: "Unknown action." }, 400);
   } catch (e) {
+    console.error("paypal-pass error", (e as Error).message);
     return json({ error: (e as Error).message || "Something went wrong." }, 500);
   }
 });
