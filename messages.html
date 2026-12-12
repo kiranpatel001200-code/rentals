@@ -342,7 +342,7 @@ function receivedItem(r){
   function build(){
     if(r.locked){
       detail.appendChild(el("p", "lockmsg", "\uD83D\uDD12 This enquiry is locked. Get Listing Premium for this property ($35 for 7 months) to read it and see the renter's contact details."));
-      var learn = el("a", "act passlearn", "Get Listing Premium for this listing");
+      var learn = el("a", "act passlearn", "Get Live");
       learn.href = "my-listings.html?promote=" + encodeURIComponent(r.listing_id);
       detail.appendChild(learn);
       return;
