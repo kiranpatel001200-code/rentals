@@ -87,6 +87,8 @@ function ensurePassCheckoutStyles(){
     ".rh-checkout-total>strong small{font-size:.7rem}",
     ".rh-checkout-safe,.rh-checkout-foot{margin:8px 0;color:#5a6e6b;font-size:.78rem;line-height:1.45}",
     ".rh-card-panel{margin-top:14px;padding:16px;border:1px solid #d6e8e3;border-radius:14px;background:#fbfefd}",
+    ".rh-standard-card-slot{width:100%;min-width:0;min-height:250px;overflow:visible}",
+    ".rh-standard-card-slot iframe{width:100%!important;max-width:100%!important}",
     ".rh-card-panel h3{margin:0 0 8px;color:#0a2e36;font-size:1rem}",
     ".rh-card-panel label{display:block;margin:10px 0 5px;color:#25423e;font-size:.83rem;font-weight:650}",
     ".rh-card-field{min-height:46px;width:100%;padding:9px 11px;border:1px solid #cbdcd7;border-radius:9px;background:#fff;overflow:hidden}",
@@ -173,7 +175,7 @@ function buildPay(d, onDone, role){
 
     var card=passEl("section","rh-card-panel");
     card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
-    var advancedFields=passEl("div","");
+    var advancedFields=passEl("div","hide");
     advancedFields.id="renterPassAdvancedCardFields";
     var nameLabel=passEl("label","","Cardholder name");
     advancedFields.appendChild(nameLabel);
@@ -198,6 +200,13 @@ function buildPay(d, onDone, role){
     advancedFields.appendChild(payButton);
     card.appendChild(advancedFields);
 
+    var standardFields=passEl("div","hide");
+    standardFields.id="renterPassStandardCardFields";
+    var standardSlot=passEl("div","rh-standard-card-slot");
+    standardSlot.id="renterPassStandardCardButton";
+    standardFields.appendChild(standardSlot);
+    card.appendChild(standardFields);
+
     dialog.appendChild(card);
     var message=passEl("p","note","");
     message.id="renterPassCheckoutMessage";
@@ -214,7 +223,7 @@ function buildPay(d, onDone, role){
   }
   async function loadSdk(config){
     if(sdkPromise) return sdkPromise;
-    if(window.paypal && typeof window.paypal.CardFields==="function"){
+    if(window.paypal && typeof window.paypal.Buttons==="function"){
       sdkPromise=Promise.resolve(); return sdkPromise;
     }
     sdkPromise=new Promise(function(resolve,reject){
@@ -225,28 +234,28 @@ function buildPay(d, onDone, role){
         settled=true;
         if(timeoutId) clearTimeout(timeoutId);
         if(error){ sdkPromise=null; reject(error); }
-        else if(window.paypal && typeof window.paypal.CardFields==="function"){ resolve(); }
-        else { sdkPromise=null; reject(new Error("PayPal card fields could not be loaded. Please retry.")); }
+        else if(window.paypal && typeof window.paypal.Buttons==="function"){ resolve(); }
+        else { sdkPromise=null; reject(new Error("PayPal checkout could not be loaded. Please retry.")); }
       }
-      if(script && script.dataset.rhComponents!=="card-fields"){
+      if(script && script.dataset.rhComponents!=="buttons-card"){
         script.remove();
         script=null;
       }
       if(!script){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
-        script.dataset.rhComponents="card-fields";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=card-fields&currency=USD&intent=capture&locale=en_US";
+        script.dataset.rhComponents="buttons-card";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields&enable-funding=card&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
         script.onload=function(){ finish(); };
-        script.onerror=function(){ finish(new Error("PayPal's secure card service could not be reached. Check your connection and try again.")); };
+        script.onerror=function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); };
         document.head.appendChild(script);
       }else{
         script.addEventListener("load",function(){ finish(); },{once:true});
-        script.addEventListener("error",function(){ finish(new Error("PayPal's secure card service could not be reached. Check your connection and try again.")); },{once:true});
-        if(window.paypal && typeof window.paypal.CardFields==="function") finish();
+        script.addEventListener("error",function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); },{once:true});
+        if(window.paypal && typeof window.paypal.Buttons==="function") finish();
       }
       timeoutId=setTimeout(function(){
         finish(new Error("PayPal is taking too long to respond. Check your connection and try again."));
@@ -284,29 +293,33 @@ function buildPay(d, onDone, role){
   async function initialise(){
     if(paymentUiReady || paymentLoading) return;
     paymentLoading=true;
-    note("Loading secure card fields...");
+    note("Loading secure card form...");
     try{
       if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
-      cardFields=window.paypal.CardFields({
-        createOrder:createOrder,
-        onApprove:capture,
-        onError:function(error){
-          console.error("Renter Premium card payment error:",error);
-          paymentBusy=false;
-          if(modal && modal._payButton) modal._payButton.disabled=false;
-          note("Your card payment could not be completed. Check the card details and try again.","err");
-        },
-        style:{
-          input:{
-            "font-family":"system-ui, -apple-system, Segoe UI, sans-serif",
-            "font-size":"16px",
-            "font-weight":"400",
-            color:"#1a2e2c"
+
+      if(typeof window.paypal.CardFields==="function"){
+        cardFields=window.paypal.CardFields({
+          createOrder:createOrder,
+          onApprove:capture,
+          onError:function(error){
+            console.error("Renter Premium advanced card payment error:",error);
+            paymentBusy=false;
+            if(modal && modal._payButton) modal._payButton.disabled=false;
+            note("Your card payment could not be completed. Check the card details and try again.","err");
           },
-          ".invalid":{color:"#b3261e"}
-        }
-      });
+          style:{
+            input:{
+              "font-family":"system-ui, -apple-system, Segoe UI, sans-serif",
+              "font-size":"16px",
+              "font-weight":"400",
+              color:"#1a2e2c"
+            },
+            ".invalid":{color:"#b3261e"}
+          }
+        });
+      }
+
       var advancedEligible=!!(cardFields && cardFields.isEligible());
       if(advancedEligible){
         var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
@@ -316,19 +329,46 @@ function buildPay(d, onDone, role){
           cardFields.ExpiryField({style:fieldStyle}).render("#renterPassCardExpiryField"),
           cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
         ]);
+        modal.querySelector("#renterPassAdvancedCardFields").classList.remove("hide");
         paymentUiReady=true;
         if(modal && modal._payButton) modal._payButton.disabled=false;
         note("Enter your card details, then select Pay to complete your purchase.");
-      } else {
-        /* The user wants a single-step branded card form. Do not show the
-           separate Standard Checkout button when Advanced Card Fields are ineligible. */
-        modal.querySelector("#renterPassAdvancedCardFields").classList.remove("hide");
-        if(modal && modal._payButton) modal._payButton.disabled=true;
-        note("Direct card entry is not enabled for this PayPal merchant account yet. Please enable Advanced Credit and Debit Card Payments in PayPal Business to use this checkout.","err");
+        return;
       }
+
+      /* Standard card checkout is supported separately from Advanced Card Fields.
+         The PayPal-hosted card form is expanded automatically and its own submit
+         button is hidden. The RenterHere Pay button submits the hosted card form. */
+      cardFields=null;
+      var standardButtons=window.paypal.Buttons({
+        fundingSource:window.paypal.FUNDING.CARD,
+        expandCardForm:true,
+        hideSubmitButtonForCardForm:true,
+        style:{layout:"vertical",shape:"rect",height:1,label:"pay",color:"black"},
+        createOrder:createOrder,
+        onApprove:capture,
+        onCancel:function(){paymentBusy=false;if(modal && modal._payButton) modal._payButton.disabled=false;note("Payment canceled. You can try again.");},
+        onError:function(error){
+          console.error("Renter Premium hosted card checkout error:",error);
+          paymentBusy=false;
+          if(modal && modal._payButton) modal._payButton.disabled=false;
+          note("PayPal could not complete the card payment. Please check the details and try again.","err");
+        }
+      });
+      if(!standardButtons || !standardButtons.isEligible()){
+        note("PayPal has not enabled guest card checkout for this merchant and buyer. Please contact PayPal to enable card acceptance for your Business account.","err");
+        return;
+      }
+      modal._standardCardButtons=standardButtons;
+      await standardButtons.render("#renterPassStandardCardButton");
+      modal.querySelector("#renterPassStandardCardFields").classList.remove("hide");
+      modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
+      paymentUiReady=true;
+      if(modal && modal._payButton) modal._payButton.disabled=false;
+      note("Enter your card details below and select Pay to complete your purchase.");
     }catch(error){
-      console.error("Renter Premium card fields initialization:",error);
-      note(error.message || "Could not load secure card fields. Please try again.","err");
+      console.error("Renter Premium card checkout initialization:",error);
+      note(error.message || "Could not load secure card checkout. Please try again.","err");
     }finally{
       paymentLoading=false;
     }
@@ -343,12 +383,18 @@ function buildPay(d, onDone, role){
   };
   async function submitCardPayment(){
     var payButton=modal && modal._payButton;
-    if(!payButton || !paymentUiReady || !cardFields || paymentBusy) return;
+    if(!payButton || !paymentUiReady || paymentBusy) return;
     paymentBusy=true;
     payButton.disabled=true;
     note("Submitting your card payment securely...");
     try{
-      await cardFields.submit({});
+      if(cardFields){
+        await cardFields.submit({});
+      }else if(modal._standardCardButtons && typeof modal._standardCardButtons.submitCardForm==="function"){
+        await modal._standardCardButtons.submitCardForm();
+      }else{
+        throw new Error("The secure card form is not ready yet. Please refresh and try again.");
+      }
     }catch(error){
       console.error("Renter Premium card submission:",error);
       paymentBusy=false;
