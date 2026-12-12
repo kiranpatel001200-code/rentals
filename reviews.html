@@ -82,6 +82,25 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 }
 .ft-legal{margin:18px 0 0;text-align:center}
 .ft-legal a{display:inline;margin:0 8px}
+
+/* Restored illustrative sample reviews with generated profile portraits */
+main.wrap{max-width:1100px;margin-top:-34px;padding-bottom:40px}
+.sample-notice{background:#edf5ff;border:1px solid #c9dcfa;border-radius:14px;padding:14px 18px;margin:0 0 20px;color:#23456f;font-size:.93rem;line-height:1.55}
+.sample-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0 34px}
+.sample-review{min-width:0;margin:0;padding:18px;border-radius:18px;box-shadow:0 5px 18px rgba(10,46,54,.055)}
+.sample-review-head{display:flex;align-items:center;gap:12px;min-width:0}
+.sample-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;background-image:url("assets/renterhere-review-avatars.webp");background-repeat:no-repeat;background-size:600% 300%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.sample-review-name{display:block;color:var(--navy);font-weight:750;line-height:1.25}
+.sample-review-city{display:block;color:var(--muted);font-size:.84rem;line-height:1.35;margin-top:3px}
+.sample-review .stars{margin-left:auto;white-space:nowrap;font-size:.95rem;letter-spacing:1px}
+.sample-review p{margin:13px 0 0;line-height:1.65;color:#344b47}
+.community-title{margin:28px 0 14px}
+.community-review-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.community-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#e7f2ef;border:1px solid #cfe3dd;color:#0a6258;font-weight:800}
+.community-review-name{font-weight:750;color:var(--navy)}
+.community-review-date{font-size:.83rem;color:var(--muted)}
+@media(max-width:700px){.sample-grid{grid-template-columns:1fr;gap:12px}.sample-review{padding:16px}.sample-review .stars{font-size:.86rem;letter-spacing:.5px}.sample-notice{padding:12px 14px}}
+
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -95,10 +114,18 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <a href="index.html">Home</a><a href="reviews.html" class="on">Reviews</a><a href="create-listing.html" class="hide-sm">List your property</a><a href="account.html" class="pill">My account</a>
 </nav>
 </div></header>
-<section class="banner"><div class="wrap"><h1>Reviews</h1><p>Read feedback shared by RenterHere account holders. Reviews are published after moderation, and only approved submissions appear here.</p><p class="summary" id="summary"></p></div></section>
+<section class="banner"><div class="wrap"><h1>Reviews</h1><p>Browse sample review cards and approved feedback shared by RenterHere account holders. Customer submissions are moderated before appearing.</p><p class="summary" id="summary"></p></div></section>
 
 <main class="wrap">
+<div class="sample-notice" role="note"><strong>Sample reviews — illustrative examples.</strong> The names and portraits below are fictional preview content, not verified customer testimonials. Approved reviews submitted by RenterHere account holders appear separately below.</div>
+<section aria-labelledby="sampleHeading">
+<h2 id="sampleHeading" class="community-title">Sample reviews</h2>
+<div id="sampleList" class="sample-grid" aria-label="Illustrative sample reviews"></div>
+</section>
+<section aria-labelledby="communityHeading">
+<h2 id="communityHeading" class="community-title">Approved community reviews</h2>
 <div id="list" aria-live="polite"></div>
+</section>
 
 <div class="box">
 <h2>Write a review</h2>
@@ -157,6 +184,48 @@ var $ = function(id){ return document.getElementById(id); };
 function say(t, k){ $("note").textContent = t || ""; $("note").className = k || ""; }
 function stars(n){ return "\u2605".repeat(n) + "\u2606".repeat(5 - n); }
 
+var sampleReviews = [
+{name:"Emily Carter",city:"Austin, Texas",body:"Finding a rental from out of state felt overwhelming, but the clear listing details made it much easier to compare my options."},
+{name:"Olivia Brooks",city:"Phoenix, Arizona",body:"I liked being able to browse homes in one place and narrow my search to the area and budget I wanted."},
+{name:"Sophia Mitchell",city:"Charlotte, North Carolina",body:"The layout is simple and easy to understand. I could focus on the properties instead of figuring out the website."},
+{name:"Ava Thompson",city:"Tampa, Florida",body:"The photos and property information helped me make a shortlist before arranging viewings. A very useful starting point."},
+{name:"Isabella Reed",city:"Denver, Colorado",body:"I was looking for a place with enough room to work from home. The search process helped me compare options quickly."},
+{name:"Mia Foster",city:"Nashville, Tennessee",body:"I appreciate having rental listings presented clearly. It made my apartment hunt feel a little less stressful."},
+{name:"Charlotte Hayes",city:"Columbus, Ohio",body:"The site was straightforward to navigate on my phone, and I could check different neighborhoods without much hassle."},
+{name:"Amelia Price",city:"Raleigh, North Carolina",body:"I used the listings to organize my search and decide which properties I wanted to learn more about. Nice and simple."},
+{name:"Harper Bennett",city:"San Diego, California",body:"A clean design and easy browsing experience. I liked being able to look through different rental options at my own pace."},
+{name:"Evelyn Cooper",city:"Dallas, Texas",body:"I was comparing places near work, and having the property details together helped me keep track of the options."},
+{name:"Abigail Morgan",city:"Orlando, Florida",body:"The website made it easy to start my search and see what kinds of rentals were available in my preferred area."},
+{name:"Ella Richardson",city:"Minneapolis, Minnesota",body:"Simple, practical, and easy to use. I found it helpful for making a shortlist before contacting property owners."},
+{name:"Grace Peterson",city:"Portland, Oregon",body:"I liked the uncluttered layout and the ability to browse rentals without feeling lost in too many menus."},
+{name:"Lily Sanders",city:"Philadelphia, Pennsylvania",body:"The listing pages gave me a convenient place to compare the details I cared about while searching for a new home."},
+{name:"Zoey Murphy",city:"Atlanta, Georgia",body:"A helpful starting point for my rental search. I could explore different options and return to the ones I wanted to review."},
+{name:"Nora Bailey",city:"Chicago, Illinois",body:"I appreciated how easy it was to browse and compare rental options. The experience felt clear and straightforward."},
+{name:"Hannah Kelly",city:"Seattle, Washington",body:"Searching for a rental takes time, but this gave me a simple way to explore listings and plan my next steps."},
+{name:"Madison Ward",city:"Richmond, Virginia",body:"The site is easy to follow and works well for browsing options in different areas. It helped me organize my search."}
+];
+function renderSampleReviews(){
+ var box=$("sampleList"); box.textContent="";
+ sampleReviews.forEach(function(r,index){
+  var card=document.createElement("article"); card.className="review sample-review";
+  var head=document.createElement("div"); head.className="sample-review-head";
+  var avatar=document.createElement("span"); avatar.className="sample-avatar";
+  avatar.setAttribute("role","img"); avatar.setAttribute("aria-label","Illustrative sample portrait");
+  avatar.style.backgroundPosition=((index%6)*20)+"% "+(Math.floor(index/6)*50)+"%";
+  var details=document.createElement("div");
+  var name=document.createElement("span"); name.className="sample-review-name"; name.textContent=r.name;
+  var city=document.createElement("span"); city.className="sample-review-city"; city.textContent=r.city;
+  details.appendChild(name); details.appendChild(city);
+  var rating=document.createElement("div"); rating.className="stars"; rating.textContent="★★★★★";
+  rating.setAttribute("aria-label","Illustrative 5-star sample review");
+  head.appendChild(avatar); head.appendChild(details); head.appendChild(rating);
+  var body=document.createElement("p"); body.textContent=r.body;
+  card.appendChild(head); card.appendChild(body); box.appendChild(card);
+ });
+}
+renderSampleReviews();
+
+
 async function load(){
   var res = await sb.from("reviews").select("display_name,rating,body,created_at").eq("status", "approved").order("created_at", { ascending: false }).limit(50);
   var list = $("list"); list.textContent = "";
@@ -170,12 +239,17 @@ async function load(){
   var avg = rows.reduce(function(a, r){ return a + r.rating; }, 0) / rows.length;
   $("summary").textContent = avg.toFixed(1) + " out of 5 from " + rows.length + " review" + (rows.length > 1 ? "s" : "");
   rows.forEach(function(r){
-    var d = document.createElement("div"); d.className = "review";
+    var d = document.createElement("div"); d.className = "review community-review";
     var s = document.createElement("div"); s.className = "stars"; s.textContent = stars(r.rating);
     var p = document.createElement("p"); p.textContent = r.body;
-    var m = document.createElement("small");
-    m.textContent = r.display_name + " \u00B7 " + new Date(r.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short" });
-    d.appendChild(s); d.appendChild(p); d.appendChild(m); list.appendChild(d);
+    var byline = document.createElement("div"); byline.className = "community-review-head";
+    var avatar = document.createElement("span"); avatar.className = "community-avatar"; avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = (r.display_name || "?").trim().charAt(0).toUpperCase();
+    var name = document.createElement("strong"); name.className = "community-review-name"; name.textContent = r.display_name;
+    var date = document.createElement("small"); date.className = "community-review-date";
+    date.textContent = new Date(r.created_at).toLocaleDateString("en-US", { year: "numeric", month: "short" });
+    byline.appendChild(avatar); byline.appendChild(name); byline.appendChild(date);
+    d.appendChild(s); d.appendChild(p); d.appendChild(byline); list.appendChild(d);
   });
 }
 
