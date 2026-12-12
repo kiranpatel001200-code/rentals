@@ -206,7 +206,14 @@ function buildPay(d, onDone, role){
   d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
   var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
   var cardFields = null, paymentBusy = false, paid = false, errorShown = false, watchdog = null, billingAddressUi = null;
+  var paymentAttemptId = null;
 
+  async function reportPaymentFailure(stage, reason, orderID){
+    if(!paymentAttemptId) paymentAttemptId=crypto.randomUUID();
+    try{
+      await passCall({action:"report-failure",attempt_id:paymentAttemptId,orderID:orderID||null,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)});
+    }catch(error){ console.warn("RenterHere payment alert could not be queued:",error); }
+  }
   function note(message, kind){
     var el = modal && modal.querySelector("#renterPassCheckoutMessage");
     if(el){ el.textContent = message || ""; el.className = "note" + (kind ? " " + kind : ""); }
@@ -341,15 +348,15 @@ function buildPay(d, onDone, role){
         else if(window.paypal && typeof window.paypal.Buttons==="function"){ resolve(); }
         else { sdkPromise=null; reject(new Error("PayPal checkout could not be loaded. Please retry.")); }
       }
-      if(script && script.dataset.rhComponents!=="buttons-card"){
+      if(script && script.dataset.rhComponents!=="buttons-standard-card"){
         script.remove();
         script=null;
       }
       if(!script){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
-        script.dataset.rhComponents="buttons-card";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields&enable-funding=card&currency=USD&intent=capture&locale=en_US";
+        script.dataset.rhComponents="buttons-standard-card";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons&enable-funding=card&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
@@ -368,6 +375,7 @@ function buildPay(d, onDone, role){
     return sdkPromise;
   }
   async function createOrder(){
+    paymentAttemptId=crypto.randomUUID();
     note("Preparing your secure card payment...");
     try{
       var result=await passCall({action:"create"});
@@ -377,6 +385,7 @@ function buildPay(d, onDone, role){
     }catch(error){
       clearWatchdog(); paymentBusy=false; errorShown=true; setPayState(cardFields ? "ready" : "off");
       note(error.message || "Could not start the payment. Please try again.","err");
+      await reportPaymentFailure("create",error.message);
       throw error;
     }
   }
@@ -389,7 +398,7 @@ function buildPay(d, onDone, role){
       var result=await passCall({action:"capture",orderID:orderID});
       if(!result || result.ok!==true) throw new Error("Payment verification is still pending. Please contact support.");
       var expiry=result.expires_at ? " until " + passDate(result.expires_at) : "";
-      paid = true; paymentBusy = false;
+      paid = true; paymentBusy = false; paymentAttemptId=null;
       setPayState("paid");
       note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
       if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful","PayPal confirmed your Renter Premium" + expiry + ".");
@@ -399,6 +408,7 @@ function buildPay(d, onDone, role){
       clearWatchdog(); paymentBusy=false; errorShown=true;
       setPayState(cardFields ? "ready" : "off");
       note(error.message || "Your payment could not be confirmed. Please try again.","err");
+      await reportPaymentFailure("capture",error.message,orderID);
       throw error;
     }
   }
@@ -410,59 +420,18 @@ function buildPay(d, onDone, role){
       if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
 
-      if(typeof window.paypal.CardFields==="function"){
-        cardFields=window.paypal.CardFields({
-          createOrder:createOrder,
-          onApprove:capture,
-          onError:function(error){
-            console.error("Renter Premium advanced card payment error:",error);
-            clearWatchdog(); paymentBusy=false; setPayState("ready");
-            if(!errorShown) note("Your card payment could not be completed. Check the card details and try again.","err");
-            errorShown=false;
-          },
-          style:{
-            input:{
-              "font-family":"system-ui, -apple-system, Segoe UI, sans-serif",
-              "font-size":"16px",
-              "font-weight":"400",
-              color:"#1a2e2c"
-            },
-            ".invalid":{color:"#b3261e"}
-          }
-        });
-      }
-
-      var advancedEligible=!!(cardFields && cardFields.isEligible());
-      if(advancedEligible){
-        var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
-        await Promise.all([
-          cardFields.NameField({style:fieldStyle}).render("#renterPassCardNameField"),
-          cardFields.NumberField({style:fieldStyle}).render("#renterPassCardNumberField"),
-          cardFields.ExpiryField({style:fieldStyle}).render("#renterPassCardExpiryField"),
-          cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
-        ]);
-        modal.querySelector("#renterPassAdvancedCardFields").classList.remove("hide");
-        billingAddressUi.element.classList.remove("hide");
-        paymentUiReady=true;
-        modal._payButton.classList.remove("hide");
-        setPayState("ready");
-        note("Enter your card details, then select Get Verified. Billing address is optional.");
-        return;
-      }
-
-      /* Card Fields are not available for this account or buyer. Use PayPal's own card button: the buyer
-         selects it, types the card into PayPal's secure form and pays there, then onApprove runs. */
       cardFields=null;
       var standardButtons=window.paypal.Buttons({
         fundingSource:window.paypal.FUNDING.CARD,
         style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
         createOrder:createOrder,
         onApprove:capture,
-        onCancel:function(){paymentBusy=false;note("Payment canceled. You can try again.");},
-        onError:function(error){
+        onCancel:async function(data){paymentBusy=false;note("Payment canceled. You can try again.");await reportPaymentFailure("cancel","Buyer canceled the hosted card checkout.",data&&data.orderID);},
+        onError:async function(error){
           console.error("Renter Premium hosted card checkout error:",error);
           paymentBusy=false;
           if(!errorShown) note("PayPal could not complete the card payment. Please check the details and try again.","err");
+          await reportPaymentFailure("card-checkout",error&&error.message?error.message:"PayPal reported a hosted card checkout error.");
           errorShown=false;
         }
       });
@@ -470,6 +439,8 @@ function buildPay(d, onDone, role){
         console.warn("PayPal card checkout is not eligible for this merchant or buyer.");
         modal._payButton.classList.add("hide");
         note("Card payments are temporarily unavailable. Please try again later or contact support@renterhere.com.","err");
+        await reportPaymentFailure("eligibility","PayPal did not mark hosted card checkout as eligible for this buyer and merchant.");
+        paymentAttemptId=null;
         return;
       }
       await standardButtons.render("#renterPassStandardCardButton");
@@ -481,6 +452,8 @@ function buildPay(d, onDone, role){
     }catch(error){
       console.error("Renter Premium card checkout initialization:",error);
       note(error.message || "Could not load secure card checkout. Please try again.","err");
+      await reportPaymentFailure("sdk-load",error.message);
+      paymentAttemptId=null;
     }finally{
       paymentLoading=false;
     }
