@@ -203,7 +203,7 @@ function buildPay(d, onDone, role){
     standardFields.appendChild(standardSlot);
     card.appendChild(standardFields);
 
-    var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
+    var payButton=passEl("button","rh-card-pay","Get Verified");
     payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
     payButton.onclick=submitCardPayment;
     card.appendChild(payButton);
