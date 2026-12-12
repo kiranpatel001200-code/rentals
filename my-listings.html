@@ -120,7 +120,9 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .rh-lp-card-field iframe{width:100%;min-height:25px}
 .rh-lp-card-fields .rh-lp-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rh-lp-card-fields .rh-lp-card-pay{display:block;width:100%;min-height:46px;margin-top:14px;padding:12px 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:700 .98rem system-ui,sans-serif;cursor:pointer}
-.rh-lp-card-fields .rh-lp-card-pay:disabled{opacity:.55;cursor:wait}
+.rh-lp-card-fields .rh-lp-card-pay:disabled{opacity:.72;cursor:wait}
+.rh-lp-card-fields .rh-lp-card-pay.is-processing::before{content:"";display:inline-block;width:14px;height:14px;margin-right:9px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:rhPaySpin .75s linear infinite}
+@keyframes rhPaySpin{to{transform:rotate(360deg)}}
 .rh-lp-billing-toggle{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid #cbdcd7;border-radius:9px;background:#f4faf8;color:#0b6b60;font:650 .84rem system-ui,sans-serif;cursor:pointer}
 .rh-lp-billing-toggle:hover{background:#eaf6f2}
 .rh-lp-billing-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:12px;border:1px solid #d6e8e3;border-radius:11px;background:#fff}
@@ -213,7 +215,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
             <div><label for="listingPremiumCardCvvField">Security code (CVV)</label><div id="listingPremiumCardCvvField" class="rh-lp-card-field"></div></div>
           </div>
           <div id="listingPremiumBillingAddress"></div>
-          <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled>Pay securely</button>
+          <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled aria-busy="false">Listing Live</button>
         </div>
         <div id="listingPremiumCardButton"></div>
         <p id="listingPremiumCardMessage" class="rh-lp-note"></p>
@@ -463,18 +465,26 @@ function ensureListingPremiumBillingUI(){
   $("listingPremiumBillingAddress").appendChild(listingPremiumBillingUI.element);
   return listingPremiumBillingUI;
 }
+function listingPremiumSetCardButton(processing,label){
+  var button=$("listingPremiumCardPay");
+  if(!button) return;
+  button.disabled=!!processing;
+  button.textContent=label|| (processing?"Processing payment...":"Listing Live");
+  button.classList.toggle("is-processing",!!processing);
+  button.setAttribute("aria-busy",processing?"true":"false");
+}
 async function listingPremiumSubmitCard(){
   var button=$("listingPremiumCardPay");
   if(!listingPremiumCardFields||listingPremiumCardBusy||!button) return;
   try{
     var billingAddress=ensureListingPremiumBillingUI().read();
     listingPremiumCardBusy=true;
-    button.disabled=true;
-    listingPremiumNote("Submitting your card payment securely...");
+    listingPremiumSetCardButton(true,"Processing payment...");
+    listingPremiumNote("Processing your card payment securely. Please do not close this window.");
     await listingPremiumCardFields.submit(billingAddress?{billingAddress:billingAddress}:{});
   }catch(error){
     listingPremiumCardBusy=false;
-    button.disabled=false;
+    listingPremiumSetCardButton(false,"Listing Live");
     listingPremiumNote(error&&error.message?error.message:"Please check your card details and try again.","err");
   }
 }
@@ -514,10 +524,13 @@ async function listingPremiumCreateOrder(){
 }
 async function listingPremiumCapture(data){
   if(!data||!data.orderID) throw new Error("PayPal did not return an order ID.");
+  listingPremiumSetCardButton(true,"Verifying payment...");
   listingPremiumNote("Payment approved. Verifying the payment and activating Listing Premium...");
   var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"capture",orderID:data.orderID}});
   if(r.error||!r.data||r.data.ok!==true){
     var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
+    listingPremiumCardBusy=false;
+    listingPremiumSetCardButton(false,"Listing Live");
     listingPremiumNote(m,"err");throw new Error(m);
   }
   var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
@@ -564,7 +577,7 @@ async function renderListingPremiumButtons(){
       onError:function(error){
         console.error("Listing Premium advanced card payment error:",error);
         listingPremiumCardBusy=false;
-        $("listingPremiumCardPay").disabled=false;
+        listingPremiumSetCardButton(false,"Listing Live");
         listingPremiumNote("Your card payment could not be completed. Check the card details and try again.","err");
       },
       style:{
