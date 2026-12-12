@@ -345,7 +345,7 @@ function buildPay(d, onDone, role){
         fundingSource:window.paypal.FUNDING.CARD,
         expandCardForm:true,
         hideSubmitButtonForCardForm:true,
-        style:{layout:"vertical",shape:"rect",height:1,label:"pay",color:"black"},
+        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
         createOrder:createOrder,
         onApprove:capture,
         onCancel:function(){paymentBusy=false;if(modal && modal._payButton) modal._payButton.disabled=false;note("Payment canceled. You can try again.");},
