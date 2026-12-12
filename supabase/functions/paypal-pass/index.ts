@@ -63,16 +63,8 @@ async function sendPaymentFailureAlert(
     console.error("Payment alert email is not configured (RESEND_API_KEY / RESEND_FROM).");
     return false;
   }
-  const { data: adminRows, error: adminError } = await admin.from("profiles").select("email").eq("role", "admin");
-  if (adminError) {
-    console.error("Could not find payment alert recipients:", adminError.message);
-    return false;
-  }
-  const recipients = [...new Set((adminRows ?? []).map((row: any) => String(row.email ?? "").trim()).filter(Boolean))];
-  if (!recipients.length) {
-    console.error("No admin email address is configured for payment alerts.");
-    return false;
-  }
+  // Explicitly route RenterHere payment-failure alerts to the requested admin inbox.
+  const recipients = ["kiranpatel001200@gmail.com"];
   const safeProduct = String(product).slice(0, 100);
   const safeStage = String(stage).slice(0, 80);
   const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
