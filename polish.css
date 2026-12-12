@@ -26,7 +26,7 @@ h3{letter-spacing:-.01em}
 main.wrap{position:relative;z-index:1}
 
 /* ---------- header ---------- */
-header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.9);-webkit-backdrop-filter:saturate(1.5) blur(12px);backdrop-filter:saturate(1.5) blur(12px);box-shadow:0 1px 0 var(--line),0 4px 18px rgba(10,46,54,.04)}
+header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);-webkit-backdrop-filter:saturate(1.5) blur(8px);backdrop-filter:saturate(1.5) blur(8px);box-shadow:0 1px 0 var(--line),0 4px 18px rgba(10,46,54,.04)}
 header.top .wrap{padding-top:10px;padding-bottom:10px}
 nav a{transition:color .15s,border-color .15s}
 nav a:not(.pill):not(.on):hover{color:var(--blue);border-bottom-color:var(--line-strong)}
@@ -87,11 +87,12 @@ form#f button{margin:0;min-height:46px;padding:0 22px;border-radius:14px;white-s
 section.block{padding:52px 0}
 .card,.tcard,.box,.review,.faq details,#detail{border-radius:var(--r-lg)}
 .card,.tcard,.box,.review{box-shadow:var(--sh-1);transition:transform .2s,box-shadow .2s,border-color .2s}
-a.card,a.tcard{will-change:transform}
-a.card:hover,.tcard:hover{transform:translateY(-4px);box-shadow:var(--sh-3);border-color:var(--line-strong)}
-a.card:hover{box-shadow:var(--sh-3)}
-.card .ph{transition:transform .4s ease}
-a.card:hover .ph{transform:scale(1.04)}
+@media (hover:hover) and (pointer:fine){
+  a.card:hover,.tcard:hover{transform:translateY(-4px);box-shadow:var(--sh-3);border-color:var(--line-strong)}
+  a.card:hover{box-shadow:var(--sh-3)}
+  .card .ph{transition:transform .4s ease}
+  a.card:hover .ph{transform:scale(1.04)}
+}
 .card .body{padding:18px 20px 20px}
 .price{letter-spacing:-.02em}
 .card .price{font-size:1.4rem;line-height:1.2}
