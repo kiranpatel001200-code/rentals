@@ -92,26 +92,26 @@ Deno.serve(async (req: Request) => {
       .select("id,inquiry_id,sender_id,recipient_id,notified_at")
       .eq("id", replyId)
       .maybeSingle();
-    if (replyError) return json({ error: "Could not check the reply" }, 503);
-    if (!reply) return json({ error: "Reply not found" }, 404);
-    if (reply.sender_id !== callerId) return json({ error: "Not allowed" }, 403);
-    if (reply.notified_at) return json({ skipped: "already notified" });
+    if (replyError) return json({ error: "Could not check the reply" }, 503, origin);
+    if (!reply) return json({ error: "Reply not found" }, 404, origin);
+    if (reply.sender_id !== callerId) return json({ error: "Not allowed" }, 403, origin);
+    if (reply.notified_at) return json({ skipped: "already notified" }, 200, origin);
 
     const { data: inquiry, error: inquiryError } = await admin
       .from("inquiries")
       .select("id,listing_id,renter_id,landlord_id")
       .eq("id", reply.inquiry_id)
       .maybeSingle();
-    if (inquiryError) return json({ error: "Could not check the conversation" }, 503);
-    if (!inquiry) return json({ error: "Conversation not found" }, 404);
+    if (inquiryError) return json({ error: "Could not check the conversation" }, 503, origin);
+    if (!inquiry) return json({ error: "Conversation not found" }, 404, origin);
 
     const pairIsValid =
       (reply.sender_id === inquiry.renter_id && reply.recipient_id === inquiry.landlord_id) ||
       (reply.sender_id === inquiry.landlord_id && reply.recipient_id === inquiry.renter_id);
-    if (!pairIsValid) return json({ error: "Conversation participant mismatch" }, 403);
+    if (!pairIsValid) return json({ error: "Conversation participant mismatch" }, 403, origin);
     if (reply.sender_id === inquiry.landlord_id) {
       const { data: premium, error: premiumError } = await admin.rpc("listing_premium_active", { p_listing: inquiry.listing_id });
-      if (premiumError || premium !== true) return json({ error: "Listing Premium is required to reply as this landlord." }, 403);
+      if (premiumError || premium !== true) return json({ error: "Listing Premium is required to reply as this landlord." }, 403, origin);
     }
     const [{ data: sender }, { data: recipient }, { data: listing }, { data: authRecipient }] = await Promise.all([
       admin.from("profiles").select("full_name,avatar_url").eq("id", reply.sender_id).maybeSingle(),
@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       admin.auth.admin.getUserById(reply.recipient_id),
     ]);
     const recipientEmail = recipient?.email || authRecipient?.user?.email || "";
-    if (!recipientEmail) return json({ error: "Recipient email is unavailable" }, 503);
+    if (!recipientEmail) return json({ error: "Recipient email is unavailable" }, 503, origin);
 
     const claimedAt = new Date().toISOString();
     const { data: claimed, error: claimError } = await admin
@@ -130,8 +130,8 @@ Deno.serve(async (req: Request) => {
       .is("notified_at", null)
       .select("id")
       .maybeSingle();
-    if (claimError) return json({ error: "Could not reserve the email notification" }, 503);
-    if (!claimed) return json({ skipped: "already notified" });
+    if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
+    if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
     const firstName = ((sender?.full_name || "").trim().split(/\s+/)[0] || "Someone").slice(0, 40);
     const avatar = profilePhotoMarkup(sender?.avatar_url, firstName);
