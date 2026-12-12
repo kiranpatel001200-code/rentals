@@ -1,6 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SITE = "https://kiranpatel001200-code.github.io/rentals/";
+function siteBase(origin: string | null): string {
+  return origin === "https://renterhere.com" || origin === "https://www.renterhere.com"
+    ? "https://renterhere.com/"
+    : "https://kiranpatel001200-code.github.io/rentals/";
+}
 const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
 const ALLOWED_ORIGINS = new Set([
   DEFAULT_ORIGIN,
@@ -65,6 +69,7 @@ function profilePhotoMarkup(rawUrl: string | null | undefined, firstName: string
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
+  const SITE = siteBase(origin);
   if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed" }, 403, origin);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
