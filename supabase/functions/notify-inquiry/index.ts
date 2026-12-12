@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authHeader = req.headers.get("authorization") || "";
-    const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) return json({ error: "Sign in required" }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -73,16 +73,18 @@ Deno.serve(async (req: Request) => {
     if (inq.renter_id !== caller.id) return json({ error: "Not allowed" }, 403);
     if (inq.notified_at || !inq.landlord_id) return json({ skipped: "already notified or no recipient" });
 
-    const [{ data: listing }, { data: landlord }, { data: renter }, { data: authRenter }] = await Promise.all([
+    const [{ data: listing }, { data: landlord }, { data: renter }, { data: authRenter }, { data: authLandlord }] = await Promise.all([
       admin.from("listings").select("title").eq("id", inq.listing_id).maybeSingle(),
       admin.from("profiles").select("email,full_name").eq("id", inq.landlord_id).maybeSingle(),
       admin.from("profiles").select("full_name,avatar_url").eq("id", inq.renter_id).maybeSingle(),
       admin.auth.admin.getUserById(inq.renter_id),
+      admin.auth.admin.getUserById(inq.landlord_id),
     ]);
-    if (!landlord?.email) return json({ skipped: "recipient unavailable" });
+    const landlordEmail = landlord?.email || authLandlord?.user?.email || "";
+    if (!landlordEmail) return json({ error: "Recipient email is unavailable" }, 503);
 
     const fullName = (renter?.full_name || "").trim();
-    const firstName = (fullName.split(/\\s+/)[0] || "Someone").slice(0, 40);
+    const firstName = (fullName.split(/\s+/)[0] || "Someone").slice(0, 40);
     const verified = !!authRenter?.user?.email_confirmed_at;
     const title = (listing?.title || "your listing").slice(0, 200);
     const subject = `New message from ${firstName}${verified ? " ✓ Verified email" : ""}`;
@@ -131,7 +133,7 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           from: sender,
-          to: [landlord.email],
+          to: [landlordEmail],
           subject,
           html,
         }),
