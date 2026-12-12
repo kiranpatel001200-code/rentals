@@ -198,13 +198,6 @@ function buildPay(d, onDone, role){
     advancedFields.appendChild(payButton);
     card.appendChild(advancedFields);
 
-    var basicFallback=passEl("div","hide");
-    basicFallback.id="renterPassBasicCardFallback";
-    basicFallback.appendChild(passEl("p","rh-checkout-safe","Use PayPal's secure Debit or Credit Card checkout to enter your card details. Your card information stays with PayPal."));
-    var basicSlot=passEl("div","rh-paypal-button-slot");
-    basicSlot.id="renterPassBasicCardButton";
-    basicFallback.appendChild(basicSlot);
-    card.appendChild(basicFallback);
     dialog.appendChild(card);
     var message=passEl("p","note","");
     message.id="renterPassCheckoutMessage";
@@ -243,7 +236,7 @@ function buildPay(d, onDone, role){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
         script.dataset.rhComponents="card-fields";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields,funding-eligibility&currency=USD&intent=capture&locale=en_US";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=card-fields&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
@@ -327,30 +320,11 @@ function buildPay(d, onDone, role){
         if(modal && modal._payButton) modal._payButton.disabled=false;
         note("Enter your card details, then select Pay to complete your purchase.");
       } else {
-        /* Advanced card fields need separate merchant approval. Fall back to PayPal's
-           standard card-only checkout, which collects details in PayPal's hosted UI. */
-        modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
-        var fallback=modal.querySelector("#renterPassBasicCardFallback");
-        fallback.classList.remove("hide");
-        var cardButton=window.paypal.Buttons({
-          fundingSource:window.paypal.FUNDING.CARD,
-          style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
-          createOrder:createOrder,
-          onApprove:capture,
-          onCancel:function(){note("Payment canceled. You can try again.");},
-          onError:function(error){
-            console.error("Renter Premium standard card checkout:",error);
-            note("PayPal could not complete the card checkout. Please try again.","err");
-          }
-        });
-        if(cardButton && cardButton.isEligible()){
-          await cardButton.render("#renterPassBasicCardButton");
-          paymentUiReady=true;
-          note("Continue with the Debit or Credit Card button. PayPal will securely collect the card details.");
-        } else {
-          fallback.classList.add("hide");
-          note("PayPal is not currently offering card payments for this buyer or merchant account. Enable card acceptance in PayPal Business or contact PayPal support.","err");
-        }
+        /* The user wants a single-step branded card form. Do not show the
+           separate Standard Checkout button when Advanced Card Fields are ineligible. */
+        modal.querySelector("#renterPassAdvancedCardFields").classList.remove("hide");
+        if(modal && modal._payButton) modal._payButton.disabled=true;
+        note("Direct card entry is not enabled for this PayPal merchant account yet. Please enable Advanced Credit and Debit Card Payments in PayPal Business to use this checkout.","err");
       }
     }catch(error){
       console.error("Renter Premium card fields initialization:",error);
