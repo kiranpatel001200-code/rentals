@@ -227,7 +227,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-var SITE = "https://kiranpatel001200-code.github.io/rentals/";
+var SITE = new URL("./", location.href).href;
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
 var STEPS = ["stEmail","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
