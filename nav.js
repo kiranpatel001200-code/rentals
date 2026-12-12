@@ -163,8 +163,8 @@
       try{ localStorage.removeItem("rn_blk"); }catch(e){}
       showPage();
       /* Load account-only enhancements after confirming an authenticated session. */
-      if(!window.openPremium) loadOptionalScript("premJs","premium.js?v=20261212-shellfix");
-      if(!window.RoleSwitch) loadOptionalScript("rsJs","role-switch.js");
+      if(!window.openPremium) loadOptionalScript("premJs","premium.js?v=20261212-cwv");
+      if(!window.RoleSwitch) loadOptionalScript("rsJs","role-switch.js?v=20261212-cwv");
       /* Landlord reminder: once per browser session, a landlord who has a live listing without active Listing Premium
          (never paid, or the 7 months ended) is taken to the Listing Premium popup for that listing. */
       try{
