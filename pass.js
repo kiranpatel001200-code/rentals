@@ -97,6 +97,15 @@ function ensurePassCheckoutStyles(){
     ".rh-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
     ".rh-card-pay{width:100%;min-height:48px;margin:16px 0 0;padding:12px 16px;border:0;border-radius:11px;background:#0b7a6e;color:#fff;font:700 1rem system-ui,sans-serif;cursor:pointer}",
     ".rh-card-pay:disabled{opacity:.55;cursor:wait}",
+    ".rh-billing-toggle{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid #cbdcd7;border-radius:9px;background:#f4faf8;color:#0b6b60;font:650 .84rem system-ui,sans-serif;cursor:pointer}",
+    ".rh-billing-toggle:hover{background:#eaf6f2}",
+    ".rh-billing-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;padding:12px;border:1px solid #d6e8e3;border-radius:11px;background:#fff}",
+    ".rh-billing-item{min-width:0}",
+    ".rh-billing-item.wide{grid-column:1/-1}",
+    ".rh-billing-item label{display:block;margin:0 0 5px;color:#25423e;font-size:.78rem;font-weight:650}",
+    ".rh-billing-input{width:100%;min-height:42px;padding:9px 10px;border:1px solid #cbdcd7;border-radius:8px;background:#fff;color:#1a2e2c;font:400 .9rem system-ui,sans-serif;box-sizing:border-box}",
+    ".rh-billing-input:focus{outline:2px solid #0b7a6e;outline-offset:1px}",
+    "@media(max-width:440px){.rh-billing-fields{grid-template-columns:1fr}.rh-billing-item.wide{grid-column:auto}}",
     ".rh-checkout-foot{text-align:center;margin-top:11px}",
     "#renterPassCheckoutMessage{min-height:1.3em;margin:9px 0 0;font-size:.86rem;line-height:1.4}",
     "#renterPassCheckoutMessage.err{color:#b3261e}",
@@ -107,6 +116,72 @@ function ensurePassCheckoutStyles(){
   ].join("\n");
   document.head.appendChild(style);
 }
+
+function passBillingAddressBlock(prefix){
+  var root=passEl("div","rh-billing-wrap hide");
+  var toggle=passEl("button","rh-billing-toggle","+ Add billing address (Optional)");
+  toggle.type="button";
+  toggle.setAttribute("aria-expanded","false");
+  var fields=passEl("div","rh-billing-fields hide");
+  function makeField(key,labelText,placeholder,autocomplete,wide){
+    var item=passEl("div","rh-billing-item"+(wide?" wide":""));
+    var label=passEl("label","",labelText);
+    var input=passEl("input","rh-billing-input");
+    input.type="text";
+    input.id=prefix+"-"+key;
+    input.placeholder=placeholder||"";
+    input.autocomplete=autocomplete||"off";
+    label.htmlFor=input.id;
+    item.appendChild(label);
+    item.appendChild(input);
+    fields.appendChild(item);
+    return input;
+  }
+  var line1=makeField("line1","Street address","Street address","address-line1",true);
+  var line2=makeField("line2","Apartment, suite or unit","Apt, suite, unit","address-line2",true);
+  var city=makeField("city","City","City","address-level2",false);
+  var state=makeField("state","State / Province","State or province","address-level1",false);
+  var postal=makeField("postal","ZIP / Postal code","ZIP or postal code","postal-code",false);
+  var country=makeField("country","Country code","US","country",false);
+  toggle.onclick=function(){
+    var opening=fields.classList.contains("hide");
+    fields.classList.toggle("hide");
+    toggle.setAttribute("aria-expanded",opening?"true":"false");
+    toggle.textContent=opening?"− Hide billing address":"+ Add billing address (Optional)";
+  };
+  root.appendChild(toggle);
+  root.appendChild(fields);
+  return {
+    element:root,
+    read:function(){
+      if(fields.classList.contains("hide")) return null;
+      var a={
+        addressLine1:line1.value.trim(),
+        addressLine2:line2.value.trim(),
+        adminArea1:state.value.trim(),
+        adminArea2:city.value.trim(),
+        postalCode:postal.value.trim(),
+        countryCode:country.value.trim().toUpperCase()
+      };
+      if(![a.addressLine1,a.addressLine2,a.adminArea1,a.adminArea2,a.postalCode,a.countryCode].some(Boolean)) return null;
+      if(!a.addressLine1||!a.adminArea2||!a.postalCode||!a.countryCode){
+        throw new Error("Complete the street address, city, ZIP / postal code and country code, or leave the optional address empty.");
+      }
+      if(!/^[A-Z]{2}$/.test(a.countryCode)){
+        throw new Error("Enter a valid 2-letter country code, such as US.");
+      }
+      Object.keys(a).forEach(function(key){if(!a[key]) delete a[key];});
+      return a;
+    },
+    reset:function(){
+      [line1,line2,city,state,postal,country].forEach(function(input){input.value="";});
+      fields.classList.add("hide");
+      toggle.textContent="+ Add billing address (Optional)";
+      toggle.setAttribute("aria-expanded","false");
+    }
+  };
+}
+
 function buildPay(d, onDone, role){
   ensurePassCheckoutStyles();
   var price = passEl("p", "pass-plan-price");
@@ -196,6 +271,9 @@ function buildPay(d, onDone, role){
 
     card.appendChild(advancedFields);
 
+    var billingAddressUi=passBillingAddressBlock("renterPassBillingAddress");
+    card.appendChild(billingAddressUi.element);
+
     var standardFields=passEl("div","hide");
     standardFields.id="renterPassStandardCardFields";
     var standardSlot=passEl("div","rh-standard-card-slot");
@@ -220,6 +298,8 @@ function buildPay(d, onDone, role){
     document.addEventListener("keydown",function(event){if(event.key==="Escape" && !modal.classList.contains("hide")) closeModal();});
     document.body.appendChild(modal);
     modal._payButton=payButton;
+    modal._billingAddressReader=billingAddressUi.read;
+    modal._billingAddressReset=billingAddressUi.reset;
     return modal;
   }
   async function loadSdk(config){
@@ -331,6 +411,7 @@ function buildPay(d, onDone, role){
           cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
         ]);
         modal.querySelector("#renterPassAdvancedCardFields").classList.remove("hide");
+        billingAddressUi.element.classList.remove("hide");
         paymentUiReady=true;
         if(modal && modal._payButton) modal._payButton.disabled=false;
         note("Enter your card details, then select Pay to complete your purchase.");
@@ -390,7 +471,8 @@ function buildPay(d, onDone, role){
     note("Submitting your card payment securely...");
     try{
       if(cardFields){
-        await cardFields.submit({});
+        var billingAddress=modal._billingAddressReader?modal._billingAddressReader():null;
+        await cardFields.submit(billingAddress?{billingAddress:billingAddress}:{});
       }else if(modal._standardCardButtons && typeof modal._standardCardButtons.submitCardForm==="function"){
         await modal._standardCardButtons.submitCardForm();
       }else{
