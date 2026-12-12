@@ -2,12 +2,17 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // Browsers may call this function only from these sites. Add more (for example a custom domain)
 // with the ALLOWED_ORIGINS secret: comma-separated, e.g. "https://renterhere.com,https://www.renterhere.com".
-const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "https://kiranpatel001200-code.github.io")
-  .split(",").map((s) => s.trim()).filter(Boolean);
+const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
+const ALLOWED_ORIGINS = Array.from(new Set([
+  DEFAULT_ORIGIN,
+  "https://renterhere.com",
+  "https://www.renterhere.com",
+  ...(Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+]));
 const corsFor = (req: Request) => {
   const origin = req.headers.get("Origin") ?? "";
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : DEFAULT_ORIGIN,
     "Vary": "Origin",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -18,7 +23,7 @@ const corsFor = (req: Request) => {
 // Landlords do not buy a Contact Pass: they buy Listing Premium per property (paypal-listing-premium).
 const PRICE = Deno.env.get("PASS_PRICE_RENTER") ?? "25.00";
 const DAYS = 210; // Fixed seven-month Contact Pass term.
-const BASE = Deno.env.get("PAYPAL_ENV") === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+const BASE = (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 // If a payment is recorded but the pass could not be saved, the same order may be retried for this long.
 const SELF_HEAL_MS = 15 * 60 * 1000;
 
