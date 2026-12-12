@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const inquiryId = typeof body.inquiry_id === "string" ? body.inquiry_id : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(inquiryId)) {
-      return json({ error: "Invalid request" }, 400);
+      return json({ error: "Invalid request" }, 400, origin);
     }
 
     const { data: inq, error: inquiryError } = await admin
@@ -168,7 +168,7 @@ Deno.serve(async (req: Request) => {
       });
     } catch {
       await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
-      return json({ error: "Could not reach the email provider" }, 502);
+      return json({ error: "Could not reach the email provider" }, 502, origin);
     }
 
     if (!response.ok) {
@@ -179,7 +179,8 @@ Deno.serve(async (req: Request) => {
     const providerResult = await response.json().catch(() => ({}));
     console.log("RenterHere inquiry email accepted by provider", { hasMessageId: !!providerResult?.id });
     return json({ ok: true, message_id: providerResult?.id || null }, 200, origin);
-  } catch {
-    return json({ error: "Unexpected notification error" }, 500);
+  } catch (error) {
+    console.error("RenterHere inquiry notification failed", error instanceof Error ? error.name : "UnknownError");
+    return json({ error: "Unexpected notification error" }, 500, origin);
   }
 });
