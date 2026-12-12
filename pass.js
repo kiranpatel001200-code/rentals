@@ -173,13 +173,15 @@ function buildPay(d, onDone, role){
 
     var card=passEl("section","rh-card-panel");
     card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
+    var advancedFields=passEl("div","");
+    advancedFields.id="renterPassAdvancedCardFields";
     var nameLabel=passEl("label","","Cardholder name");
-    card.appendChild(nameLabel);
-    var nameSlot=passEl("div","rh-card-field"); nameSlot.id="renterPassCardNameField"; card.appendChild(nameSlot);
+    advancedFields.appendChild(nameLabel);
+    var nameSlot=passEl("div","rh-card-field"); nameSlot.id="renterPassCardNameField"; advancedFields.appendChild(nameSlot);
 
     var numberLabel=passEl("label","","Card number");
-    card.appendChild(numberLabel);
-    var numberSlot=passEl("div","rh-card-field"); numberSlot.id="renterPassCardNumberField"; card.appendChild(numberSlot);
+    advancedFields.appendChild(numberLabel);
+    var numberSlot=passEl("div","rh-card-field"); numberSlot.id="renterPassCardNumberField"; advancedFields.appendChild(numberSlot);
 
     var grid=passEl("div","rh-card-grid");
     var expiryWrap=passEl("div","");
@@ -188,12 +190,21 @@ function buildPay(d, onDone, role){
     var cvvWrap=passEl("div","");
     cvvWrap.appendChild(passEl("label","","Security code (CVV)"));
     var cvvSlot=passEl("div","rh-card-field"); cvvSlot.id="renterPassCardCvvField"; cvvWrap.appendChild(cvvSlot);
-    grid.appendChild(expiryWrap); grid.appendChild(cvvWrap); card.appendChild(grid);
+    grid.appendChild(expiryWrap); grid.appendChild(cvvWrap); advancedFields.appendChild(grid);
 
     var payButton=passEl("button","rh-card-pay","Pay " + PASS.price + " USD");
     payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
     payButton.onclick=submitCardPayment;
-    card.appendChild(payButton);
+    advancedFields.appendChild(payButton);
+    card.appendChild(advancedFields);
+
+    var basicFallback=passEl("div","hide");
+    basicFallback.id="renterPassBasicCardFallback";
+    basicFallback.appendChild(passEl("p","rh-checkout-safe","Use PayPal's secure Debit or Credit Card checkout to enter your card details. Your card information stays with PayPal."));
+    var basicSlot=passEl("div","rh-paypal-button-slot");
+    basicSlot.id="renterPassBasicCardButton";
+    basicFallback.appendChild(basicSlot);
+    card.appendChild(basicFallback);
     dialog.appendChild(card);
     var message=passEl("p","note","");
     message.id="renterPassCheckoutMessage";
@@ -232,7 +243,7 @@ function buildPay(d, onDone, role){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
         script.dataset.rhComponents="card-fields";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields&currency=USD&intent=capture&locale=en_US";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,card-fields,funding-eligibility&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
@@ -303,23 +314,44 @@ function buildPay(d, onDone, role){
           ".invalid":{color:"#b3261e"}
         }
       });
-      if(!cardFields || !cardFields.isEligible()){
-        var form=modal.querySelector(".rh-card-panel");
-        if(form) form.classList.add("hide");
-        note("Debit and credit card checkout is not available for this buyer or merchant account right now. Please contact RenterHere support.","err");
-        paymentLoading=false;
-        return;
+      var advancedEligible=!!(cardFields && cardFields.isEligible());
+      if(advancedEligible){
+        var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
+        await Promise.all([
+          cardFields.NameField({style:fieldStyle}).render("#renterPassCardNameField"),
+          cardFields.NumberField({style:fieldStyle}).render("#renterPassCardNumberField"),
+          cardFields.ExpiryField({style:fieldStyle}).render("#renterPassCardExpiryField"),
+          cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
+        ]);
+        paymentUiReady=true;
+        if(modal && modal._payButton) modal._payButton.disabled=false;
+        note("Enter your card details, then select Pay to complete your purchase.");
+      } else {
+        /* Advanced card fields need separate merchant approval. Fall back to PayPal's
+           standard card-only checkout, which collects details in PayPal's hosted UI. */
+        modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
+        var fallback=modal.querySelector("#renterPassBasicCardFallback");
+        fallback.classList.remove("hide");
+        var cardButton=window.paypal.Buttons({
+          fundingSource:window.paypal.FUNDING.CARD,
+          style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
+          createOrder:createOrder,
+          onApprove:capture,
+          onCancel:function(){note("Payment canceled. You can try again.");},
+          onError:function(error){
+            console.error("Renter Premium standard card checkout:",error);
+            note("PayPal could not complete the card checkout. Please try again.","err");
+          }
+        });
+        if(cardButton && cardButton.isEligible()){
+          await cardButton.render("#renterPassBasicCardButton");
+          paymentUiReady=true;
+          note("Continue with the Debit or Credit Card button. PayPal will securely collect the card details.");
+        } else {
+          fallback.classList.add("hide");
+          note("PayPal is not currently offering card payments for this buyer or merchant account. Enable card acceptance in PayPal Business or contact PayPal support.","err");
+        }
       }
-      var fieldStyle={input:{"font-family":"system-ui, -apple-system, Segoe UI, sans-serif","font-size":"16px","font-weight":"400",color:"#1a2e2c"},".invalid":{color:"#b3261e"}};
-      await Promise.all([
-        cardFields.NameField({style:fieldStyle}).render("#renterPassCardNameField"),
-        cardFields.NumberField({style:fieldStyle}).render("#renterPassCardNumberField"),
-        cardFields.ExpiryField({style:fieldStyle}).render("#renterPassCardExpiryField"),
-        cardFields.CVVField({style:fieldStyle}).render("#renterPassCardCvvField")
-      ]);
-      paymentUiReady=true;
-      if(modal && modal._payButton) modal._payButton.disabled=false;
-      note("Enter your card details, then select Pay to complete your purchase.");
     }catch(error){
       console.error("Renter Premium card fields initialization:",error);
       note(error.message || "Could not load secure card fields. Please try again.","err");
