@@ -113,6 +113,70 @@ async function sendPaymentFailureAlert(
 }
 
 
+
+async function sendPaymentSuccessAlert(
+  user: any, product: string, amount: string, orderId: string,
+  captureId: string, expiresAt: string | null, paymentMethod: string,
+): Promise<boolean> {
+  const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  const from = (Deno.env.get("RESEND_FROM") ?? "RenterHere <notifications@mail.renterhere.com>").trim();
+  if (!apiKey || !from) {
+    console.error("Payment success email is not configured (RESEND_API_KEY / RESEND_FROM).");
+    return false;
+  }
+  const recipients = ["kiranpatel001200@gmail.com"];
+  const safeProduct = String(product).slice(0, 100);
+  const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
+  const safeOrder = String(orderId).slice(0, 80);
+  const safeCapture = String(captureId).slice(0, 80);
+  const safeMethod = String(paymentMethod || "unknown").slice(0, 40);
+  const activeUntil = expiresAt ? new Date(expiresAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "Confirmed";
+  const subject = "RenterHere payment successful — " + safeProduct;
+  const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
+    <h2 style="margin-bottom:8px;color:#087443">Payment successful</h2>
+    <p>PayPal confirmed the payment and RenterHere activated the Premium access.</p>
+    <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
+      <tr><td><b>Amount paid</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
+      <tr><td><b>Buyer account</b></td><td>${escapeEmailHtml(buyer)}</td></tr>
+      <tr><td><b>Payment method</b></td><td>${escapeEmailHtml(safeMethod)}</td></tr>
+      <tr><td><b>PayPal order ID</b></td><td>${escapeEmailHtml(safeOrder)}</td></tr>
+      <tr><td><b>PayPal capture ID</b></td><td>${escapeEmailHtml(safeCapture)}</td></tr>
+      <tr><td><b>Premium active until</b></td><td>${escapeEmailHtml(activeUntil)}</td></tr>
+    </table>
+    <p>This is an automated RenterHere payment confirmation for your records.</p>
+  </div>`;
+  const textBody = [
+    "RenterHere payment successful",
+    "Product: " + safeProduct,
+    "Amount paid: " + amount + " USD",
+    "Buyer account: " + buyer,
+    "Payment method: " + safeMethod,
+    "PayPal order ID: " + safeOrder,
+    "PayPal capture ID: " + safeCapture,
+    "Premium active until: " + activeUntil,
+  ].join("\n");
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "renterhere-payment-success-" + safeOrder,
+      },
+      body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
+    });
+    if (!response.ok) {
+      console.error("Resend rejected the payment success email. HTTP status:", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Payment success email request failed:", error);
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   const CORS = corsFor(req);
   const json = (body: unknown, status = 200) =>
@@ -288,6 +352,8 @@ Deno.serve(async (req) => {
         console.error("contact_passes upsert failed", orderId, cap.id, g.error.message);
         return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
       }
+      // Notify the site owner only after PayPal confirms capture and Contact Pass activation succeeds.
+      await sendPaymentSuccessAlert(user, "Renter Contact Pass", String(cap.amount.value), orderId, cap.id, g.exp, paymentMethod);
       return json({ ok: true, expires_at: g.exp });
     }
 
