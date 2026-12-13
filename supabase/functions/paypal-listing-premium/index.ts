@@ -64,8 +64,13 @@ async function paypalApi(path: string, token: string, method = "GET", body?: unk
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const issue = Array.isArray(d.details) ? d.details[0]?.issue : null;
-    throw new Error(issue ? "PayPal could not complete this request (" + issue + ")." : "PayPal request failed. Please try again.");
+    const detail = Array.isArray(d.details) ? d.details[0] : null;
+    const issue = detail?.issue ?? null;
+    const error: any = new Error(issue ? "PayPal could not complete this request (" + issue + ")." : "PayPal request failed. Please try again.");
+    error.paypalIssue = issue;
+    error.paypalDebugId = d.debug_id ?? null;
+    error.paypalDescription = String(detail?.description ?? "").slice(0, 300);
+    throw error;
   }
   return d;
 }
@@ -130,7 +135,7 @@ async function sendPaymentFailureAlert(
       method: "POST",
       headers: {
         Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
-        "Idempotency-Key": "renterhere-payment-alert-" + environment.toLowerCase() + "-" + attemptId,
+        "Idempotency-Key": "renterhere-payment-alert-" + environment.toLowerCase() + "-" + attemptId + "-" + safeStage + "-" + (safeOrder === "Not created" ? "no-order" : safeOrder),
       },
       body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
     });
@@ -432,20 +437,122 @@ Deno.serve(async (req: Request) => {
       const findUnit = (value: any) => Array.isArray(value.purchase_units)
         ? value.purchase_units.find((item: any) => item.reference_id === REFERENCE_ID && item.custom_id === pending.listing_id)
         : null;
+      const moneyMatches = (value: any) =>
+        value?.currency_code === "USD" &&
+        Number.isFinite(Number(value?.value)) &&
+        Number(value.value).toFixed(2) === PRICE;
+
       let unit = findUnit(order);
-      if (!unit || unit.amount?.currency_code !== "USD" || String(unit.amount?.value) !== PRICE) {
-        return respond({ error: "The PayPal order did not match this listing and amount." }, 402);
+      if (!unit || !moneyMatches(unit.amount)) {
+        console.error("Listing Premium PayPal order amount mismatch:", {
+          orderId, orderStatus: order.status, receivedCurrency: unit?.amount?.currency_code ?? null,
+          receivedAmount: unit?.amount?.value ?? null, expectedAmount: PRICE,
+        });
+        return respond({ ok: false, error: "We could not verify the PayPal order amount. Please contact support before trying again.", code: "ORDER_AMOUNT_MISMATCH" });
+      }
+
+      if (order.status === "PAYER_ACTION_REQUIRED") {
+        console.warn("Listing Premium payment requires additional payer authentication:", { orderId });
+        return respond({
+          ok: false, requires_action: true, code: "PAYER_ACTION_REQUIRED",
+          error: "Your bank requires an additional security check. PayPal has not confirmed the payment yet. Please complete the verification and try again.",
+        });
       }
 
       if (order.status !== "COMPLETED") {
-        if (order.status !== "APPROVED") return respond({ error: "Approve the PayPal payment before returning here." }, 409);
-        order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture", token, "POST", {});
-        if (order.status !== "COMPLETED") return respond({ error: "PayPal has not marked this payment as completed." }, 402);
+        if (order.status !== "APPROVED") {
+          console.warn("Listing Premium order is not approved for capture:", { orderId, orderStatus: order.status });
+          return respond({ ok: false, error: "PayPal has not approved this payment yet. No successful charge has been confirmed. Please try again.", code: "ORDER_NOT_APPROVED" });
+        }
+        try {
+          order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture", token, "POST", {});
+        } catch (captureError) {
+          const issue = String((captureError as any)?.paypalIssue ?? "");
+          const debugId = String((captureError as any)?.paypalDebugId ?? "");
+          console.error("Listing Premium PayPal capture API error:", { orderId, issue: issue || "unknown", debugId: debugId || null });
+          if (issue === "INSTRUMENT_DECLINED") {
+            return respond({
+              ok: false, restart: true, issue,
+              error: "Your card was declined. Please try another debit or credit card.",
+            });
+          }
+          if (issue === "PAYER_ACTION_REQUIRED") {
+            return respond({
+              ok: false, requires_action: true, code: issue,
+              error: "Your bank requires an additional security check. Please complete the PayPal verification, then try again.",
+            });
+          }
+          return respond({
+            ok: false, error: "PayPal could not capture this card payment. Please try another card or contact your card issuer.",
+            code: issue || "CAPTURE_FAILED",
+          });
+        }
         unit = findUnit(order);
       }
-      const capture = unit?.payments?.captures?.find((item: any) => item.status === "COMPLETED");
-      if (!capture?.id || capture.amount?.currency_code !== "USD" || String(capture.amount?.value) !== PRICE) {
-        return respond({ error: "The captured payment did not match the Listing Premium price." }, 402);
+
+      if (order.status !== "COMPLETED") {
+        console.info("Listing Premium PayPal order is not complete yet:", { orderId, orderStatus: order.status });
+        return respond({
+          ok: false, pending: true, code: "PAYMENT_PENDING",
+          error: "PayPal is still confirming this payment. Please keep this window open.",
+        });
+      }
+
+      unit = findUnit(order);
+      if (!unit || !moneyMatches(unit.amount)) {
+        console.error("Listing Premium captured order amount mismatch:", {
+          orderId, orderStatus: order.status, receivedCurrency: unit?.amount?.currency_code ?? null,
+          receivedAmount: unit?.amount?.value ?? null, expectedAmount: PRICE,
+        });
+        return respond({ ok: false, error: "We could not verify the completed PayPal order amount. Please contact support before trying again.", code: "ORDER_AMOUNT_MISMATCH" });
+      }
+
+      const captures = Array.isArray(unit?.payments?.captures) ? unit.payments.captures : [];
+      const capture = captures.find((item: any) => item.status === "COMPLETED");
+      if (!capture) {
+        const declinedCapture = captures.find((item: any) => item.status === "DECLINED");
+        const pendingCapture = captures.find((item: any) => item.status === "PENDING");
+        const failedCapture = captures.find((item: any) => item.status === "FAILED");
+        if (declinedCapture) {
+          const reason = String(declinedCapture.status_details?.reason ?? "");
+          console.warn("Listing Premium PayPal capture was declined:", { orderId, reason: reason || "not supplied" });
+          return respond({
+            ok: false, error: "PayPal could not approve this card payment. Please use a different card or contact your card issuer.",
+            code: "CARD_DECLINED",
+          });
+        }
+        if (pendingCapture) {
+          console.info("Listing Premium PayPal capture is still pending:", { orderId, reason: pendingCapture.status_details?.reason ?? null });
+          return respond({
+            ok: false, pending: true, code: "PAYMENT_PENDING",
+            error: "Your card payment is still being processed by PayPal. Please do not submit another payment.",
+          });
+        }
+        if (failedCapture) {
+          console.error("Listing Premium PayPal capture failed:", { orderId, reason: failedCapture.status_details?.reason ?? null });
+          return respond({
+            ok: false, error: "PayPal could not complete this card payment. Please try another card or contact your card issuer.",
+            code: "CAPTURE_FAILED",
+          });
+        }
+        console.error("Listing Premium PayPal order has no completed capture:", {
+          orderId, orderStatus: order.status, captureStatuses: captures.map((item: any) => item.status),
+        });
+        return respond({
+          ok: false, error: "PayPal has not confirmed a completed payment. Listing Premium has not been activated. Please contact support before trying again.",
+          code: "CAPTURE_NOT_CONFIRMED",
+        });
+      }
+
+      if (!moneyMatches(capture.amount)) {
+        console.error("Listing Premium captured amount did not match the requested price:", {
+          orderId, captureId: capture.id, receivedCurrency: capture.amount?.currency_code ?? null,
+          receivedAmount: capture.amount?.value ?? null, expectedAmount: PRICE,
+        });
+        return respond({
+          ok: false, error: "We could not verify the captured amount with PayPal. Please contact support before trying again.",
+          code: "CAPTURE_AMOUNT_MISMATCH",
+        });
       }
 
       const payer = order.payer ?? {};
