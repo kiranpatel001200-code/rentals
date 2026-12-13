@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /account.html
+Disallow: /messages.html
+Disallow: /my-listings.html
+Disallow: /admin.html
 Disallow: /rentals/account.html
 Disallow: /rentals/messages.html
 Disallow: /rentals/my-listings.html
