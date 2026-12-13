@@ -15,11 +15,19 @@ SUPABASE PROJECT
 
 PAYPAL CONFIGURATION
 - Supabase > Edge Functions > Secrets:
-    PAYPAL_CLIENT_ID
-    PAYPAL_SECRET
-    PAYPAL_ENV       (sandbox for testing; live only with matching Live app credentials)
-    PASS_PRICE_RENTER (optional; Renter Premium defaults to USD 25.00)
-- The same PayPal REST app credentials are used by the renter Contact Pass and per-listing Listing Premium functions. Client ID and Secret must belong to the same environment selected by PAYPAL_ENV.
+    PAYPAL_ENV                 (sandbox or live; controls the checkout environment)
+    PAYPAL_SANDBOX_CLIENT_ID   (optional while legacy Sandbox credentials are kept)
+    PAYPAL_SANDBOX_SECRET      (optional while legacy Sandbox credentials are kept)
+    PAYPAL_LIVE_CLIENT_ID      (required before selecting live)
+    PAYPAL_LIVE_SECRET         (required before selecting live)
+    PAYPAL_CLIENT_ID           (legacy Sandbox fallback; do not replace with Live)
+    PAYPAL_SECRET              (legacy Sandbox fallback; do not replace with Live)
+    PASS_PRICE_RENTER          (optional; Renter Premium defaults to USD 25.00)
+    LISTING_PREMIUM_PRICE      (optional; Listing Premium defaults to USD 35.00)
+- Keep the existing PAYPAL_CLIENT_ID and PAYPAL_SECRET unchanged: while PAYPAL_ENV=sandbox they continue to power the current Sandbox checkout. The functions prefer PAYPAL_SANDBOX_CLIENT_ID / PAYPAL_SANDBOX_SECRET when supplied, otherwise use the legacy pair.
+- Live mode uses only PAYPAL_LIVE_CLIENT_ID / PAYPAL_LIVE_SECRET. It deliberately does not fall back to the legacy pair, so a missing Live credential cannot accidentally send a real checkout with Sandbox credentials.
+- To test, set PAYPAL_ENV=sandbox. To process real transactions, add both Live secrets and then set PAYPAL_ENV=live. Only one mode is active on the public checkout at a time; switch back to sandbox any time to run test transactions again.
+- Payment records already store paypal_environment (sandbox/live), and the Admin payment view displays it. No database migration is needed for the dual-environment change. Legacy account-wide payment refunds use the environment stored on the original payment record.
 - Renter Premium / Contact Pass: USD 25.00 for 210 days (7 months), one-time payment, no automatic renewal. It is purchasable only while the account is in Renter mode. It unlocks contact details for up to 3 distinct approved rental listings during the pass period.
 - Listing Premium: USD 35.00 per listing for 210 days (7 months), one-time payment, no automatic renewal. Basic listings remain live and searchable without it. Active Listing Premium is required to edit that listing and to read/reply to enquiries for that listing; it also enables eligible featured visibility.
 - The renter checkout gets its PayPal Client ID and environment from the paypal-pass Edge Function. Do not put a PayPal Client ID in pass.js and never put a PayPal Secret in browser code.
