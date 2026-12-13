@@ -434,7 +434,7 @@ Deno.serve(async (req: Request) => {
 
       const token = await paypalToken();
       let order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId), token);
-      const findUnit = (value: any) => Array.isArray(value.purchase_units)
+      const findOriginalUnit = (value: any) => Array.isArray(value.purchase_units)
         ? value.purchase_units.find((item: any) => item.reference_id === REFERENCE_ID && item.custom_id === pending.listing_id)
         : null;
       const moneyMatches = (value: any) =>
@@ -442,13 +442,20 @@ Deno.serve(async (req: Request) => {
         Number.isFinite(Number(value?.value)) &&
         Number(value.value).toFixed(2) === PRICE;
 
-      let unit = findUnit(order);
-      if (!unit || !moneyMatches(unit.amount)) {
-        console.error("Listing Premium PayPal order amount mismatch:", {
-          orderId, orderStatus: order.status, receivedCurrency: unit?.amount?.currency_code ?? null,
-          receivedAmount: unit?.amount?.value ?? null, expectedAmount: PRICE,
+      // Before capturing any money, the GET order response must identify this exact
+      // Listing Premium purchase unit and its $35.00 USD amount.
+      const originalUnit = findOriginalUnit(order);
+      if (!originalUnit || !moneyMatches(originalUnit.amount)) {
+        console.error("Listing Premium original PayPal order validation failed:", {
+          orderId,
+          orderStatus: order.status,
+          purchaseUnitCount: Array.isArray(order.purchase_units) ? order.purchase_units.length : 0,
+          matchingListingUnitFound: Boolean(originalUnit),
+          receivedCurrency: originalUnit?.amount?.currency_code ?? null,
+          receivedAmount: originalUnit?.amount?.value ?? null,
+          expectedAmount: PRICE,
         });
-        return respond({ ok: false, error: "We could not verify the PayPal order amount. Please contact support before trying again.", code: "ORDER_AMOUNT_MISMATCH" });
+        return respond({ ok: false, error: "We could not verify the PayPal order for this listing. Please contact support before trying again.", code: "ORDER_AMOUNT_MISMATCH" });
       }
 
       if (order.status === "PAYER_ACTION_REQUIRED") {
@@ -487,7 +494,6 @@ Deno.serve(async (req: Request) => {
             code: issue || "CAPTURE_FAILED",
           });
         }
-        unit = findUnit(order);
       }
 
       if (order.status !== "COMPLETED") {
@@ -498,16 +504,39 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      unit = findUnit(order);
-      if (!unit || !moneyMatches(unit.amount)) {
-        console.error("Listing Premium captured order amount mismatch:", {
-          orderId, orderStatus: order.status, receivedCurrency: unit?.amount?.currency_code ?? null,
-          receivedAmount: unit?.amount?.value ?? null, expectedAmount: PRICE,
+      // PayPal may omit optional purchase-unit identifiers in the capture response.
+      // This is still safe: the pre-capture GET above already matched the exact server-created
+      // order to this user/listing, and the captured amount below is independently verified.
+      const completedUnits = Array.isArray(order.purchase_units) ? order.purchase_units : [];
+      const completedUnit = findOriginalUnit(order) ??
+        (completedUnits.length === 1 ? completedUnits[0] : null);
+      if (!completedUnit) {
+        console.error("Listing Premium completed PayPal order has no unambiguous purchase unit:", {
+          orderId,
+          purchaseUnitCount: completedUnits.length,
+          purchaseUnitKeys: completedUnits.map((item: any) => Object.keys(item ?? {})),
         });
-        return respond({ ok: false, error: "We could not verify the completed PayPal order amount. Please contact support before trying again.", code: "ORDER_AMOUNT_MISMATCH" });
+        return respond({
+          ok: false, error: "PayPal confirmed the order but its purchase details could not be matched. Please contact support before trying again.",
+          code: "CAPTURE_UNIT_MISSING",
+        });
+      }
+      // If PayPal includes the order-level amount in the capture response, verify it too.
+      // Some capture responses omit it; the required capture.amount check below remains authoritative.
+      if (completedUnit.amount && !moneyMatches(completedUnit.amount)) {
+        console.error("Listing Premium capture response order amount mismatch:", {
+          orderId,
+          receivedCurrency: completedUnit.amount?.currency_code ?? null,
+          receivedAmount: completedUnit.amount?.value ?? null,
+          expectedAmount: PRICE,
+        });
+        return respond({
+          ok: false, error: "The PayPal order amount did not match the Listing Premium price. Please contact support.",
+          code: "ORDER_AMOUNT_MISMATCH",
+        });
       }
 
-      const captures = Array.isArray(unit?.payments?.captures) ? unit.payments.captures : [];
+      const captures = Array.isArray(completedUnit?.payments?.captures) ? completedUnit.payments.captures : [];
       const capture = captures.find((item: any) => item.status === "COMPLETED");
       if (!capture) {
         const declinedCapture = captures.find((item: any) => item.status === "DECLINED");
