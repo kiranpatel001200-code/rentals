@@ -132,6 +132,10 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 @media(max-width:440px){.rh-lp-billing-fields{grid-template-columns:1fr}.rh-lp-billing-item.wide{grid-column:auto}}
 .rh-lp-card-fields .rh-lp-card-pay.is-processing::before{content:"";display:inline-block;width:14px;height:14px;margin-right:9px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:rhPaySpin .75s linear infinite}
 @keyframes rhPaySpin{to{transform:rotate(360deg)}}
+.rh-lp-processing{display:flex;align-items:center;gap:13px;margin:12px 0;padding:14px;border:1px solid #cde4dc;border-radius:12px;background:#f3faf7;color:var(--navy)}
+.rh-lp-processing .rh-lp-spinner{width:25px;height:25px;flex:none;border:3px solid #cfe3dc;border-top-color:var(--blue);border-radius:50%;animation:rhPaySpin .75s linear infinite}
+.rh-lp-processing strong{display:block;font-size:.94rem}
+.rh-lp-processing small{display:block;margin-top:2px;color:var(--muted);font-size:.82rem;line-height:1.45}
 
 .premium-status{display:inline-flex;gap:5px;align-items:center;padding:2px 10px;border-radius:99px;background:#e1f5ea;color:#0f6b4f;font-size:.8rem;font-weight:700}
 @media(max-width:560px){.rh-lp-overlay{padding:0;align-items:flex-end}.rh-lp-dialog{width:100%;max-height:92vh;max-height:92dvh;border-radius:18px 18px 0 0;border-bottom:0}.rh-lp-body{padding:18px 16px 8px}.rh-lp-footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}.rh-lp-price strong{font-size:1.3rem}.rh-lp-choices{grid-template-columns:1fr}}
@@ -221,6 +225,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
         <p id="listingPremiumCardMessage" class="rh-lp-note"></p>
       </section>
     </div>
+    <div id="listingPremiumProcessing" class="rh-lp-processing hide" role="status" aria-live="polite" aria-busy="true"><span class="rh-lp-spinner" aria-hidden="true"></span><span><strong>Processing your payment</strong><small id="listingPremiumProcessingMessage">PayPal approved your card. We are confirming the payment and activating Premium. Please do not close this window.</small></span></div>
     <p class="rh-lp-terms">By paying you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. One-time purchase for this listing only, valid for 7 months.</p>
     <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Loading secure card checkout...</p>
     </div>
@@ -492,7 +497,18 @@ async function listingPremiumSubmitCard(){
 function listingPremiumNote(text,kind){
   var e=$("listingPremiumNote");e.textContent=text||"";e.className="rh-lp-note"+(kind?" "+kind:"");
 }
+function listingPremiumShowProcessing(message){
+  var box=$("listingPremiumProcessing");
+  if(!box) return;
+  $("listingPremiumProcessingMessage").textContent=message||"PayPal approved your card. We are confirming the payment and activating Premium. Please do not close this window.";
+  box.classList.remove("hide");
+}
+function listingPremiumHideProcessing(){
+  var box=$("listingPremiumProcessing");
+  if(box) box.classList.add("hide");
+}
 function closeListingPremium(){
+  listingPremiumHideProcessing();
   $("listingPremiumModal").classList.add("hide");
   $("listingPremiumPaymentModal").classList.add("hide");
   document.body.style.overflow="";
@@ -538,41 +554,75 @@ async function listingPremiumCreateOrder(){
     throw error;
   }
 }
-async function listingPremiumCapture(data){
+async function listingPremiumCapture(data,actions){
   var orderID=data&&data.orderID;
   try{
     if(!orderID) throw new Error("PayPal did not return an order ID.");
     listingPremiumSetCardButton(true,"Verifying payment...");
-    listingPremiumNote("Payment approved. Verifying the payment and activating Listing Premium...");
-    var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"capture",orderID:orderID}});
-    if(r.error||!r.data||r.data.ok!==true){
-      var m=r.data&&r.data.error||r.error&&r.error.message||"Payment verification is still pending.";
-      throw new Error(m);
+    listingPremiumShowProcessing("PayPal approved your card. We are confirming the charge and activating Listing Premium. Please keep this window open.");
+    listingPremiumNote("Verifying your payment securely...");
+    var r=null;
+    var confirmed=false;
+    for(var attempt=0;attempt<15;attempt++){
+      r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"capture",orderID:orderID}});
+      if(r.data&&r.data.restart===true){
+        listingPremiumHideProcessing();
+        listingPremiumCardBusy=false;
+        listingPremiumSetCardButton(false,"Get Live");
+        listingPremiumNote(r.data.error||"Your card was declined. Please try another debit or credit card.","err");
+        await listingPremiumReportFailure("capture",r.data.error||"PayPal declined the card payment.",orderID);
+        if(actions&&typeof actions.restart==="function") return actions.restart();
+        return null;
+      }
+      if(r.data&&r.data.pending===true){
+        listingPremiumShowProcessing(attempt<14
+          ?"PayPal is still confirming your payment. Please keep this window open."
+          :"PayPal is taking longer than usual to confirm the payment.");
+        if(attempt<14){
+          await new Promise(function(resolve){setTimeout(resolve,2000);});
+          continue;
+        }
+        throw new Error("PayPal is still processing this payment. Please do not submit another payment. Check your listing status in a minute or contact support@renterhere.com before trying again.");
+      }
+      if(r.data&&r.data.requires_action===true){
+        throw new Error(r.data.error||"Your bank requires an additional security check. Please complete the PayPal verification, then try again.");
+      }
+      if(r.error||!r.data||r.data.ok!==true){
+        var m=r.data&&r.data.error||r.error&&r.error.message||"PayPal could not confirm this payment. Please try again.";
+        throw new Error(m);
+      }
+      confirmed=true;
+      break;
     }
+    if(!confirmed) throw new Error("PayPal could not confirm this payment. Please contact support before trying again.");
     var expiry=r.data.expires_at?new Date(r.data.expires_at).toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"}):"7 months from today";
-    var editAfter = listingPremiumEditAfter;
-    var paidListingId = listingPremiumCurrentId;
+    var editAfter=listingPremiumEditAfter;
+    var paidListingId=listingPremiumCurrentId;
+    listingPremiumHideProcessing();
     listingPremiumCardBusy=false;
     listingPremiumAttemptId=null;
     listingPremiumSetCardButton(true,"\u2713 Payment successful");
     listingPremiumNote("Payment successful! This listing has Premium and editing access until "+expiry+".","ok");
     if(window.renterHerePaymentToast){
-      await window.renterHerePaymentToast("Payment successful", "Your Listing Premium is active until " + expiry + ".");
+      await window.renterHerePaymentToast("Thank you for your payment!","Your payment was successful. Your Listing Premium is active until "+expiry+".");
     }
     closeListingPremium();
-    if(editAfter && paidListingId){
+    if(editAfter&&paidListingId){
       location.href="create-listing.html?edit="+encodeURIComponent(paidListingId);
     }else{
       say("Listing Premium is active until "+expiry+".","ok");
-      load();
+      await load();
     }
     return r.data;
   }catch(error){
+    listingPremiumHideProcessing();
     listingPremiumCardBusy=false;
     listingPremiumSetCardButton(false,"Get Live");
     listingPremiumNote(error.message||"Payment verification is still pending.","err");
     await listingPremiumReportFailure("capture",error.message,orderID);
-    throw error;
+    // Do not rethrow into PayPal onError: that used to replace the specific reason
+    // above with a generic "could not complete checkout" message.
+    return null;
   }
 }
 function listingPremiumCallbacks(){
@@ -586,7 +636,18 @@ function listingPremiumCallbacks(){
       await listingPremiumReportFailure("cancel","Buyer canceled the hosted card checkout.",data&&data.orderID);
       listingPremiumNote("Payment canceled. You can try again whenever you are ready.");
     },
-    onError:async function(error){console.error("Listing Premium PayPal error:",error);listingPremiumNote("PayPal could not complete checkout. Please try again.","err");await listingPremiumReportFailure("card-checkout",error&&error.message?error.message:"PayPal reported a hosted card checkout error.");}
+    onError:async function(error){
+      console.error("Listing Premium PayPal checkout error:",error);
+      listingPremiumHideProcessing();
+      var detail=error&&error.message?String(error.message):"";
+      var message=/INSTRUMENT_DECLINED/i.test(detail)
+        ?"Your card was declined. Please try a different debit or credit card."
+        :(/network|timeout|connection/i.test(detail)
+          ?"The connection to PayPal was interrupted. Please check your connection and try again."
+          :"PayPal could not complete this card payment. Please check your card details, try another card, or contact your card issuer.");
+      listingPremiumNote(message,"err");
+      await listingPremiumReportFailure("card-checkout",detail||message);
+    }
   };
 }
 async function renderListingPremiumButtons(){
