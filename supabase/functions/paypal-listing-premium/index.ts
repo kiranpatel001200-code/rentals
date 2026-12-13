@@ -83,10 +83,10 @@ async function sendPaymentFailureAlert(
   const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
   const safeOrder = String(orderId || "Not created").slice(0, 80);
   const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
-  const subject = "RenterHere payment not completed — " + safeProduct;
+  const subject = "RenterHere payment alert — " + safeProduct;
   const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
     <h2 style="margin-bottom:8px">RenterHere payment needs attention</h2>
-    <p>A buyer's checkout did not complete. Do not grant Premium unless PayPal confirms a completed capture.</p>
+    <p>A payment or checkout event needs review. Confirm the final status in PayPal and RenterHere before changing Premium access.</p>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
       <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
       <tr><td><b>Amount</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
@@ -99,7 +99,7 @@ async function sendPaymentFailureAlert(
     <p>RenterHere automated payment alert</p>
   </div>`;
   const textBody = [
-    "RenterHere payment needs attention", "Product: " + safeProduct,
+    "RenterHere payment alert needs attention", "Product: " + safeProduct,
     "Amount: " + amount + " USD", "Buyer account: " + buyer,
     "Checkout stage: " + safeStage, "PayPal order: " + safeOrder,
     "Details: " + safeReason,
@@ -280,7 +280,7 @@ Deno.serve(async (req: Request) => {
       if (!ownedListing) return respond({ error: "Could not verify the listing for this payment alert." }, 403);
       const attemptIdRaw = String(body.attempt_id ?? "");
       const attemptId = /^[a-f0-9-]{36}$/i.test(attemptIdRaw) ? attemptIdRaw : crypto.randomUUID();
-      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility"].includes(String(body.stage))
+      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility", "recording", "activation"].includes(String(body.stage))
         ? String(body.stage) : "checkout";
       const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
       const emailed = await sendPaymentFailureAlert(
@@ -442,7 +442,10 @@ Deno.serve(async (req: Request) => {
         paypal_environment: isLive ? "live" : "sandbox",
         updated_at: new Date().toISOString(),
       }).eq("id", pending.id).eq("user_id", user.id);
-      if (metadataError) console.error("Listing Premium payment metadata could not be saved:", metadataError.message);
+      if (metadataError) {
+        console.error("Listing Premium payment metadata could not be saved:", metadataError.message);
+        await sendPaymentFailureAlert(admin, user, "Landlord Listing Premium — " + String(listing.title ?? "Listing"), PRICE, "recording", "PayPal captured the payment, but payer and card audit details could not be saved: " + metadataError.message, orderId, crypto.randomUUID());
+      }
 
       const { data: expiry, error: activationError } = await admin.rpc("activate_listing_premium_payment", {
         p_order_id: orderId,
@@ -451,6 +454,7 @@ Deno.serve(async (req: Request) => {
       });
       if (activationError || !expiry) {
         console.error("Listing Premium activation error:", activationError?.message ?? "No expiry returned");
+        await sendPaymentFailureAlert(admin, user, "Landlord Listing Premium — " + String(listing.title ?? "Listing"), PRICE, "activation", "PayPal confirmed the charge, but Listing Premium could not be activated: " + (activationError?.message ?? "No expiry returned"), orderId, crypto.randomUUID());
         return respond({ error: "PayPal received the payment, but Premium activation needs support. Contact us with PayPal order ID " + orderId + "." }, 500);
       }
 
