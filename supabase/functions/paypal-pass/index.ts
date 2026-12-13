@@ -23,14 +23,30 @@ const corsFor = (req: Request) => {
 // Landlords do not buy a Contact Pass: they buy Listing Premium per property (paypal-listing-premium).
 const PRICE = Deno.env.get("PASS_PRICE_RENTER") ?? "25.00";
 const DAYS = 210; // Fixed seven-month Contact Pass term.
-const BASE = (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+type PayPalEnvironment = "sandbox" | "live";
+const PAYPAL_ENVIRONMENT: PayPalEnvironment =
+  (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
+const BASE = PAYPAL_ENVIRONMENT === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+
+function paypalCredentials() {
+  if (PAYPAL_ENVIRONMENT === "live") {
+    return {
+      clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
+      secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
+    };
+  }
+  return {
+    // Backward-compatible fallback keeps the currently working Sandbox pair online.
+    clientId: (Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim(),
+    secret: (Deno.env.get("PAYPAL_SANDBOX_SECRET") ?? Deno.env.get("PAYPAL_SECRET") ?? "").trim(),
+  };
+}
 // If a payment is recorded but the pass could not be saved, the same order may be retried for this long.
 const SELF_HEAL_MS = 15 * 60 * 1000;
 
 async function paypalToken(): Promise<string> {
-  const id = Deno.env.get("PAYPAL_CLIENT_ID");
-  const secret = Deno.env.get("PAYPAL_SECRET");
-  if (!id || !secret) throw new Error("PayPal is not switched on yet.");
+  const { clientId: id, secret } = paypalCredentials();
+  if (!id || !secret) throw new Error("PayPal is not configured for the selected environment yet.");
   const r = await fetch(`${BASE}/v1/oauth2/token`, {
     method: "POST",
     headers: { Authorization: "Basic " + btoa(`${id}:${secret}`), "Content-Type": "application/x-www-form-urlencoded" },
@@ -202,7 +218,8 @@ Deno.serve(async (req) => {
 
     // Authenticated quote used by the renter popup so its displayed price matches checkout.
     if (body.action === "config") {
-      return json({ price: PRICE, days: DAYS, client_id: Deno.env.get("PAYPAL_CLIENT_ID") ?? "", environment: Deno.env.get("PAYPAL_ENV") === "live" ? "live" : "sandbox" });
+      const credentials = paypalCredentials();
+      return json({ price: PRICE, days: DAYS, client_id: credentials.clientId, environment: PAYPAL_ENVIRONMENT });
     }
 
     // Gate 1: the email must be verified. Gate 2: no payment while a pass is still active.
@@ -347,7 +364,7 @@ Deno.serve(async (req) => {
         card_last4: /^\d{2,4}$/.test(String(card.last_digits ?? "")) ? String(card.last_digits) : null,
         paypal_fee_amount: Number.isFinite(fee) ? fee : null,
         paypal_net_amount: Number.isFinite(net) ? net : null,
-        paypal_environment: Deno.env.get("PAYPAL_ENV") === "live" ? "live" : "sandbox",
+        paypal_environment: PAYPAL_ENVIRONMENT,
         account_role: "renter",
       });
       // 23505 = a parallel request already recorded this same order, which is fine.
