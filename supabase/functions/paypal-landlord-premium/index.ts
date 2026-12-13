@@ -104,9 +104,11 @@ async function sendRefundStatusAlert(
   const safeStatus = String(status).slice(0, 80);
   const safeDetails = String(details).slice(0, 450);
   const safeRefund = String(refundId || "Not returned").slice(0, 80);
+  const environment = normalizePayPalEnvironment(payment.paypal_environment).toUpperCase();
   const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
-    <h2 style="margin-bottom:8px">RenterHere refund status: ${escapeRefundHtml(safeStatus)}</h2>
+    <h2 style="margin-bottom:8px">RenterHere [${environment}] refund status: ${escapeRefundHtml(safeStatus)}</h2>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Environment</b></td><td>${escapeRefundHtml(environment)}</td></tr>
       <tr><td><b>Product</b></td><td>Landlord Premium</td></tr>
       <tr><td><b>Payment record</b></td><td>${escapeRefundHtml(payment.id)}</td></tr>
       <tr><td><b>Buyer user ID</b></td><td>${escapeRefundHtml(payment.user_id)}</td></tr>
@@ -120,6 +122,7 @@ async function sendRefundStatusAlert(
   </div>`;
   const textBody = [
     "RenterHere refund status: " + safeStatus,
+    "Environment: " + environment,
     "Product: Landlord Premium",
     "Payment record: " + String(payment.id),
     "Buyer user ID: " + String(payment.user_id),
@@ -135,9 +138,9 @@ async function sendRefundStatusAlert(
       headers: {
         Authorization: "Bearer " + apiKey,
         "Content-Type": "application/json",
-        "Idempotency-Key": "renterhere-refund-alert-" + requestId + "-" + safeStatus.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        "Idempotency-Key": "renterhere-refund-alert-" + environment.toLowerCase() + "-" + requestId + "-" + safeStatus.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       },
-      body: JSON.stringify({ from, to, subject: "RenterHere refund " + safeStatus + " — Landlord Premium", html, text: textBody }),
+      body: JSON.stringify({ from, to, subject: "RenterHere [" + environment + "] refund " + safeStatus + " — Landlord Premium", html, text: textBody }),
     });
     if (!response.ok) {
       console.error("Resend rejected the refund alert email. HTTP status:", response.status);
