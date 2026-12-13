@@ -401,8 +401,11 @@ function buildPay(d, onDone, role){
       paid = true; paymentBusy = false; paymentAttemptId=null;
       setPayState("paid");
       note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
-      if(window.renterHerePaymentToast) window.renterHerePaymentToast("Payment successful","PayPal confirmed your Renter Premium" + expiry + ".");
-      setTimeout(function(){ closeModal(); if(onDone) onDone(); },1800);
+      if(window.renterHerePaymentToast){
+        await window.renterHerePaymentToast("Payment successful","Your Renter Premium is active" + expiry + ".");
+      }
+      closeModal();
+      if(onDone) onDone();
       return result;
     }catch(error){
       clearWatchdog(); paymentBusy=false; errorShown=true;
