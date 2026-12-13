@@ -137,10 +137,10 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <input id="sPhone" type="tel" autocomplete="tel">
 <label for="sRole">I want to</label>
 <select id="sRole"><option value="renter">Rent a property</option><option value="landlord">List my property</option></select>
-<label for="sPass">Create a password <small>(at least 8 characters)</small></label>
-<input id="sPass" type="password" autocomplete="new-password" minlength="8" required>
+<label for="sPass">Create a password <small>(at least 12 characters)</small></label>
+<input id="sPass" type="password" autocomplete="new-password" minlength="12" required>
 <label for="sPass2">Confirm password</label>
-<input id="sPass2" type="password" autocomplete="new-password" minlength="8" required>
+<input id="sPass2" type="password" autocomplete="new-password" minlength="12" required>
 <p class="legalnote">By signing up you agree to our <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>.</p>
 <button type="submit" id="sBtn">Sign up</button>
 </form>
@@ -177,9 +177,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <form id="stReset" class="hide">
 <h2>Set a new password</h2>
 <label for="rPass">New password <small>(at least 8 characters)</small></label>
-<input id="rPass" type="password" autocomplete="new-password" minlength="8" required>
+<input id="rPass" type="password" autocomplete="new-password" minlength="12" required>
 <label for="rPass2">Confirm new password</label>
-<input id="rPass2" type="password" autocomplete="new-password" minlength="8" required>
+<input id="rPass2" type="password" autocomplete="new-password" minlength="12" required>
 <button type="submit" id="rBtn">Save password</button>
 </form>
 
@@ -261,6 +261,22 @@ function friendly(err){
   return m;
 }
 function busy(btn, on){ $(btn).disabled = on; }
+
+async function checkPasswordSecurity(password){
+  if(typeof password !== "string" || password.length < 12) return {ok:false,message:"Use at least 12 characters for a stronger password."};
+  if(!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) return {ok:false,message:"Include uppercase and lowercase letters, a number, and a symbol."};
+  try{
+    var digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+    var hash = Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,"0");}).join("").toUpperCase();
+    var response = await fetch("https://api.pwnedpasswords.com/range/" + hash.slice(0,5), {method:"GET",headers:{"Add-Padding":"true"},cache:"no-store",credentials:"omit"});
+    if(!response.ok) throw new Error("Password check unavailable");
+    var suffix = hash.slice(5);
+    var compromised = (await response.text()).split(/\r?\n/).some(function(row){var parts=row.trim().split(":");return parts.length===2 && parts[0].toUpperCase()===suffix && Number(parts[1])>0;});
+    if(compromised) return {ok:false,message:"This password has appeared in known data breaches. Please choose a different password."};
+    return {ok:true};
+  }catch(error){return {ok:false,message:"We couldn’t securely check this password right now. Please try again shortly."};}
+}
+
 
 async function showSession(){
   var r = await sb.auth.getSession();
@@ -368,7 +384,8 @@ $("stSignup").onsubmit = async function(e){
   var email = $("sEmail").value.trim();
   if(email.toLowerCase() !== checkedEmail){ return routeEmail(email.toLowerCase(), "sBtn"); }
   var p1 = $("sPass").value;
-  if(p1.length < 8){ say("Password must be at least 8 characters.", "err"); return; }
+  var passwordCheck = await checkPasswordSecurity(p1);
+  if(!passwordCheck.ok){ say(passwordCheck.message, "err"); return; }
   if(p1 !== $("sPass2").value){ say("The two passwords do not match.", "err"); return; }
   busy("sBtn", true); say("Checking your verification status...");
   try{
@@ -556,7 +573,8 @@ $("stForgot").onsubmit = async function(e){
 $("stReset").onsubmit = async function(e){
   e.preventDefault();
   var p1 = $("rPass").value;
-  if(p1.length < 8){ say("Password must be at least 8 characters.", "err"); return; }
+  var passwordCheck = await checkPasswordSecurity(p1);
+  if(!passwordCheck.ok){ say(passwordCheck.message, "err"); return; }
   if(p1 !== $("rPass2").value){ say("The two passwords do not match.", "err"); return; }
   busy("rBtn", true); say("Saving...");
   var u = await sb.auth.updateUser({ password: p1 });
