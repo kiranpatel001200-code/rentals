@@ -221,10 +221,10 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <div class="head"><h2>Password</h2><button type="button" class="ghost" id="ePass">Edit</button></div>
 <div id="vPass"><div class="row"><span>Password</span><b>&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</b></div></div>
 <form id="fPass" class="hide">
-<label for="p1">New password <small>(at least 8 characters)</small></label>
-<input id="p1" type="password" autocomplete="new-password" minlength="8">
+<label for="p1">New password <small>(at least 12 characters)</small></label>
+<input id="p1" type="password" autocomplete="new-password" minlength="12">
 <label for="p2">Confirm new password</label>
-<input id="p2" type="password" autocomplete="new-password" minlength="8">
+<input id="p2" type="password" autocomplete="new-password" minlength="12">
 <div class="actions"><button type="submit" class="main" id="bPass">Save</button><button type="button" class="ghost" id="cPass">Cancel</button><button type="button" class="ghost" id="bReset">Email me a reset link</button></div>
 </form>
 <p class="note" id="nPass" role="status"></p>
@@ -270,6 +270,22 @@ var $ = function(id){ return document.getElementById(id); };
 var user = null, prof = { full_name: "", phone: "", avatar_url: "" }, accountRole = null;
 
 function note(id, t, k){ $(id).textContent = t || ""; $(id).className = "note" + (k ? " " + k : ""); }
+
+async function checkPasswordSecurity(password){
+  if(typeof password !== "string" || password.length < 12) return {ok:false,message:"Use at least 12 characters for a stronger password."};
+  if(!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) return {ok:false,message:"Include uppercase and lowercase letters, a number, and a symbol."};
+  try{
+    var digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+    var hash = Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,"0");}).join("").toUpperCase();
+    var response = await fetch("https://api.pwnedpasswords.com/range/" + hash.slice(0,5), {method:"GET",headers:{"Add-Padding":"true"},cache:"no-store",credentials:"omit"});
+    if(!response.ok) throw new Error("Password check unavailable");
+    var suffix = hash.slice(5);
+    var compromised = (await response.text()).split(/\r?\n/).some(function(row){var parts=row.trim().split(":");return parts.length===2 && parts[0].toUpperCase()===suffix && Number(parts[1])>0;});
+    if(compromised) return {ok:false,message:"This password has appeared in known data breaches. Please choose a different password."};
+    return {ok:true};
+  }catch(error){return {ok:false,message:"We couldn’t securely check this password right now. Please try again shortly."};}
+}
+
 function friendly(err){
   var m = (err && err.message) || "Something went wrong.";
   if(/rate limit|too many|seconds/i.test(m)) return "Too many attempts. Please wait a little and try again.";
@@ -476,7 +492,8 @@ $("cPass").onclick = function(){ edit("pass", false); };
 $("fPass").onsubmit = async function(e){
   e.preventDefault();
   var a = $("p1").value;
-  if(a.length < 8){ note("nPass", "Password must be at least 8 characters.", "err"); return; }
+  var passwordCheck = await checkPasswordSecurity(a);
+  if(!passwordCheck.ok){ note("nPass", passwordCheck.message, "err"); return; }
   if(a !== $("p2").value){ note("nPass", "The two passwords do not match.", "err"); return; }
   $("bPass").disabled = true; note("nPass", "Saving...");
   var res = await sb.auth.updateUser({ password: a });
