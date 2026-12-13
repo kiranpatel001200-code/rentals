@@ -378,13 +378,16 @@ Deno.serve(async (req: Request) => {
 
       const { data: pending, error: pendingError } = await admin
         .from("listing_premium_orders")
-        .select("id,listing_id,user_id,amount,currency,status,expires_at")
+        .select("id,listing_id,user_id,amount,currency,status,expires_at,paypal_capture_id,payment_method")
         .eq("paypal_order_id", orderId)
         .eq("user_id", user.id)
         .maybeSingle();
       if (pendingError) throw new Error("Could not verify the pending payment.");
       if (!pending) return respond({ error: "This PayPal order was not created for your account." }, 403);
       if (pending.status === "completed") {
+        const { data: completedListing } = await admin.from("listings").select("title")
+          .eq("id", pending.listing_id).eq("landlord_id", user.id).maybeSingle();
+        await sendPaymentSuccessAlert(user, "Landlord Listing Premium — " + String(completedListing?.title ?? "Listing"), String(pending.amount), orderId, String(pending.paypal_capture_id ?? "Unknown capture"), pending.expires_at, String(pending.payment_method ?? "unknown"));
         return respond({ ok: true, already_completed: true, expires_at: pending.expires_at });
       }
       if (pending.status !== "pending" || Number(pending.amount) !== Number(PRICE) || pending.currency !== "USD") {
