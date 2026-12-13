@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
       if (!/^[A-Z0-9]{10,30}$/i.test(orderId)) return json({ error: "Invalid order." }, 400);
 
       // 1) Already processed? Safe to call twice (double click, flaky connection).
-      const { data: used } = await admin.from("pass_payments").select("order_id,user_id,created_at").eq("order_id", orderId).maybeSingle();
+      const { data: used } = await admin.from("pass_payments").select("order_id,user_id,created_at,amount,paypal_capture_id,payment_method").eq("order_id", orderId).maybeSingle();
       if (used) {
         if (used.user_id !== user.id) return json({ error: "This payment was already used." }, 409);
         const { data: cp } = await admin.from("contact_passes").select("expires_at").eq("user_id", user.id).maybeSingle();
@@ -281,9 +281,15 @@ Deno.serve(async (req) => {
         // The money was taken and recorded, but saving the pass failed a moment ago: finish the job.
         if (!passRunning && Date.now() - paidAt < SELF_HEAL_MS) {
           const g = await grantPass(paidAt);
-          if (g.error) return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
+          if (g.error) {
+            await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(used.amount ?? PRICE), "activation", "The captured payment was already recorded, but retrying Contact Pass activation still failed: " + g.error.message, orderId, crypto.randomUUID());
+            return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
+          }
+          await sendPaymentSuccessAlert(user, "Renter Contact Pass", String(used.amount ?? PRICE), orderId, String(used.paypal_capture_id ?? "Unknown capture"), g.exp, String(used.payment_method ?? "unknown"));
           return json({ ok: true, expires_at: g.exp });
         }
+        // Retry the same confirmed order safely: Resend uses the order ID as an idempotency key.
+        await sendPaymentSuccessAlert(user, "Renter Contact Pass", String(used.amount ?? PRICE), orderId, String(used.paypal_capture_id ?? "Unknown capture"), cp?.expires_at ?? null, String(used.payment_method ?? "unknown"));
         return json({ ok: true, expires_at: cp?.expires_at ?? null });
       }
 
