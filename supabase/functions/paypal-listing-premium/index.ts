@@ -20,13 +20,28 @@ const json = (body: unknown, status = 200, origin: string | null = null) =>
 const PRICE = (Number(Deno.env.get("LISTING_PREMIUM_PRICE") ?? "35")).toFixed(2);
 const TERM_DAYS = 210; // Fixed seven-month Listing Premium term.
 const REFERENCE_ID = "renterhere-listing-premium";
-// PAYPAL_ENV is compared without caring about capital letters or stray spaces ("Live ", "LIVE" all mean live).
-const isLive = (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live";
+type PayPalEnvironment = "sandbox" | "live";
+const PAYPAL_ENVIRONMENT: PayPalEnvironment =
+  (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
+const isLive = PAYPAL_ENVIRONMENT === "live";
 const PAYPAL_BASE = isLive ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 
+function paypalCredentials() {
+  if (PAYPAL_ENVIRONMENT === "live") {
+    return {
+      clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
+      secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
+    };
+  }
+  return {
+    // Backward-compatible fallback keeps the currently working Sandbox pair online.
+    clientId: (Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim(),
+    secret: (Deno.env.get("PAYPAL_SANDBOX_SECRET") ?? Deno.env.get("PAYPAL_SECRET") ?? "").trim(),
+  };
+}
+
 async function paypalToken(): Promise<string> {
-  const clientId = (Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim();
-  const secret = (Deno.env.get("PAYPAL_SECRET") ?? "").trim();
+  const { clientId, secret } = paypalCredentials();
   if (!clientId || !secret) throw new Error("PayPal checkout is not configured yet.");
   const r = await fetch(PAYPAL_BASE + "/v1/oauth2/token", {
     method: "POST",
@@ -232,20 +247,20 @@ Deno.serve(async (req: Request) => {
 
     if (action === "config") {
       if (!user.email_confirmed_at) return respond({ error: "Please verify your email address first." }, 403);
-      const clientId = (Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim();
-      let ready = Boolean(clientId && (Deno.env.get("PAYPAL_SECRET") ?? "").trim());
+      const { clientId, secret } = paypalCredentials();
+      let ready = Boolean(clientId && secret);
       // Prove the keys really work for the selected environment before the page loads PayPal's script.
       if (ready) {
         try { await paypalToken(); }
         catch (_e) {
           ready = false;
-          console.error("PayPal rejected the saved credentials. PAYPAL_ENV is treated as '" + (isLive ? "live" : "sandbox") + "'. Check that PAYPAL_CLIENT_ID and PAYPAL_SECRET are from the same (Live or Sandbox) app as PAYPAL_ENV.");
+          console.error("PayPal rejected the saved credentials. PAYPAL_ENV is treated as '" + (PAYPAL_ENVIRONMENT) + "'. Check that PAYPAL_CLIENT_ID and PAYPAL_SECRET are from the same (Live or Sandbox) app as PAYPAL_ENV.");
         }
       }
       return respond({
         ready,
         client_id: clientId || null,
-        environment: isLive ? "live" : "sandbox",
+        environment: PAYPAL_ENVIRONMENT,
         amount: PRICE,
         currency: "USD",
         days: TERM_DAYS,
@@ -442,7 +457,7 @@ Deno.serve(async (req: Request) => {
         card_last4: /^\d{4}$/.test(String(card.last_digits ?? "")) ? String(card.last_digits) : null,
         paypal_fee_amount: Number.isFinite(fee) ? fee : null,
         paypal_net_amount: Number.isFinite(net) ? net : null,
-        paypal_environment: isLive ? "live" : "sandbox",
+        paypal_environment: PAYPAL_ENVIRONMENT,
         updated_at: new Date().toISOString(),
       }).eq("id", pending.id).eq("user_id", user.id);
       if (metadataError) {
