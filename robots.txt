@@ -9,4 +9,4 @@ Disallow: /rentals/messages.html
 Disallow: /rentals/my-listings.html
 Disallow: /rentals/admin.html
 
-Sitemap: https://kiranpatel001200-code.github.io/rentals/sitemap.xml
+Sitemap: https://renterhere.com/sitemap.xml
