@@ -56,6 +56,76 @@ async function paypalApi(path: string, token: string, method = "GET", body?: unk
   return d;
 }
 
+function escapeRefundHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+    if (ch === "&") return "&amp;";
+    if (ch === "<") return "&lt;";
+    if (ch === ">") return "&gt;";
+    if (ch === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+
+async function sendRefundStatusAlert(
+  payment: any, status: string, amount: number, refundId: string | null,
+  requestId: string, details: string,
+): Promise<boolean> {
+  const apiKey = (Deno.env.get("RESEND_API_KEY") ?? "").trim();
+  const from = (Deno.env.get("RESEND_FROM") ?? "RenterHere <notifications@mail.renterhere.com>").trim();
+  if (!apiKey || !from) {
+    console.error("Refund alert email is not configured (RESEND_API_KEY / RESEND_FROM).");
+    return false;
+  }
+  const to = ["kiranpatel001200@gmail.com"];
+  const safeStatus = String(status).slice(0, 80);
+  const safeDetails = String(details).slice(0, 450);
+  const safeRefund = String(refundId || "Not returned").slice(0, 80);
+  const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
+    <h2 style="margin-bottom:8px">RenterHere refund status: ${escapeRefundHtml(safeStatus)}</h2>
+    <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Product</b></td><td>Landlord Premium</td></tr>
+      <tr><td><b>Payment record</b></td><td>${escapeRefundHtml(payment.id)}</td></tr>
+      <tr><td><b>Buyer user ID</b></td><td>${escapeRefundHtml(payment.user_id)}</td></tr>
+      <tr><td><b>Original amount</b></td><td>${escapeRefundHtml(payment.amount)} ${escapeRefundHtml(payment.currency)}</td></tr>
+      <tr><td><b>Refund amount</b></td><td>${escapeRefundHtml(amount.toFixed(2))} ${escapeRefundHtml(payment.currency)}</td></tr>
+      <tr><td><b>PayPal capture ID</b></td><td>${escapeRefundHtml(payment.paypal_capture_id)}</td></tr>
+      <tr><td><b>PayPal refund ID</b></td><td>${escapeRefundHtml(safeRefund)}</td></tr>
+      <tr><td><b>Details</b></td><td>${escapeRefundHtml(safeDetails)}</td></tr>
+    </table>
+    <p>RenterHere automated refund alert.</p>
+  </div>`;
+  const textBody = [
+    "RenterHere refund status: " + safeStatus,
+    "Product: Landlord Premium",
+    "Payment record: " + String(payment.id),
+    "Buyer user ID: " + String(payment.user_id),
+    "Original amount: " + String(payment.amount) + " " + String(payment.currency),
+    "Refund amount: " + amount.toFixed(2) + " " + String(payment.currency),
+    "PayPal capture ID: " + String(payment.paypal_capture_id),
+    "PayPal refund ID: " + safeRefund,
+    "Details: " + safeDetails,
+  ].join("\n");
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "renterhere-refund-alert-" + requestId + "-" + safeStatus.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      },
+      body: JSON.stringify({ from, to, subject: "RenterHere refund " + safeStatus + " — Landlord Premium", html, text: textBody }),
+    });
+    if (!response.ok) {
+      console.error("Resend rejected the refund alert email. HTTP status:", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Refund alert email request failed:", error);
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   const respond = (body: unknown, status = 200) => json(body, status, origin);
@@ -201,19 +271,23 @@ Deno.serve(async (req: Request) => {
         if (!response.ok) {
           const issue = Array.isArray(refund.details) ? refund.details[0]?.issue : null;
           await admin.from("payments").update({ refund_status: "failed", refund_error: issue || "PayPal rejected the refund request." }).eq("id", paymentId).eq("refund_request_id", requestId);
+          await sendRefundStatusAlert(payment, "failed", refundAmount, null, requestId, issue || "PayPal rejected the refund request.");
           return respond({ error: issue ? "PayPal could not issue the refund (" + issue + ")." : "PayPal could not issue the refund. Check PayPal activity." }, 502);
         }
       } catch (_networkError) {
         // Keep the request pending: PayPal may have received it even if the connection dropped.
+        await sendRefundStatusAlert(payment, "needs review", refundAmount, null, requestId, "The connection dropped before PayPal returned a final refund result. Check PayPal activity before retrying.");
         return respond({ error: "Refund result is not yet confirmed. Check PayPal activity before retrying.", pending: true }, 202);
       }
 
       if (!refund?.id || !["COMPLETED", "PENDING"].includes(String(refund.status || ""))) {
         await admin.from("payments").update({ refund_status: "pending", refund_error: "PayPal refund status is not final. Verify in PayPal." }).eq("id", paymentId).eq("refund_request_id", requestId);
+        await sendRefundStatusAlert(payment, "pending review", refundAmount, refund?.id ?? null, requestId, "PayPal has not returned a final refund status. Verify the refund in PayPal.");
         return respond({ error: "PayPal accepted or is processing the request, but the final refund status is not confirmed yet.", pending: true }, 202);
       }
       if (refund.status === "PENDING") {
         await admin.from("payments").update({ refund_status: "pending", paypal_refund_id: refund.id, refund_error: "PayPal is processing this refund." }).eq("id", paymentId).eq("refund_request_id", requestId);
+        await sendRefundStatusAlert(payment, "pending", refundAmount, refund.id, requestId, "PayPal accepted the refund and is still processing it.");
         return respond({ ok: true, pending: true, refund_id: refund.id });
       }
 
@@ -227,7 +301,10 @@ Deno.serve(async (req: Request) => {
         refund_error: null,
         refunded_at: new Date().toISOString(),
       }).eq("id", paymentId).eq("refund_request_id", requestId);
-      if (saveError) return respond({ error: "PayPal refunded the payment, but RenterHere could not save the result. Keep PayPal refund ID " + refund.id + " for reconciliation." }, 500);
+      if (saveError) {
+        await sendRefundStatusAlert(payment, "completed - database save failed", refundAmount, refund.id, requestId, "PayPal completed the refund, but RenterHere could not save the refund status: " + saveError.message);
+        return respond({ error: "PayPal refunded the payment, but RenterHere could not save the result. Keep PayPal refund ID " + refund.id + " for reconciliation." }, 500);
+      }
 
       if (fullyRefunded && payment.subscription_id) {
         const { count } = await admin.from("payments").select("id", { count: "exact", head: true })
@@ -237,6 +314,7 @@ Deno.serve(async (req: Request) => {
             .eq("id", payment.subscription_id);
         }
       }
+      await sendRefundStatusAlert(payment, fullyRefunded ? "completed" : "partial completed", refundAmount, refund.id, requestId, fullyRefunded ? "The full payment has been refunded successfully." : "A partial refund has been completed successfully.");
       await admin.from("admin_audit_logs").insert({
         admin_id: user.id, action: "paypal_premium_refund",
         target_table: "payments", target_id: paymentId,
