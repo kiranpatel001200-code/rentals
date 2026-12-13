@@ -98,11 +98,14 @@ async function sendPaymentFailureAlert(
   const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
   const safeOrder = String(orderId || "Not created").slice(0, 80);
   const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
-  const subject = "RenterHere payment alert — " + safeProduct;
+  const environment = PAYPAL_ENVIRONMENT.toUpperCase();
+  const eventLabel = safeStage === "cancel" ? "payment cancelled" : "payment alert";
+  const subject = `RenterHere [${environment}] ${eventLabel} — ${safeProduct}`;
   const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
-    <h2 style="margin-bottom:8px">RenterHere payment needs attention</h2>
+    <h2 style="margin-bottom:8px">${safeStage === "cancel" ? "Payment cancelled" : "Payment attempt needs attention"} (${environment})</h2>
     <p>A payment or checkout event needs review. Confirm the final status in PayPal and RenterHere before changing Premium access.</p>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Environment</b></td><td>${escapeEmailHtml(environment)}</td></tr>
       <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
       <tr><td><b>Amount</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
       <tr><td><b>Buyer account</b></td><td>${escapeEmailHtml(buyer)}</td></tr>
@@ -114,7 +117,9 @@ async function sendPaymentFailureAlert(
     <p>RenterHere automated payment alert</p>
   </div>`;
   const textBody = [
-    "RenterHere payment alert needs attention", "Product: " + safeProduct,
+    "RenterHere payment alert needs attention",
+    "Environment: " + environment,
+    "Product: " + safeProduct,
     "Amount: " + amount + " USD", "Buyer account: " + buyer,
     "Checkout stage: " + safeStage, "PayPal order: " + safeOrder,
     "Details: " + safeReason,
@@ -125,7 +130,7 @@ async function sendPaymentFailureAlert(
       method: "POST",
       headers: {
         Authorization: "Bearer " + apiKey, "Content-Type": "application/json",
-        "Idempotency-Key": "renterhere-payment-alert-" + attemptId,
+        "Idempotency-Key": "renterhere-payment-alert-" + environment.toLowerCase() + "-" + attemptId,
       },
       body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
     });
@@ -157,12 +162,14 @@ async function sendPaymentSuccessAlert(
   const safeOrder = String(orderId).slice(0, 80);
   const safeCapture = String(captureId).slice(0, 80);
   const safeMethod = String(paymentMethod || "unknown").slice(0, 40);
+  const environment = PAYPAL_ENVIRONMENT.toUpperCase();
   const activeUntil = expiresAt ? new Date(expiresAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "Confirmed";
-  const subject = "RenterHere payment successful — " + safeProduct;
+  const subject = `RenterHere [${environment}] payment successful — ${safeProduct}`;
   const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
     <h2 style="margin-bottom:8px;color:#087443">Payment successful</h2>
     <p>PayPal confirmed the payment and RenterHere activated the Premium access.</p>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
+      <tr><td><b>Environment</b></td><td>${escapeEmailHtml(environment)}</td></tr>
       <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
       <tr><td><b>Amount paid</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
       <tr><td><b>Buyer account</b></td><td>${escapeEmailHtml(buyer)}</td></tr>
@@ -175,6 +182,7 @@ async function sendPaymentSuccessAlert(
   </div>`;
   const textBody = [
     "RenterHere payment successful",
+    "Environment: " + environment,
     "Product: " + safeProduct,
     "Amount paid: " + amount + " USD",
     "Buyer account: " + buyer,
@@ -189,7 +197,7 @@ async function sendPaymentSuccessAlert(
       headers: {
         Authorization: "Bearer " + apiKey,
         "Content-Type": "application/json",
-        "Idempotency-Key": "renterhere-payment-success-" + safeOrder,
+        "Idempotency-Key": "renterhere-payment-success-" + environment.toLowerCase() + "-" + safeOrder,
       },
       body: JSON.stringify({ from, to: recipients, subject, html, text: textBody }),
     });
