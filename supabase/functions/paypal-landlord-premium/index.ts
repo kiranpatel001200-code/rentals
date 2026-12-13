@@ -24,7 +24,11 @@ const ACTIVE_PAYPAL_ENVIRONMENT: PayPalEnvironment =
   (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
 
 function normalizePayPalEnvironment(value: unknown): PayPalEnvironment {
-  return String(value ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
+  const stored = String(value ?? "").trim().toLowerCase();
+  if (stored === "live") return "live";
+  if (stored === "sandbox") return "sandbox";
+  // Older payment rows may predate the environment audit column; preserve the prior active-mode behavior.
+  return ACTIVE_PAYPAL_ENVIRONMENT;
 }
 function paypalBaseFor(environment: PayPalEnvironment) {
   return environment === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
