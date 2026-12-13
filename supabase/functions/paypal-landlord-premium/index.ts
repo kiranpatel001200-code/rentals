@@ -19,14 +19,34 @@ const json = (body: unknown, status = 200, origin: string | null = null) =>
 
 const PRICE = "35.00";
 const PLAN_SLUG = "landlord-premium-yearly";
-const isLive = Deno.env.get("PAYPAL_ENV") === "live";
-const PAYPAL_BASE = isLive ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+type PayPalEnvironment = "sandbox" | "live";
+const ACTIVE_PAYPAL_ENVIRONMENT: PayPalEnvironment =
+  (Deno.env.get("PAYPAL_ENV") ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
 
-async function paypalToken(): Promise<string> {
-  const clientId = Deno.env.get("PAYPAL_CLIENT_ID") ?? "";
-  const secret = Deno.env.get("PAYPAL_SECRET") ?? "";
-  if (!clientId || !secret) throw new Error("PayPal checkout is not configured yet. Add the PayPal REST app Client ID and Secret in Supabase Edge Function secrets.");
-  const r = await fetch(PAYPAL_BASE + "/v1/oauth2/token", {
+function normalizePayPalEnvironment(value: unknown): PayPalEnvironment {
+  return String(value ?? "").trim().toLowerCase() === "live" ? "live" : "sandbox";
+}
+function paypalBaseFor(environment: PayPalEnvironment) {
+  return environment === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+}
+function paypalCredentials(environment: PayPalEnvironment = ACTIVE_PAYPAL_ENVIRONMENT) {
+  if (environment === "live") {
+    return {
+      clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
+      secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
+    };
+  }
+  return {
+    // Backward-compatible fallback keeps the currently working Sandbox pair online.
+    clientId: (Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim(),
+    secret: (Deno.env.get("PAYPAL_SANDBOX_SECRET") ?? Deno.env.get("PAYPAL_SECRET") ?? "").trim(),
+  };
+}
+
+async function paypalToken(environment: PayPalEnvironment = ACTIVE_PAYPAL_ENVIRONMENT): Promise<string> {
+  const { clientId, secret } = paypalCredentials(environment);
+  if (!clientId || !secret) throw new Error("PayPal credentials are not configured for the selected environment.");
+  const r = await fetch(paypalBaseFor(environment) + "/v1/oauth2/token", {
     method: "POST",
     headers: {
       Authorization: "Basic " + btoa(clientId + ":" + secret),
@@ -39,8 +59,8 @@ async function paypalToken(): Promise<string> {
   return d.access_token as string;
 }
 
-async function paypalApi(path: string, token: string, method = "GET", body?: unknown) {
-  const r = await fetch(PAYPAL_BASE + path, {
+async function paypalApi(path: string, token: string, method = "GET", body?: unknown, environment: PayPalEnvironment = ACTIVE_PAYPAL_ENVIRONMENT) {
+  const r = await fetch(paypalBaseFor(environment) + path, {
     method,
     headers: {
       Authorization: "Bearer " + token,
@@ -223,7 +243,7 @@ Deno.serve(async (req: Request) => {
         const payments = [...landlordPayments, ...renterPayments, ...listingPayments]
           .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 500);
-        return respond({ ok: true, environment: isLive ? "live" : "sandbox", total: payments.length, payments });
+        return respond({ ok: true, environment: ACTIVE_PAYPAL_ENVIRONMENT, total: payments.length, payments });
       }
 
       const paymentId = String(body.payment_id ?? "");
@@ -233,7 +253,7 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "Choose a valid payment and refund amount." }, 400);
       }
       const { data: payment, error: paymentError } = await admin.from("payments")
-        .select("id,user_id,payment_type,subscription_id,paypal_capture_id,amount,currency,status,refund_status,refund_request_id,refunded_amount")
+        .select("id,user_id,payment_type,subscription_id,paypal_capture_id,amount,currency,status,refund_status,refund_request_id,refunded_amount,paypal_environment")
         .eq("id", paymentId).maybeSingle();
       if (paymentError || !payment) return respond({ error: "Payment record was not found." }, 404);
       if (payment.payment_type !== "subscription" || payment.status !== "completed" || !payment.paypal_capture_id) {
@@ -252,10 +272,11 @@ Deno.serve(async (req: Request) => {
         .select("id").maybeSingle();
       if (lockError || !locked) return respond({ error: "This payment is already being processed. Refresh the dashboard." }, 409);
 
-      const token = await paypalToken();
+      const refundEnvironment = normalizePayPalEnvironment(payment.paypal_environment);
+      const token = await paypalToken(refundEnvironment);
       let refund: any;
       try {
-        const response = await fetch(PAYPAL_BASE + "/v2/payments/captures/" + encodeURIComponent(payment.paypal_capture_id) + "/refund", {
+        const response = await fetch(paypalBaseFor(refundEnvironment) + "/v2/payments/captures/" + encodeURIComponent(payment.paypal_capture_id) + "/refund", {
           method: "POST",
           headers: {
             Authorization: "Bearer " + token,
@@ -332,7 +353,7 @@ Deno.serve(async (req: Request) => {
       return respond({
         ready: Boolean(clientId && secret),
         client_id: clientId || null,
-        environment: isLive ? "live" : "sandbox",
+        environment: ACTIVE_PAYPAL_ENVIRONMENT,
         amount: PRICE,
         currency: "USD",
       });
@@ -396,7 +417,7 @@ Deno.serve(async (req: Request) => {
         currency: "USD",
         status: "pending",
         account_role: profile.role,
-        paypal_environment: isLive ? "live" : "sandbox",
+        paypal_environment: ACTIVE_PAYPAL_ENVIRONMENT,
       });
       if (pendingError) throw new Error("The payment order could not be saved. Please contact support before trying again.");
       return respond({ id: order.id });
@@ -484,7 +505,7 @@ Deno.serve(async (req: Request) => {
         paypal_fee_amount: Number.isFinite(fee) ? fee : null,
         paypal_net_amount: Number.isFinite(net) ? net : null,
         account_role: profile.role,
-        paypal_environment: isLive ? "live" : "sandbox",
+        paypal_environment: ACTIVE_PAYPAL_ENVIRONMENT,
       }).eq("paypal_order_id", orderId).eq("user_id", user.id);
       if (metadataError) console.error("Payment metadata could not be saved:", metadataError.message);
 
