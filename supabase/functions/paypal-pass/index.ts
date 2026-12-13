@@ -70,10 +70,10 @@ async function sendPaymentFailureAlert(
   const safeReason = String(reason || "The buyer's checkout did not complete.").slice(0, 450);
   const safeOrder = String(orderId || "Not created").slice(0, 80);
   const buyer = String(user?.email ?? "Unknown user").slice(0, 200);
-  const subject = "RenterHere payment not completed — " + safeProduct;
+  const subject = "RenterHere payment alert — " + safeProduct;
   const html = `<div style="font-family:Arial,sans-serif;color:#1d2939;line-height:1.6">
     <h2 style="margin-bottom:8px">RenterHere payment needs attention</h2>
-    <p>A buyer's checkout did not complete. Do not grant Premium unless PayPal confirms a completed capture.</p>
+    <p>A payment or checkout event needs review. Confirm the final status in PayPal and RenterHere before changing Premium access.</p>
     <table cellpadding="7" cellspacing="0" style="border-collapse:collapse">
       <tr><td><b>Product</b></td><td>${escapeEmailHtml(safeProduct)}</td></tr>
       <tr><td><b>Amount</b></td><td>${escapeEmailHtml(amount)} USD</td></tr>
@@ -86,7 +86,7 @@ async function sendPaymentFailureAlert(
     <p>RenterHere automated payment alert</p>
   </div>`;
   const textBody = [
-    "RenterHere payment needs attention", "Product: " + safeProduct,
+    "RenterHere payment alert needs attention", "Product: " + safeProduct,
     "Amount: " + amount + " USD", "Buyer account: " + buyer,
     "Checkout stage: " + safeStage, "PayPal order: " + safeOrder,
     "Details: " + safeReason,
@@ -243,7 +243,7 @@ Deno.serve(async (req) => {
       const attemptId = /^[a-f0-9-]{36}$/i.test(attemptIdRaw) ? attemptIdRaw : crypto.randomUUID();
       const orderId = String(body.orderID ?? "").slice(0, 40);
       if (orderId && !/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid order reference." }, 400);
-      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility"].includes(String(body.stage))
+      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility", "recording", "activation"].includes(String(body.stage))
         ? String(body.stage) : "checkout";
       const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
       const emailed = await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(PRICE), stage, reason, orderId || null, attemptId);
@@ -345,11 +345,15 @@ Deno.serve(async (req) => {
         account_role: "renter",
       });
       // 23505 = a parallel request already recorded this same order, which is fine.
-      if (pe && pe.code !== "23505") console.error("pass_payments insert failed", orderId, cap.id, pe.message);
+      if (pe && pe.code !== "23505") {
+        console.error("pass_payments insert failed", orderId, cap.id, pe.message);
+        await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(cap.amount.value), "recording", "PayPal captured the payment, but the payment audit record could not be saved: " + pe.message, orderId, crypto.randomUUID());
+      }
 
       const g = await grantPass(Date.now());
       if (g.error) {
         console.error("contact_passes upsert failed", orderId, cap.id, g.error.message);
+        await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(cap.amount.value), "activation", "PayPal captured the payment, but Contact Pass activation failed: " + g.error.message, orderId, crypto.randomUUID());
         return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
       }
       // Notify the site owner only after PayPal confirms capture and Contact Pass activation succeeds.
