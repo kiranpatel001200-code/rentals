@@ -100,11 +100,11 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
     <p class="sub">Please use an email address where our team can reach you. Do not include your password or payment card details.</p>
     <form id="contactForm" novalidate>
       <label for="n">Your name</label>
-      <input id="n" name="full_name" autocomplete="name" minlength="2" maxlength="100" required>
+      <input id="n" name="full_name" autocomplete="name" minlength="2" maxlength="100">
       <label for="e">Email address</label>
-      <input id="e" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <input id="e" name="email" type="email" autocomplete="email" maxlength="254">
       <label for="s">What can we help with?</label>
-      <select id="s" name="topic" required>
+      <select id="s" name="topic">
         <option>Renting a home</option>
         <option>Listing a property</option>
         <option>Premium contact upgrade</option>
@@ -112,7 +112,7 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
         <option>Other</option>
       </select>
       <label for="m">Message</label>
-      <textarea id="m" name="message" minlength="10" maxlength="2000" required placeholder="Tell us how we can help (10–2,000 characters)."></textarea>
+      <textarea id="m" name="message" minlength="10" maxlength="2000" placeholder="Tell us how we can help (10–2,000 characters)."></textarea>
       <button id="sendRequest" type="submit">Send message</button>
       <p id="contactStatus" class="status" role="status" aria-live="polite"></p>
     </form>
@@ -142,6 +142,57 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
     </div>
   </div>
 </footer>
+<script>
+(function(){
+  var form=document.getElementById("contactForm");
+  if(!form) return;
+  var fields=[
+    {id:"n",message:"Please enter your name (2–100 characters).",test:function(v){return v.length>=2&&v.length<=100;}},
+    {id:"e",message:"Please enter a valid email address.",test:function(v){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(v);}},
+    {id:"s",message:"Please choose a topic.",test:function(v){return !!v;}},
+    {id:"m",message:"Please enter a message between 10 and 2,000 characters.",test:function(v){return v.length>=10&&v.length<=2000;}}
+  ];
+  function clear(item){
+    var field=document.getElementById(item.id);
+    field.removeAttribute("aria-invalid");
+    var error=document.getElementById(item.id+"Error");
+    if(error) error.textContent="";
+  }
+  fields.forEach(function(item){
+    var field=document.getElementById(item.id);
+    ["input","change"].forEach(function(type){field.addEventListener(type,function(){clear(item);});});
+  });
+  form.addEventListener("submit",function(event){
+    var first=null;
+    fields.forEach(function(item){
+      clear(item);
+      var field=document.getElementById(item.id);
+      var value=field.value.trim();
+      if(!item.test(value)){
+        field.setAttribute("aria-invalid","true");
+        var error=document.getElementById(item.id+"Error");
+        if(!error){
+          error=document.createElement("span");
+          error.id=item.id+"Error";
+          error.className="field-error";
+          error.setAttribute("role","alert");
+          field.insertAdjacentElement("afterend",error);
+        }
+        error.textContent=item.message;
+        if(!first) first=field;
+      }
+    });
+    if(first){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      var status=document.getElementById("contactStatus");
+      status.textContent="Please correct the highlighted fields and try again.";
+      status.className="status err";
+      first.focus();
+    }
+  },true);
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
