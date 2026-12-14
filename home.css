@@ -7,7 +7,7 @@ a{color:#155fc0;text-decoration:none}
 button,input,select,textarea{font:inherit}
 .wrap{width:min(1120px,100%);margin-inline:auto;padding-inline:24px}
 .top{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #dce5f2}
-.top>.wrap{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.top>.wrap{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px;font-size:0}
 .brand{display:block;width:220px;height:46px;flex:0 0 220px;background:url("renterhere-logo.svg") left center/contain no-repeat}
 .brand-mark,.brand>span{display:none}
 #nav{display:flex;align-items:center;gap:24px}
