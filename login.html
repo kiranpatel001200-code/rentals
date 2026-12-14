@@ -49,7 +49,7 @@ small{color:var(--muted)}
 .card button.link{background:none;color:var(--muted);text-decoration:underline;margin-top:8px;padding:6px}
 .card .btn{display:block;text-align:center}
 #msg{margin-top:14px;min-height:1.4em;font-size:.95rem}
-#msg.err{color:#b3261e}
+#msg.err{color:#b3261e}\n.field-error{display:block;margin:4px 0 0;color:#b3261e;font-size:.86rem}\ninput[aria-invalid="true"]{border-color:#b3261e;outline:2px solid #f5c7c4}
 #msg.ok{color:#0f6b4f}
 ol{padding-left:1.2em;color:var(--muted)}
 ol li{margin-bottom:6px}
@@ -115,7 +115,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <section class="banner"><div class="wrap"><h1>Log in or sign up</h1><p>Use your account to list a property, write a review and manage your details.</p></div></section>
 <div class="card">
 
-<form id="stEmail">
+<form id="stEmail" novalidate>
 <h2>Welcome to RenterHere</h2>
 <p class="sub">Enter your email to log in or create an account.</p>
 <label for="eEmail">Email</label>
@@ -123,7 +123,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <button type="submit" id="eBtn">Continue</button>
 </form>
 
-<form id="stLogin" class="hide">
+<form id="stLogin" class="hide" novalidate>
 <h2>Welcome back</h2>
 <label for="lEmail">Email</label>
 <input id="lEmail" type="email" autocomplete="email" required>
@@ -172,7 +172,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <button type="button" class="link" id="cBack">Back to log in</button>
 </div>
 
-<form id="stForgot" class="hide">
+<form id="stForgot" class="hide" novalidate>
 <h2>Reset your password</h2>
 <p class="sub">Enter your email and we will send you a reset link or code.</p>
 <label for="fEmail">Email</label>
@@ -258,6 +258,30 @@ function show(step){
   say("");
 }
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
+function validEmail(value){ return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value); }
+function setFieldError(id, message){
+  var field = $(id);
+  var error = $(id + "Error");
+  if(!error){
+    error = document.createElement("span");
+    error.id = id + "Error";
+    error.className = "field-error";
+    error.setAttribute("role", "alert");
+    field.insertAdjacentElement("afterend", error);
+  }
+  error.textContent = message;
+  field.setAttribute("aria-invalid", "true");
+  field.focus();
+}
+function clearFieldError(id){
+  var field = $(id);
+  var error = $(id + "Error");
+  field.removeAttribute("aria-invalid");
+  if(error) error.textContent = "";
+}
+["eEmail","lEmail","lPass","fEmail"].forEach(function(id){
+  $(id).addEventListener("input", function(){ clearFieldError(id); });
+});
 function friendly(err){
   var m = (err && err.message) || "Something went wrong.";
   if(/invalid login/i.test(m)) return "Wrong email or password.";
