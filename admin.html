@@ -188,7 +188,7 @@ function chip(text, cls){ return el("span", "st " + (cls || ""), text); }
 
 /* ---------- overview ---------- */
 async function overview(box){
-  var q = function(t, f){ return f(sb.from(t).select("id", { count: "exact", head: true })); };
+  var q = function(t, f){ return f(sb.from(t).select(t === "contact_passes" ? "user_id" : "id", { count: "exact", head: true })); };
   var r = await Promise.all([
     q("profiles", function(x){ return x; }), q("inquiries", function(x){ return x; }), q("contact_passes", function(x){ return x; }),
     q("listing_reports", function(x){ return x.eq("status", "pending"); }),
