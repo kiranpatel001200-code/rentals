@@ -144,27 +144,26 @@ Deno.serve(async (req: Request) => {
     const recipientRole = recipient?.role || "renter";
     const tab = recipientRole === "landlord" || recipientRole === "admin" ? "received" : "sent";
     const messageUrl = `${SITE}messages.html?tab=${tab}&inquiry=${encodeURIComponent(inquiry.id)}`;
-    const subject = `New reply from ${firstName} on RenterHere`;
+    const subject = "You have a new message on RenterHere";
     const html = `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New reply on RenterHere</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>You have a new message</title></head>
 <body style="margin:0;padding:24px 12px;background:#f4faf8;font-family:Arial,sans-serif;color:#1a2e2c">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #d6e8e3;border-radius:18px;padding:26px">
     <div style="text-align:center;margin-bottom:18px">
       ${avatar}
-      <h1 style="font-size:22px;line-height:1.25;color:#0a2e36;margin:14px 0 6px">New reply from ${esc(firstName)}</h1>
+      <h1 style="font-size:22px;line-height:1.25;color:#0a2e36;margin:14px 0 6px">You have a new message</h1>
+      <p style="font-size:16px;line-height:1.5;margin:12px 0 22px">From <b>${esc(firstName)}</b></p>
     </div>
-    <p style="font-size:16px;line-height:1.55;margin:18px 0">${esc(firstName)} replied in your conversation about <b>${esc(listingTitle)}</b>.</p>
-    <p style="font-size:14px;line-height:1.5;color:#5a6e6b;margin:0 0 22px">Sign in to RenterHere to read the reply and continue the conversation.</p>
     <p style="text-align:center;margin:0 0 20px">
       <a href="${messageUrl}" style="display:inline-block;background:#0b7a6e;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 28px;border-radius:10px">View Message</a>
     </p>
-    <p style="font-size:12px;line-height:1.5;color:#6b7c78;border-top:1px solid #e5efec;padding-top:16px;margin:0">This notification does not contain the conversation text or the sender's private contact details.</p>
+    <p style="font-size:12px;line-height:1.5;color:#6b7c78;border-top:1px solid #e5efec;padding-top:16px;margin:0">You received this notification because someone sent you a message on RenterHere. The message itself is available after you sign in.</p>
   </div>
 </body>
 </html>`;
 
-    const from = "RenterHere <notifications@mail.renterhere.com>";
+    const from = (Deno.env.get("RESEND_FROM") || "RenterHere <notifications@mail.renterhere.com>").trim();
     let response: Response;
     try {
       response = await fetch("https://api.resend.com/emails", {
