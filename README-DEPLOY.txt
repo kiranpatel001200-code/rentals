@@ -37,7 +37,7 @@ EMAIL AND RESEND
 - Supabase > Edge Functions > Secrets:
     RESEND_API_KEY
     RESEND_FROM     (used by welcome-email and Contact Us notifications; must be a verified sender)
-- Inquiry and reply notifications use notifications@mail.renterhere.com as their From address.
+- Inquiry and reply notifications use the RESEND_FROM Edge Function secret when set. Set it to `RenterHere <hello@renterhere.com>` only after `renterhere.com` is verified in Resend; otherwise the functions retain the existing notifications@mail.renterhere.com fallback.
 - The Resend domain mail.renterhere.com currently needs DNS verification. Add the exact DKIM TXT, SPF MX, SPF TXT and CNAME records shown in Resend to the DNS provider. Do not create a second SPF TXT record at the same hostname; merge SPF mechanisms if one already exists. Do not replace unrelated MX records.
 - Until Resend verifies mail.renterhere.com and the sender, app messages still save in RenterHere, but email alerts cannot be considered operational or guaranteed.
 - Contact Us submissions are saved in the database even when email delivery fails; the page supports retrying the notification.
