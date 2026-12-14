@@ -361,7 +361,14 @@ async function routeEmail(email, btn){
 }
 $("stEmail").onsubmit = function(e){
   e.preventDefault();
-  return routeEmail($("eEmail").value.trim().toLowerCase(), "eBtn");
+  var email = $("eEmail").value.trim().toLowerCase();
+  clearFieldError("eEmail");
+  if(!$("eEmail").value.trim() || !$("eEmail").checkValidity()){
+    setFieldError("eEmail", "Please enter a valid email address to continue.");
+    say("Check your email address and try again.", "err");
+    return;
+  }
+  return routeEmail(email, "eBtn");
 };
 
 /* Google OAuth: Supabase creates the profile through the existing auth.users trigger. */
@@ -392,8 +399,19 @@ $("fBack").onclick = function(){ show("stLogin"); };
 /* Log in */
 $("stLogin").onsubmit = async function(e){
   e.preventDefault();
-  var email = $("lEmail").value.trim();
-  if(email.toLowerCase() !== checkedEmail){ return routeEmail(email.toLowerCase(), "lBtn"); }
+  var email = $("lEmail").value.trim().toLowerCase();
+  clearFieldError("lEmail"); clearFieldError("lPass");
+  if(!$("lEmail").value.trim() || !$("lEmail").checkValidity()){
+    setFieldError("lEmail", "Please enter a valid email address.");
+    say("Enter a valid email address before logging in.", "err");
+    return;
+  }
+  if(!$("lPass").value){
+    setFieldError("lPass", "Please enter your password.");
+    say("Your password is required to log in.", "err");
+    return;
+  }
+  if(email !== checkedEmail){ return routeEmail(email, "lBtn"); }
   busy("lBtn", true); say("Logging in...");
   var res = await sb.auth.signInWithPassword({ email: email, password: $("lPass").value });
   busy("lBtn", false);
@@ -592,7 +610,13 @@ $("cCode").onkeydown = function(e){ if(e.key === "Enter"){ e.preventDefault(); v
 /* Forgot password */
 $("stForgot").onsubmit = async function(e){
   e.preventDefault();
-  var email = $("fEmail").value.trim();
+  var email = $("fEmail").value.trim().toLowerCase();
+  clearFieldError("fEmail");
+  if(!$("fEmail").value.trim() || !$("fEmail").checkValidity()){
+    setFieldError("fEmail", "Please enter a valid email address.");
+    say("Enter a valid email address to receive a password reset email.", "err");
+    return;
+  }
   busy("fBtn", true); say("Sending...");
   var res = await sb.auth.resetPasswordForEmail(email, { redirectTo: SITE + "login.html" });
   busy("fBtn", false);
