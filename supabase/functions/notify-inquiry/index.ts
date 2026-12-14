@@ -153,6 +153,21 @@ Deno.serve(async (req: Request) => {
     if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
     if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
+    // Recipient-wide rolling cooldown: one message email per recipient every 30 minutes.
+    const { data: cooldownClaimRaw, error: cooldownError } = await admin.rpc(
+      "renterhere_claim_message_email_cooldown",
+      { p_recipient_id: inq.landlord_id },
+    );
+    if (cooldownError) {
+      await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
+      console.error("RenterHere inquiry email cooldown check failed", { code: cooldownError.code });
+      return json({ error: "Could not reserve the email notification" }, 503, origin);
+    }
+    if (!cooldownClaimRaw) {
+      return json({ skipped: "recipient email cooldown active" }, 200, origin);
+    }
+    const cooldownClaimAt = String(cooldownClaimRaw);
+
     const sender = (Deno.env.get("RESEND_FROM") || "RenterHere <notifications@mail.renterhere.com>").trim();
 
     let response: Response;
@@ -170,12 +185,22 @@ Deno.serve(async (req: Request) => {
       });
     } catch {
       await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
+      const { error: releaseError } = await admin.rpc("renterhere_release_message_email_cooldown", {
+        p_recipient_id: inq.landlord_id,
+        p_claimed_at: cooldownClaimAt,
+      });
+      if (releaseError) console.error("RenterHere inquiry cooldown release failed", { code: releaseError.code });
       return json({ error: "Could not reach the email provider" }, 502, origin);
     }
 
     if (!response.ok) {
       console.error("RenterHere inquiry email provider rejected request", { status: response.status });
       await admin.from("inquiries").update({ notified_at: null }).eq("id", inq.id).eq("notified_at", claimAt);
+      const { error: releaseError } = await admin.rpc("renterhere_release_message_email_cooldown", {
+        p_recipient_id: inq.landlord_id,
+        p_claimed_at: cooldownClaimAt,
+      });
+      if (releaseError) console.error("RenterHere inquiry cooldown release failed", { code: releaseError.code });
       return json({ error: "Email provider refused the message", provider_status: response.status }, 502, origin);
     }
     const providerResult = await response.json().catch(() => ({}));
