@@ -168,6 +168,28 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
     });
   }
   var submissionId = makeSubmissionId();
+  function clearFieldError(field){
+    field.removeAttribute("aria-invalid");
+    var old = document.getElementById(field.id + "Error");
+    if(old) old.textContent = "";
+  }
+  function fieldError(field, message){
+    field.setAttribute("aria-invalid", "true");
+    var node = document.getElementById(field.id + "Error");
+    if(!node){
+      node = document.createElement("span");
+      node.id = field.id + "Error";
+      node.className = "field-error";
+      node.setAttribute("role", "alert");
+      field.insertAdjacentElement("afterend", node);
+    }
+    node.textContent = message;
+  }
+  ["n","e","s","m"].forEach(function(id){
+    var field = document.getElementById(id);
+    field.addEventListener("input", function(){ clearFieldError(field); });
+    field.addEventListener("change", function(){ clearFieldError(field); });
+  });
   form.addEventListener("submit", async function(event){
     event.preventDefault();
     var status = document.getElementById("contactStatus");
@@ -176,9 +198,24 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
     var email = document.getElementById("e").value.trim();
     var topic = document.getElementById("s").value;
     var message = document.getElementById("m").value.trim();
-    if(fullName.length < 2 || fullName.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 10 || message.length > 2000){
-      status.textContent = "Please enter a name (2–100 characters), a valid email address, and a message between 10 and 2,000 characters.";
+    var nameField = document.getElementById("n");
+    var emailField = document.getElementById("e");
+    var topicField = document.getElementById("s");
+    var messageField = document.getElementById("m");
+    [nameField,emailField,topicField,messageField].forEach(clearFieldError);
+    var firstInvalid = null;
+    function invalid(field, message){
+      fieldError(field, message);
+      if(!firstInvalid) firstInvalid = field;
+    }
+    if(fullName.length < 2 || fullName.length > 100) invalid(nameField, "Please enter your name (2–100 characters).");
+    if(!emailField.value.trim() || !emailField.checkValidity()) invalid(emailField, "Please enter a valid email address.");
+    if(!topicField.value) invalid(topicField, "Please choose a topic.");
+    if(message.length < 10 || message.length > 2000) invalid(messageField, "Please enter a message between 10 and 2,000 characters.");
+    if(firstInvalid){
+      status.textContent = "Please correct the highlighted fields and try again.";
       status.className = "status err";
+      firstInvalid.focus();
       return;
     }
     button.disabled = true;
