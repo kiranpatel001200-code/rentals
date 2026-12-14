@@ -138,6 +138,21 @@ Deno.serve(async (req: Request) => {
     if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
     if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
+    // Recipient-wide rolling cooldown: one message email per recipient every 30 minutes.
+    const { data: cooldownClaimRaw, error: cooldownError } = await admin.rpc(
+      "renterhere_claim_message_email_cooldown",
+      { p_recipient_id: reply.recipient_id },
+    );
+    if (cooldownError) {
+      await admin.from("inquiry_replies").update({ notified_at: null }).eq("id", reply.id).eq("notified_at", claimedAt);
+      console.error("RenterHere reply email cooldown check failed", { code: cooldownError.code });
+      return json({ error: "Could not reserve the email notification" }, 503, origin);
+    }
+    if (!cooldownClaimRaw) {
+      return json({ skipped: "recipient email cooldown active" }, 200, origin);
+    }
+    const cooldownClaimAt = String(cooldownClaimRaw);
+
     const firstName = ((sender?.full_name || "").trim().split(/\s+/)[0] || "Someone").slice(0, 40);
     const avatar = profilePhotoMarkup(sender?.avatar_url, firstName);
     const listingTitle = (listing?.title || "your listing").slice(0, 180);
@@ -175,11 +190,21 @@ Deno.serve(async (req: Request) => {
       });
     } catch {
       await admin.from("inquiry_replies").update({ notified_at: null }).eq("id", reply.id).eq("notified_at", claimedAt);
+      const { error: releaseError } = await admin.rpc("renterhere_release_message_email_cooldown", {
+        p_recipient_id: reply.recipient_id,
+        p_claimed_at: cooldownClaimAt,
+      });
+      if (releaseError) console.error("RenterHere reply cooldown release failed", { code: releaseError.code });
       return json({ error: "Could not reach the email provider" }, 502, origin);
     }
     if (!response.ok) {
       console.error("RenterHere reply email provider rejected request", { status: response.status });
       await admin.from("inquiry_replies").update({ notified_at: null }).eq("id", reply.id).eq("notified_at", claimedAt);
+      const { error: releaseError } = await admin.rpc("renterhere_release_message_email_cooldown", {
+        p_recipient_id: reply.recipient_id,
+        p_claimed_at: cooldownClaimAt,
+      });
+      if (releaseError) console.error("RenterHere reply cooldown release failed", { code: releaseError.code });
       return json({ error: "Email provider refused the message", provider_status: response.status }, 502, origin);
     }
     const providerResult = await response.json().catch(() => ({}));
