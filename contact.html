@@ -50,7 +50,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid #cbe8e1;border-color:v
 button{margin-top:16px;background:var(--blue);color:#fff;font:700 1rem Inter,system-ui,sans-serif;border:0;border-radius:10px;padding:12px 20px;cursor:pointer}
 button:disabled{opacity:.65;cursor:wait}
 .status{min-height:1.5em;margin:12px 0 0;font-size:.94rem}
-.status.ok{color:#0f6b4f}.status.err{color:#b3261e}
+.status.ok{color:#0f6b4f}.status.err{color:#b3261e}\n.field-error{display:block;min-height:1.25em;margin:3px 0 0;color:#b3261e;font-size:.86rem}\ninput[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#b3261e;outline-color:#f5c7c4}
 .topics{display:grid;gap:14px}
 .topic{border:1px solid var(--line);border-radius:13px;padding:15px;background:#f7fbfa}
 .topic b{display:block;color:var(--navy);margin-bottom:3px}
@@ -98,7 +98,7 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
   <section class="panel">
     <h2>Send us a message</h2>
     <p class="sub">Please use an email address where our team can reach you. Do not include your password or payment card details.</p>
-    <form id="contactForm">
+    <form id="contactForm" novalidate>
       <label for="n">Your name</label>
       <input id="n" name="full_name" autocomplete="name" minlength="2" maxlength="100" required>
       <label for="e">Email address</label>
