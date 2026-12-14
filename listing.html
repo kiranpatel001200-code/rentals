@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
 <head>
 <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-T84MKMRT');</script>
@@ -571,6 +571,22 @@ async function init(){
     function setMeta(attr, key, val){ var m = document.querySelector("meta[" + attr + "=\"" + key + "\"]"); if(!m){ m = document.createElement("meta"); m.setAttribute(attr, key); document.head.appendChild(m); } m.setAttribute("content", val); }
     var c = document.querySelector("link[rel=\"canonical\"]"); if(!c){ c = document.createElement("link"); c.rel = "canonical"; document.head.appendChild(c); } c.href = pageUrl;
     setMeta("property", "og:title", document.title); setMeta("property", "og:description", md ? md.content : "Rental details on RenterHere."); setMeta("property", "og:url", pageUrl);
+    if(l.status === "approved" && !mine){
+      try{
+        var price = Number(l.monthly_rent);
+        var imgs = (l.listing_images || []).slice().sort(function(a, b){ return (b.is_primary === true) - (a.is_primary === true) || (a.display_order || 0) - (b.display_order || 0); }).map(function(i){ return i.url; }).filter(Boolean).slice(0, 5);
+        var node = { "@type": "RealEstateListing", "name": l.title, "url": pageUrl, "inLanguage": "en-US", "datePosted": l.created_at, "description": String(l.description || "").slice(0, 500),
+          "offers": { "@type": "Offer", "price": price, "priceCurrency": "USD", "priceSpecification": { "@type": "UnitPriceSpecification", "price": price, "priceCurrency": "USD", "unitCode": "MON" } },
+          "about": { "@type": "Accommodation", "numberOfBedrooms": l.bedrooms, "numberOfBathroomsTotal": Number(l.bathrooms), "address": { "@type": "PostalAddress", "addressLocality": l.city, "addressRegion": String(l.state).trim(), "postalCode": l.zip_code, "addressCountry": "US" } } };
+        if(imgs.length) node.image = imgs;
+        var ld = { "@context": "https://schema.org", "@graph": [ node, { "@type": "BreadcrumbList", "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://renterhere.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Rentals", "item": "https://renterhere.com/listings.html" },
+          { "@type": "ListItem", "position": 3, "name": l.title, "item": pageUrl } ] } ] };
+        var oldLd = document.getElementById("listing-ld"); if(oldLd) oldLd.remove();
+        var sc = document.createElement("script"); sc.type = "application/ld+json"; sc.id = "listing-ld"; sc.textContent = JSON.stringify(ld); document.head.appendChild(sc);
+      }catch(e){}
+    }
   })();
   $("price").textContent = "$" + Number(l.monthly_rent).toLocaleString("en-US") + " / month";
   $("ttl").textContent = l.title;

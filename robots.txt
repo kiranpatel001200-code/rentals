@@ -9,4 +9,22 @@ Disallow: /rentals/messages.html
 Disallow: /rentals/my-listings.html
 Disallow: /rentals/admin.html
 
+# AI search and answer engines are welcome to read the public pages.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /account.html
+Disallow: /messages.html
+Disallow: /my-listings.html
+Disallow: /admin.html
+Disallow: /rentals/account.html
+Disallow: /rentals/messages.html
+Disallow: /rentals/my-listings.html
+Disallow: /rentals/admin.html
+
 Sitemap: https://renterhere.com/sitemap.xml
