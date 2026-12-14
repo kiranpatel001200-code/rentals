@@ -25,7 +25,7 @@
 
     var footerHTML='<footer class="site-footer"><div class="wrap">'+
       '<div class="ft-grid">'+
-      '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p><p class=\"ft-social\" style=\"margin:14px 0 0\"><b>Follow us:</b> <a href=\"https://www.facebook.com/61596672250086/\" target=\"_blank\" rel=\"noopener noreferrer me\" aria-label=\"RenterHere on Facebook\">Facebook</a> &middot; <a href=\"https://x.com/renterhere\" target=\"_blank\" rel=\"noopener noreferrer me\" aria-label=\"RenterHere on X (Twitter)\">X (Twitter)</a></p></div>'+
+      '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
       '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="blog.html">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
       '<div><h3>Why renters like RenterHere</h3><ul><li>Browse apartments, houses and rooms without signing in</li><li>Search by city, ZIP code or address</li><li>Message landlords directly through RenterHere</li><li>Optional Contact Pass unlocks direct contact details for up to three listings</li><li>Accounts are verified by email</li></ul></div>'+
       '</div>'+
@@ -34,6 +34,7 @@
       '<p class="ft-note"><b>Stay safe when you rent.</b> We act on reports, but no website can promise that every listing is perfect. Always see the home in person, read the lease before you sign, and never send money to someone you have not met. If something feels wrong, walk away.</p>'+
       '<p class="ft-legal"><a href="contact.html">Contact Us</a> &middot; <a href="privacy.html">Privacy Policy</a> &middot; <a href="terms.html">Terms of Service</a> &middot; <a href="safety.html">Rental safety tips</a> &middot; <a href="sitemap.html">Sitemap</a></p>'+
       '<p class="ft-copy">&copy; '+new Date().getFullYear()+' RenterHere &middot; Better Homes. Happier Lives.</p>'+
+      '<div class="ft-social-row" role="group" aria-label="Follow RenterHere"><span class="ft-social-label">Follow us</span><a class="ft-social-icon" href="https://www.facebook.com/61596672250086/" target="_blank" rel="noopener noreferrer" aria-label="RenterHere on Facebook" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.3 21v-8.2h2.8l.4-3.2h-3.2V7.5c0-.9.3-1.5 1.5-1.5h1.8V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.2v2.4H7.1v3.2h2.8V21z"/></svg><span class="ft-sr-only">Facebook</span></a><a class="ft-social-icon" href="https://x.com/renterhere" target="_blank" rel="noopener noreferrer" aria-label="RenterHere on X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 1.2h3.6l-7.9 9 9.3 12.6h-7.3l-5.7-7.5-6.6 7.5H.7l8.5-9.8L0 1.2h7.5l5.2 6.9zm-1.3 19.4h2L6.4 3.2H4.3z"/></svg><span class="ft-sr-only">X</span></a></div>'+
       '</div></footer>';
     var footerMount=document.getElementById("footer");
     if(footerMount && footerMount.tagName==="DIV"){
@@ -82,6 +83,15 @@
         "header.top .menu span{display:block;width:22px;height:2px;background:#0b2858;margin:5px 0;border-radius:2px}"+
         "@media(max-width:900px){header.top nav{gap:14px}header.top nav a{font-size:.94rem}}"+
         "@media(max-width:760px){header.top .wrap{flex-wrap:wrap;gap:10px}header.top .menu{display:block;min-width:44px;min-height:44px}header.top nav{display:none!important;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:6px 0 4px}header.top nav.open{display:flex!important}header.top nav a{padding:13px 4px;border-bottom:1px solid #dce5f2;white-space:normal}header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;border:0}}";
+      sharedStyle.textContent +=
+        ".ft-social-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px auto 0;padding-top:18px;border-top:1px solid rgba(216,228,245,.14)}"+
+        ".ft-social-label{margin-right:4px;color:#9eb2d0;font-size:.88rem;font-weight:650}"+
+        ".ft-social-row a{display:inline-flex!important;align-items:center;justify-content:center;width:44px;height:44px;padding:0!important;margin:0!important;border:1px solid rgba(216,228,245,.22);border-radius:50%;background:rgba(255,255,255,.06);color:#fff!important;text-decoration:none!important;transition:transform .16s,background .16s,border-color .16s}"+
+        ".ft-social-row a:hover{background:#155fc0;border-color:#ff9a45;color:#fff!important;transform:translateY(-2px)}"+
+        ".ft-social-row svg{display:block;width:20px;height:20px;fill:currentColor}"+
+        ".ft-social-row a:focus-visible{outline:3px solid #ff9a45;outline-offset:3px}"+
+        ".ft-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}"+
+        "@media(max-width:760px){.ft-social-row{gap:10px;margin-top:16px;padding-top:16px}.ft-social-row a{width:44px;height:44px}}";
       document.head.appendChild(sharedStyle);
     }
   }
