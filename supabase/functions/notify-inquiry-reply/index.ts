@@ -57,13 +57,13 @@ function profilePhotoMarkup(rawUrl: string | null | undefined, firstName: string
     try {
       const parsed = new URL(rawUrl);
       if (parsed.protocol === "https:" && parsed.hostname === "abppfpgazlngdhrejrog.supabase.co") {
-        return `<img src="${esc(parsed.href)}" width="72" height="72" alt="${esc(firstName)}'s profile photo" style="display:block;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #d6e8e3">`;
+        return `<img src="${esc(parsed.href)}" width="72" height="72" alt="${esc(firstName)}'s profile photo" style="display:block;margin:0 auto;width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid #d6e8e3">`;
       }
     } catch {
       // Use the initial when the saved avatar URL is invalid.
     }
   }
-  return `<div role="img" aria-label="${initial}" style="width:72px;height:72px;border-radius:50%;background:#e2f2ee;color:#0b7a6e;font:bold 28px Arial,sans-serif;line-height:72px;text-align:center">${initial}</div>`;
+  return `<div role="img" aria-label="${initial}" style="display:block;margin:0 auto;width:72px;height:72px;border-radius:50%;background:#e2f2ee;color:#0b7a6e;font:bold 28px Arial,sans-serif;line-height:72px;text-align:center">${initial}</div>`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -151,6 +151,7 @@ Deno.serve(async (req: Request) => {
 <body style="margin:0;padding:24px 12px;background:#f4faf8;font-family:Arial,sans-serif;color:#1a2e2c">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #d6e8e3;border-radius:18px;padding:26px">
     <div style="text-align:center;margin-bottom:18px">
+      <a href="https://renterhere.com/" style="display:inline-block;margin:0 auto 18px;text-decoration:none" aria-label="RenterHere home"><img src="https://renterhere.com/renterhere-mark.svg" width="60" height="60" alt="RenterHere" style="display:block;width:60px;height:60px;margin:0 auto;border:0"></a>
       ${avatar}
       <h1 style="font-size:22px;line-height:1.25;color:#0a2e36;margin:14px 0 6px">You have a new message</h1>
       <p style="font-size:16px;line-height:1.5;margin:12px 0 22px">From <b>${esc(firstName)}</b></p>
