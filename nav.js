@@ -25,7 +25,7 @@
 
     var footerHTML='<footer class="site-footer"><div class="wrap">'+
       '<div class="ft-grid">'+
-      '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
+      '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p><p class=\"ft-social\" style=\"margin:14px 0 0\"><b>Follow us:</b> <a href=\"https://www.facebook.com/61596672250086/\" target=\"_blank\" rel=\"noopener noreferrer me\" aria-label=\"RenterHere on Facebook\">Facebook</a> &middot; <a href=\"https://x.com/renterhere\" target=\"_blank\" rel=\"noopener noreferrer me\" aria-label=\"RenterHere on X (Twitter)\">X (Twitter)</a></p></div>'+
       '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="blog.html">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
       '<div><h3>Why renters like RenterHere</h3><ul><li>Browse apartments, houses and rooms without signing in</li><li>Search by city, ZIP code or address</li><li>Message landlords directly through RenterHere</li><li>Optional Contact Pass unlocks direct contact details for up to three listings</li><li>Accounts are verified by email</li></ul></div>'+
       '</div>'+
