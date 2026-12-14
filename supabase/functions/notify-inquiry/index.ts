@@ -119,25 +119,23 @@ Deno.serve(async (req: Request) => {
     const firstName = (fullName.split(/\s+/)[0] || "Someone").slice(0, 40);
     const verified = !!authRenter?.user?.email_confirmed_at;
     const title = (listing?.title || "your listing").slice(0, 200);
-    const subject = `New message from ${firstName}${verified ? " ✓ Verified email" : ""}`;
+    const subject = "You have a new message on RenterHere";
     const avatar = profilePhotoMarkup(renter?.avatar_url, firstName);
     const messageUrl = `${SITE}messages.html?tab=received&inquiry=${encodeURIComponent(inq.id)}`;
     const html = `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New message on RenterHere</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>You have a new message</title></head>
 <body style="margin:0;padding:24px 12px;background:#f4faf8;font-family:Arial,sans-serif;color:#1a2e2c">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #d6e8e3;border-radius:18px;padding:26px">
     <div style="text-align:center;margin-bottom:18px">
       ${avatar}
-      <h1 style="font-size:22px;line-height:1.25;color:#0a2e36;margin:14px 0 6px">New message from ${esc(firstName)}</h1>
-      ${verified ? '<p style="margin:0;color:#0f6b4f;font-size:13px;font-weight:bold">✓ Verified email</p>' : ""}
+      <h1 style="font-size:22px;line-height:1.25;color:#0a2e36;margin:14px 0 6px">You have a new message</h1>
+      <p style="font-size:16px;line-height:1.5;margin:12px 0 22px">From <b>${esc(firstName)}</b></p>
     </div>
-    <p style="font-size:16px;line-height:1.55;margin:18px 0"> ${esc(firstName)} sent you a message about <b>${esc(title)}</b>.</p>
-    <p style="font-size:14px;line-height:1.5;color:#5a6e6b;margin:0 0 22px">Sign in to RenterHere to view the message and respond using the contact details available to your account.</p>
     <p style="text-align:center;margin:0 0 20px">
       <a href="${messageUrl}" style="display:inline-block;background:#0b7a6e;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 28px;border-radius:10px">View Message</a>
     </p>
-    <p style="font-size:12px;line-height:1.5;color:#6b7c78;border-top:1px solid #e5efec;padding-top:16px;margin:0">You received this email because a renter sent a message about your RenterHere listing. This email does not contain the message text or the sender's private contact details.</p>
+    <p style="font-size:12px;line-height:1.5;color:#6b7c78;border-top:1px solid #e5efec;padding-top:16px;margin:0">You received this notification because someone sent you a message on RenterHere. The message itself is available only after you sign in and meet the access requirements for this conversation.</p>
   </div>
 </body>
 </html>`;
@@ -154,7 +152,7 @@ Deno.serve(async (req: Request) => {
     if (claimError) return json({ error: "Could not reserve the email notification" }, 503, origin);
     if (!claimed) return json({ skipped: "already notified" }, 200, origin);
 
-    const sender = "RenterHere <notifications@mail.renterhere.com>";
+    const sender = (Deno.env.get("RESEND_FROM") || "RenterHere <notifications@mail.renterhere.com>").trim();
 
     let response: Response;
     try {
