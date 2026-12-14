@@ -12,6 +12,11 @@
 <link rel="manifest" href="site.webmanifest">
 <title>Rental details | RenterHere</title>
 <meta name="description" content="Rental details on RenterHere.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RenterHere">
+<meta property="og:title" content="Rental details | RenterHere">
+<meta property="og:description" content="Rental details on RenterHere.">
+<meta name="twitter:card" content="summary">
 <style>
 :root{--navy:#0a2e36;--blue:#0b7a6e;--ink:#1a2e2c;--muted:#5a6e6b;--bg:#f4faf8;--line:#d6e8e3;--white:#fff;--star:#f5b301}
 *{box-sizing:border-box}
@@ -561,6 +566,12 @@ async function init(){
   var listingDescription = String(l.description || "").trim();
   var md = document.querySelector('meta[name="description"]');
   if(md){ md.content = (l.bedrooms === 0 ? "Studio" : l.bedrooms + " bedroom") + " " + l.property_type + " for rent in " + l.city + ", " + String(l.state).trim() + " for $" + Number(l.monthly_rent).toLocaleString("en-US") + " a month." + (listingDescription ? " " + listingDescription.slice(0, 100) : ""); }
+  (function(){
+    var pageUrl = "https://renterhere.com/listing.html?id=" + encodeURIComponent(l.id);
+    function setMeta(attr, key, val){ var m = document.querySelector("meta[" + attr + "=\"" + key + "\"]"); if(!m){ m = document.createElement("meta"); m.setAttribute(attr, key); document.head.appendChild(m); } m.setAttribute("content", val); }
+    var c = document.querySelector("link[rel=\"canonical\"]"); if(!c){ c = document.createElement("link"); c.rel = "canonical"; document.head.appendChild(c); } c.href = pageUrl;
+    setMeta("property", "og:title", document.title); setMeta("property", "og:description", md ? md.content : "Rental details on RenterHere."); setMeta("property", "og:url", pageUrl);
+  })();
   $("price").textContent = "$" + Number(l.monthly_rent).toLocaleString("en-US") + " / month";
   $("ttl").textContent = l.title;
   $("posted").textContent = "Listed " + ago(l.created_at);
