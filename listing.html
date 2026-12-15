@@ -82,6 +82,7 @@ main.wrap{max-width:1000px;margin-top:-34px;padding-bottom:20px}
 .th{margin:0;padding:0;width:72px;height:54px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .price{font:800 1.6rem system-ui,sans-serif;color:var(--blue);margin:0}
+.listing-share-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 14px}.listing-share-btn{margin:0;padding:9px 18px;border-radius:10px;background:var(--blue);color:#fff;font:700 .95rem system-ui,sans-serif;border:0;cursor:pointer}.share-feedback{font-size:.88rem;color:var(--muted)}.share-feedback.ok{color:#0f6b4f}.share-feedback.err{color:#b3261e}
 #ttl{font:800 1.4rem/1.25 system-ui,sans-serif;color:var(--navy);margin:2px 0 4px}
 #addr{margin:0 0 4px;color:var(--ink)}
 #facts{margin:0 0 12px;color:var(--muted);font-weight:600}
@@ -203,6 +204,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </div>
 <p id="addr"></p>
 <p id="posted" class="sub" style="margin:0 0 4px;font-size:.9rem"></p>
+<div class="listing-share-actions"><button type="button" class="listing-share-btn" id="shareListingBtn">Share listing</button><span id="shareListingFeedback" class="share-feedback" role="status" aria-live="polite">Copy the listing link and ID to share it anywhere.</span></div>
 <p id="facts"></p>
 <div id="kv"></div>
 <h3>Description</h3><p id="descr" style="margin:0"></p>
@@ -261,6 +263,28 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
+async function copyListingShare(id, button, feedback){
+  var url = "https://renterhere.com/listing.html?id=" + encodeURIComponent(id);
+  var text = "Listing ID: " + id + "\n" + url;
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+    }else{
+      var field = document.createElement("textarea");
+      field.value = text; field.setAttribute("readonly", "");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      var copied = document.execCommand("copy"); field.remove();
+      if(!copied) throw new Error("Clipboard unavailable");
+    }
+    if(button){ button.textContent = "Copied!"; setTimeout(function(){ button.textContent = "Share"; }, 2200); }
+    if(feedback){ feedback.textContent = "Listing link and ID copied. You can paste them anywhere."; feedback.className = "share-feedback ok"; }
+    return true;
+  }catch(error){
+    if(feedback){ feedback.textContent = "Could not copy automatically. Please copy this listing URL: " + url; feedback.className = "share-feedback err"; }
+    return false;
+  }
+}
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 var STATUS = { pending: "In review", approved: "Live", rejected: "Rejected", inactive: "Paused", draft: "Draft" };
 var AM = {
@@ -620,6 +644,7 @@ async function init(){
     await contactForm(box, l);
   }
   $("detail").classList.remove("hide");
+  $("shareListingBtn").onclick = function(){ copyListingShare(l.id, $("shareListingBtn"), $("shareListingFeedback")); };
   if(mine){ $("rep").classList.add("hide"); }
   $("repForm").onsubmit = async function(e){
     e.preventDefault();
