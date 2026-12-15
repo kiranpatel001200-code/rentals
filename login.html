@@ -144,10 +144,10 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <input id="sPhone" type="tel" autocomplete="tel">
 <label for="sRole">I want to</label>
 <select id="sRole"><option value="renter">Rent a property</option><option value="landlord">List my property</option></select>
-<label for="sPass">Create a password <small>(at least 12 characters)</small></label>
-<input id="sPass" type="password" autocomplete="new-password" minlength="12" required>
+<label for="sPass">Create a password <small>(at least 8 characters)</small></label>
+<input id="sPass" type="password" autocomplete="new-password" minlength="8" required>
 <label for="sPass2">Confirm password</label>
-<input id="sPass2" type="password" autocomplete="new-password" minlength="12" required>
+<input id="sPass2" type="password" autocomplete="new-password" minlength="8" required>
 <p class="legalnote">By signing up you agree to our <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>.</p>
 <button type="submit" id="sBtn">Sign up</button>
 </form>
@@ -293,8 +293,9 @@ function friendly(err){
 }
 function busy(btn, on){ $(btn).disabled = on; }
 
-async function checkPasswordSecurity(password){
-  if(typeof password !== "string" || password.length < 12) return {ok:false,message:"Use at least 12 characters for a stronger password."};
+async function checkPasswordSecurity(password, minimumLength){
+  minimumLength = minimumLength || 12;
+  if(typeof password !== "string" || password.length < minimumLength) return {ok:false,message:"Use at least " + minimumLength + " characters for a stronger password."};
   if(!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) return {ok:false,message:"Include uppercase and lowercase letters, a number, and a symbol."};
   try{
     var digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
@@ -433,7 +434,7 @@ $("stSignup").onsubmit = async function(e){
   var email = $("sEmail").value.trim();
   if(email.toLowerCase() !== checkedEmail){ return routeEmail(email.toLowerCase(), "sBtn"); }
   var p1 = $("sPass").value;
-  var passwordCheck = await checkPasswordSecurity(p1);
+  var passwordCheck = await checkPasswordSecurity(p1, 8);
   if(!passwordCheck.ok){ say(passwordCheck.message, "err"); return; }
   if(p1 !== $("sPass2").value){ say("The two passwords do not match.", "err"); return; }
   busy("sBtn", true); say("Checking your verification status...");
