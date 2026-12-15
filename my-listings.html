@@ -84,7 +84,7 @@ main.wrap{max-width:860px;margin-top:-34px;padding-bottom:20px}
 .note3{font-size:.9rem;color:var(--muted);margin-top:4px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .act{margin:0;padding:6px 14px;font:600 .9rem system-ui,sans-serif;color:var(--blue);background:#fff;border:1px solid var(--blue);border-radius:10px;text-decoration:none;cursor:pointer}
-.act.del{color:#b3261e;border-color:#e6b9b5}
+.act.del{color:#b3261e;border-color:#e6b9b5}\n.share-feedback{min-height:1.4em;margin:6px 0;color:var(--muted);font-size:.9rem}.share-feedback.ok{color:#0f6b4f}.share-feedback.err{color:#b3261e}
 .empty{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:24px;color:var(--muted)}
 .deleted-panel{margin-top:30px;padding:22px;background:#f0f5f3;border:1px solid var(--line);border-radius:18px}
 .deleted-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -287,6 +287,28 @@ var STATUS = {
   draft: ["Draft", "pause", "Not submitted yet."]
 };
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
+async function copyListingShare(id, button, feedback){
+  var url = "https://renterhere.com/listing.html?id=" + encodeURIComponent(id);
+  var text = "Listing ID: " + id + "\n" + url;
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+    }else{
+      var field = document.createElement("textarea");
+      field.value = text; field.setAttribute("readonly", "");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      var copied = document.execCommand("copy"); field.remove();
+      if(!copied) throw new Error("Clipboard unavailable");
+    }
+    if(button){ button.textContent = "Copied!"; setTimeout(function(){ button.textContent = "Share"; }, 2200); }
+    if(feedback){ feedback.textContent = "Listing link and ID copied. You can paste them anywhere."; feedback.className = "share-feedback ok"; }
+    return true;
+  }catch(error){
+    if(feedback){ feedback.textContent = "Could not copy automatically. Please copy this listing URL: " + url; feedback.className = "share-feedback err"; }
+    return false;
+  }
+}
 function link(label, href, cls){ var a = el("a", cls || "act", label); a.href = href; return a; }
 function act(label, fn, cls){ var b = el("button", cls || "act", label); b.type = "button"; b.onclick = fn; return b; }
 
@@ -330,6 +352,8 @@ function item(l){
   var note = l.status === "rejected" ? "Rejected" + (l.rejection_reason ? ": " + l.rejection_reason : ". Edit the listing and request a review.") : s[2];
   if(note){ b.appendChild(el("div", "note3", note)); }
   var a = el("div", "acts");
+  var shareBtn = act("Share", function(){ copyListingShare(l.id, shareBtn, $("msg")); });
+  a.appendChild(shareBtn);
   a.appendChild(link("Preview", "listing.html?id=" + encodeURIComponent(l.id)));
   var premiumActive = activePremiumIds.has(l.id);
   if(premiumActive){
