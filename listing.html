@@ -204,7 +204,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </div>
 <p id="addr"></p>
 <p id="posted" class="sub" style="margin:0 0 4px;font-size:.9rem"></p>
-<div class="listing-share-actions"><button type="button" class="listing-share-btn" id="shareListingBtn">Share listing</button><span id="shareListingFeedback" class="share-feedback" role="status" aria-live="polite">Copy the listing link and ID to share it anywhere.</span></div>
+<div class="listing-share-actions"><button type="button" class="listing-share-btn" id="shareListingBtn">Share listing</button><span id="shareListingFeedback" class="share-feedback" role="status" aria-live="polite">Copy this listing URL to share it anywhere.</span></div>
 <p id="facts"></p>
 <div id="kv"></div>
 <h3>Description</h3><p id="descr" style="margin:0"></p>
@@ -265,7 +265,7 @@ var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_p
 var $ = function(id){ return document.getElementById(id); };
 async function copyListingShare(id, button, feedback){
   var url = "https://renterhere.com/listing?id=" + encodeURIComponent(id);
-  var text = "Listing ID: " + id + "\n" + url;
+  var text = url;
   try{
     if(navigator.clipboard && window.isSecureContext){
       await navigator.clipboard.writeText(text);
@@ -277,8 +277,8 @@ async function copyListingShare(id, button, feedback){
       var copied = document.execCommand("copy"); field.remove();
       if(!copied) throw new Error("Clipboard unavailable");
     }
-    if(button){ button.textContent = "Copied!"; setTimeout(function(){ button.textContent = "Share"; }, 2200); }
-    if(feedback){ feedback.textContent = "Listing link and ID copied. You can paste them anywhere."; feedback.className = "share-feedback ok"; }
+    if(button){ button.textContent = "Copied!"; setTimeout(function(){ button.textContent = "Share listing"; }, 2200); }
+    if(feedback){ feedback.textContent = "Listing URL copied. You can paste it anywhere."; feedback.className = "share-feedback ok"; }
     return true;
   }catch(error){
     if(feedback){ feedback.textContent = "Could not copy automatically. Please copy this listing URL: " + url; feedback.className = "share-feedback err"; }
