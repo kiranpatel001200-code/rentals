@@ -448,6 +448,28 @@ async function uploadPhotos(id, startAt, firstIsCover){
   }
   return failed;
 }
+function saveListingLocalBackup(id, data, status){
+  try{
+    var key = "rh_listing_backup_v1";
+    var all = JSON.parse(localStorage.getItem(key) || "{}");
+    if(!all || typeof all !== "object" || Array.isArray(all)) all = {};
+    var rows = Array.isArray(all[user.id]) ? all[user.id] : [];
+    var snapshot = Object.assign({}, data, {
+      id: id,
+      landlord_id: user.id,
+      status: status || "approved",
+      local_backup_at: new Date().toISOString()
+    });
+    rows = rows.filter(function(item){ return item && item.id !== id; });
+    rows.unshift(snapshot);
+    all[user.id] = rows.slice(0, 100);
+    localStorage.setItem(key, JSON.stringify(all));
+    return true;
+  }catch(error){
+    console.warn("RenterHere local listing backup could not be saved:", error);
+    return false;
+  }
+}
 function finish(title, text, failed, viewId){
   if(viewId){ $("viewLink").href = "listing.html?id=" + encodeURIComponent(viewId); $("viewLink").classList.remove("hide"); $("promoteLink").href = "my-listings.html?promote=" + encodeURIComponent(viewId); $("promoteLink").classList.remove("hide"); }
   $("wizard").classList.add("hide"); $("doneTitle").textContent = title;
@@ -497,7 +519,8 @@ $("publish").onclick = async function(){
     var keep = existing.filter(function(im){ return !removed[im.id]; });
     var startAt = keep.reduce(function(m, im){ return Math.max(m, im.display_order + 1); }, 0);
     var failedE = await uploadPhotos(editId, startAt, keep.length === 0);
-    finish("Changes saved", editing.status === "rejected" ? "Your changes are saved and sent to our team for review." : editing.status === "inactive" ? "Your changes are saved. Your listing is paused. Tap Make it live in My listings when you are ready." : "Your changes are saved and are live right away.", failedE, editId);
+    var editBackupOk = saveListingLocalBackup(editId, upd, upd.status || editing.status);
+    finish("Changes saved", (editing.status === "rejected" ? "Your changes are saved and sent to our team for review." : editing.status === "inactive" ? "Your changes are saved. Your listing is paused. Tap Make it live in My listings when you are ready." : "Your changes are saved and are live right away.") + (editBackupOk ? " A copy is also saved on this device." : " Your database save succeeded, but this device could not save a local backup."), failedE, editId);
     return;
   }
 
@@ -517,7 +540,8 @@ $("publish").onclick = async function(){
     return;
   }
   var failed = await uploadPhotos(id, 0, true);
-  finish("Your listing is live!", "Renters can now find it in city searches. Listing Premium is optional and can be purchased per property. You will be taken to My Listings shortly.", failed, id);
+  var localBackupOk = saveListingLocalBackup(id, row, "approved");
+  finish("Your listing is live!", "Renters can now find it in city searches. Listing Premium is optional and can be purchased per property." + (localBackupOk ? " A copy is also saved on this device." : " Your database save succeeded, but this device could not save a local backup.") + " You will be taken to My Listings shortly.", failed, id);
   /* Open the single per-listing Premium offer after the publish confirmation. Closing it never changes listing visibility. */
   setTimeout(function(){ location.href = "my-listings.html?promote=" + encodeURIComponent(id); }, 1200);
 };
