@@ -57,8 +57,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 /* search bars */
 form.search input,form.search select{min-height:52px;border-radius:14px;font-size:1rem}
 form.search input,form.search select{min-width:0}
-form.search input{flex:2 1 200px}
-form.search select{flex:1 1 140px}
+form.search input{flex:1 1 240px}
+form.search select{flex:0 0 180px;min-width:180px;width:180px}
 form.search button{flex:0 0 auto;min-height:52px;margin:0;padding:0 28px;border-radius:14px}
 .hero3 form.search{padding:10px;gap:8px;border-radius:22px;box-shadow:var(--sh-3)}
 form#f{display:grid;grid-template-columns:minmax(190px,1.7fr) repeat(3,minmax(128px,1.1fr)) auto auto;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:var(--sh-3)}
@@ -68,6 +68,7 @@ form#f button{margin:0;min-height:46px;padding:0 22px;border-radius:14px;white-s
 @media(max-width:1060px){form#f{grid-template-columns:1fr 1fr}form#f input{grid-column:1/-1}}
 @media(max-width:560px){
   form#f{grid-template-columns:1fr}
+  form.search select{width:100%;min-width:0;flex:1 1 100%}
   form.search button{flex:1 1 100%}
 }
 
