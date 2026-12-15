@@ -133,6 +133,16 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 }
 .ft-legal{margin:18px 0 0;text-align:center}
 .ft-legal a{display:inline;margin:0 8px}
+
+/* Sign-in prompt for visitors who are not logged in. */
+.auth-prompt{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,24,38,.58)}
+.auth-prompt[hidden]{display:none!important}
+.auth-prompt-card{position:relative;width:min(100%,420px);padding:28px 24px 24px;border-radius:20px;background:#fff;box-shadow:0 22px 70px rgba(0,0,0,.25);text-align:center;color:#172b4d}
+.auth-prompt-card h2{font-size:1.4rem;margin:0 0 8px;color:#102c4f}
+.auth-prompt-card p{margin:0;color:#5d6d82}
+.auth-prompt-card .auth-primary{display:block;width:100%;margin-top:20px;padding:13px 18px;border-radius:12px;background:linear-gradient(135deg,#1768ca,#0b367d);color:#fff;text-decoration:none;font-weight:700}
+.auth-prompt-card .auth-close{position:absolute;right:12px;top:10px;width:38px;height:38px;margin:0;padding:0;border:0;border-radius:50%;background:#f1f4f8;color:#34445c;font-size:1.4rem}
+.auth-prompt-card .auth-home{display:inline-block;margin-top:14px;color:#315f9f;font-weight:600}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -177,6 +187,16 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 <main class="wrap">
 <div id="gate" class="notice hide"></div>
+
+<div id="authPrompt" class="auth-prompt" hidden role="dialog" aria-modal="true" aria-labelledby="authPromptTitle">
+  <div class="auth-prompt-card">
+    <button type="button" class="auth-close" id="authPromptClose" aria-label="Close">&times;</button>
+    <h2 id="authPromptTitle">Log in to continue</h2>
+    <p>Create a free RenterHere account or log in to list your property and manage your listings.</p>
+    <a class="auth-primary" id="authPromptLogin" href="login.html?next=create-listing.html">Log in or sign up</a>
+    <a class="auth-home" href="index.html">Maybe later</a>
+  </div>
+</div>
 
 <div id="start" class="hide">
 <button type="button" class="plus" id="startBtn">
@@ -429,7 +449,19 @@ function renderSummary(){
 $("next").onclick = function(){ if(valid(step)){ go(step + 1); } };
 $("back").onclick = function(){ if(step === 1 && editId){ location.href = "my-listings.html"; return; } if(step === 1){ $("wizard").classList.add("hide"); $("start").classList.remove("hide"); } else { go(step - 1); } };
 $("photos").onchange = function(){ var n = $("photos").files.length; $("photoCount").textContent = n ? n + " photo" + (n > 1 ? "s" : "") + " selected" : ""; };
-$("startBtn").onclick = function(){ $("start").classList.add("hide"); $("wizard").classList.remove("hide"); go(1); };
+function openAuthPrompt(next){
+  var modal = $("authPrompt");
+  $("authPromptLogin").href = "login.html?next=" + encodeURIComponent(next || "create-listing.html");
+  modal.hidden = false;
+  $("authPromptClose").focus();
+}
+function closeAuthPrompt(){ $("authPrompt").hidden = true; }
+$("authPromptClose").onclick = closeAuthPrompt;
+$("authPrompt").addEventListener("click", function(e){ if(e.target === $("authPrompt")) closeAuthPrompt(); });
+document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !$("authPrompt").hidden) closeAuthPrompt(); });
+$("startBtn").onclick = function(){ if(!user){ openAuthPrompt("create-listing.html"); return; } $("start").classList.add("hide"); $("wizard").classList.remove("hide"); go(1); };
+var myListingsLink = document.querySelector(".startlinks a");
+if(myListingsLink){ myListingsLink.addEventListener("click", function(e){ if(!user){ e.preventDefault(); openAuthPrompt("my-listings.html"); } }); }
 
 async function uploadPhotos(id, startAt, firstIsCover){
   var files = Array.prototype.slice.call($("photos").files), failed = 0;
@@ -584,7 +616,7 @@ function gate(parts){ var g = $("gate"); g.className = "notice"; g.textContent =
 function link(label, href){ var a = el("a", "", label); a.href = href; return a; }
 async function init(){
   var s = await sb.auth.getSession();
-  if(!s.data.session){ gate([el("p", "", "Log in or sign up to list your property."), link("Log in or sign up", "login.html?next=create-listing.html")]); return; }
+  if(!s.data.session){ $("gate").classList.add("hide"); $("start").classList.remove("hide"); return; }
   user = s.data.session.user;
   var p = await sb.from("profiles").select("role,full_name,phone,email").eq("id", user.id).maybeSingle();
   if(!p.data || p.data.role !== "landlord"){
