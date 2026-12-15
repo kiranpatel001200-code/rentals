@@ -1,3 +1,5 @@
+/* randomUUID fallback for older iOS Safari (< 15.4) */
+if(window.crypto&&crypto.getRandomValues&&!crypto.randomUUID){crypto.randomUUID=function(){var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=[].map.call(b,function(x){return("0"+x.toString(16)).slice(-2)}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}}
 /* Contact Pass settings. Keep the price text in sync with the PASS_PRICE / PASS_DAYS secrets of the paypal-pass function.
    Put your PayPal Client ID (it is public, it is safe here) in clientId. Leave it empty to keep payment switched off. */
 var PASS = { price: "$25.00", term: "one payment, valid for 7 months", clientId: "" };

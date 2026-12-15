@@ -85,7 +85,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 /* RenterHere large same-page checkout dialog */
 .rh-checkout-overlay{position:fixed;inset:0;z-index:100000;background:rgba(4,25,30,.76);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
-.rh-checkout-dialog{width:min(100%,700px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d6e8e3;border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.32);color:#1a2e2c;display:flex;flex-direction:column}
+.rh-checkout-dialog{width:min(100%,700px);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid #d6e8e3;border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.32);color:#1a2e2c;display:flex;flex-direction:column}
 .rh-checkout-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;flex:0 0 auto}
 .rh-checkout-kicker{display:block;color:#0b7a6e;font-size:.64rem;font-weight:800;letter-spacing:.12em;margin-bottom:4px}
 .rh-checkout-head h2{font-size:1.12rem;line-height:1.2}
@@ -126,7 +126,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .rh-card-hint{margin:6px 0 0}
 @media(max-width:540px){
 .rh-checkout-overlay{align-items:center;padding:10px}
-.rh-checkout-dialog{width:100%;max-height:calc(100dvh - 20px);height:auto;border-radius:16px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+.rh-checkout-dialog{width:100%;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);height:auto;border-radius:16px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
 .rh-checkout-head{margin-bottom:8px}
 .rh-checkout-head h2{font-size:1.02rem}
 .rh-checkout-total{padding:9px 10px}
