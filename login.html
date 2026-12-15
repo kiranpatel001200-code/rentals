@@ -288,7 +288,9 @@ function friendly(err){
   if(/provider.*not enabled|unsupported provider|google.*not enabled/i.test(m)) return "Google sign-in isn’t available right now. Please use your email and password.";
   if(/redirect.*not allowed|redirect_to.*not allowed|redirect url.*not allowed/i.test(m)) return "Google sign-in couldn’t finish. Please try again, or use your email and password.";
   if(/rate limit|too many|seconds/i.test(m)) return "Too many attempts. Please wait a little and try again.";
-  if(/at least|weak|password should/i.test(m)) return "Choose a stronger password (at least 8 characters).";
+  if(/password.*at least|at least.*characters/i.test(m)) return "Your password must be at least 8 characters. Please use 8 or more characters."; 
+  if(/leaked|breach|compromised|pwned/i.test(m)) return "This password has been exposed in a data breach. Please choose a different password."; 
+  if(/weak password|password.*weak|weak.*password/i.test(m)) return "This password does not meet the password security settings. Please choose a different password.";
   return m;
 }
 function busy(btn, on){ $(btn).disabled = on; }
