@@ -285,8 +285,8 @@ function clearFieldError(id){
 function friendly(err){
   var m = (err && err.message) || "Something went wrong.";
   if(/invalid login/i.test(m)) return "Wrong email or password.";
-  if(/provider.*not enabled|unsupported provider|google.*not enabled/i.test(m)) return "Google sign-in is not enabled in the authentication settings yet. Please use email and password for now.";
-  if(/redirect.*not allowed|redirect_to.*not allowed|redirect url.*not allowed/i.test(m)) return "The Google return address is not on the Supabase redirect allow list. Please check the Auth URL Configuration.";
+  if(/provider.*not enabled|unsupported provider|google.*not enabled/i.test(m)) return "Google sign-in isn’t available right now. Please use your email and password.";
+  if(/redirect.*not allowed|redirect_to.*not allowed|redirect url.*not allowed/i.test(m)) return "Google sign-in couldn’t finish. Please try again, or use your email and password.";
   if(/rate limit|too many|seconds/i.test(m)) return "Too many attempts. Please wait a little and try again.";
   if(/at least|weak|password should/i.test(m)) return "Choose a stronger password (at least 8 characters).";
   return m;
