@@ -270,7 +270,7 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
       return;
     }
     button.disabled = true;
-    status.textContent = "Saving your request and sending the email notification...";
+    status.textContent = "Submitting your request...";
     status.className = "status";
     try{
       var result = await client.functions.invoke("notify-contact-request", {
@@ -294,13 +294,13 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
       }
       var data = result.data || {};
       if(data.saved && data.notified){
-        status.textContent = "Thank you! Your request was saved and an email notification was sent to the RenterHere team.";
+        status.textContent = "Thank you for contacting RenterHere! A confirmation email has been sent to your inbox. Our team will review your message and be in touch as soon as possible.";
         status.className = "status ok";
         form.reset();
         submissionId = makeSubmissionId();
         if(q.get("topic") === "premium-upgrade") document.getElementById("s").value = "Premium contact upgrade";
       }else if(data.saved && data.email_status === "failed"){
-        status.textContent = "Your request is saved, but its email notification could not be sent. Please press Send message again to retry; the saved request is safe.";
+        status.textContent = "Your request has been saved, but we could not complete the email confirmation. Please press Send message again to retry; your request is safe.";
         status.className = "status err";
       }else if(data.saved && data.email_status === "sending"){
         status.textContent = "Your request is saved and its email notification is being processed. Check back shortly; your request is also available to the RenterHere admin team.";
