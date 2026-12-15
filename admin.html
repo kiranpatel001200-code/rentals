@@ -309,7 +309,7 @@ async function users(box){
   var f = el("form", "sf"); var i = el("input"); i.placeholder = "Search by email or User ID (RN-000001)"; i.id = "uq"; i.value = window.__uq || ""; var b = el("button", "act", "Search"); b.type = "submit"; f.appendChild(i); f.appendChild(b);
   f.onsubmit = function(e){ e.preventDefault(); window.__uq = i.value.trim().replace(/[%,()*"\\]/g, ""); render(); }; box.appendChild(f);
   var q = sb.from("profiles").select("id,user_code,email,full_name,role,created_at,is_banned,is_verified").order("created_at", { ascending: false }).limit(30);
-  if(window.__uq){ q = /^RN-\\d{6}$/i.test(window.__uq) ? q.ilike("user_code", window.__uq.toUpperCase()) : q.or("email.ilike.%"+window.__uq+"%,user_code.ilike.%"+window.__uq+"%,full_name.ilike.%"+window.__uq+"%"); }
+  if(window.__uq){ q = /^RN-\d{6}$/i.test(window.__uq) ? q.ilike("user_code", window.__uq.toUpperCase()) : q.or("email.ilike.%"+window.__uq+"%,user_code.ilike.%"+window.__uq+"%,full_name.ilike.%"+window.__uq+"%"); }
   var r = await q; var rows = r.data || [];
   var ps = rows.length ? await sb.from("contact_passes").select("user_id,expires_at,source").in("user_id", rows.map(function(x){ return x.id; })) : { data: [] };
   var pass = {}; (ps.data || []).forEach(function(x){ pass[x.user_id] = x; });

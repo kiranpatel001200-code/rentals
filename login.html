@@ -258,7 +258,7 @@ function show(step){
   say("");
 }
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
-function validEmail(value){ return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value); }
+function validEmail(value){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
 function setFieldError(id, message){
   var field = $(id);
   var error = $(id + "Error");

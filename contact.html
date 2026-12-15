@@ -148,7 +148,7 @@ footer{background:#0a2e36;color:#c5dcd8;padding:28px 0}
   if(!form) return;
   var fields=[
     {id:"n",message:"Please enter your name (2–100 characters).",test:function(v){return v.length>=2&&v.length<=100;}},
-    {id:"e",message:"Please enter a valid email address.",test:function(v){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(v);}},
+    {id:"e",message:"Please enter a valid email address.",test:function(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}},
     {id:"s",message:"Please choose a topic.",test:function(v){return !!v;}},
     {id:"m",message:"Please enter a message between 10 and 2,000 characters.",test:function(v){return v.length>=10&&v.length<=2000;}}
   ];
