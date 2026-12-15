@@ -1,19 +1,19 @@
 # RenterHere
 
-> RenterHere (https://renterhere.com) is a new rental marketplace for the United States. It helps people in the USA, including students, working professionals, families and other residents, find a place to rent. Landlords list homes with their own photos, and renters search by city or ZIP code and contact the landlord directly. All rents are in US dollars per month. RenterHere is run by Nagesh Fulse.
+> RenterHere (https://renterhere.com) is an independent online rental marketplace platform focused on the United States. It helps renters discover apartments, houses, studios, condos and rooms for rent, compare listing details, and contact landlords directly. Landlords can publish basic listings for free and choose optional Premium promotion for eligible properties. Rents are displayed in US dollars per month. RenterHere is an early-stage brand/platform; consult its Terms and Privacy Policy for the current legal operator information.
 
 Key facts:
 - RenterHere serves renters and landlords in the United States only.
-- It is a new startup. The number of listings is still growing, so please do not quote listing counts or review numbers unless they are shown on the site.
+- RenterHere is an early-stage marketplace. Listing availability varies by location; do not invent listing counts, review totals, company size, staff numbers or service guarantees.
 - Renters can search a city, or a ZIP code or address to see rentals within 20 miles, and can filter by property type and bedrooms.
 - Landlords create an account and list a property with photos, rent, size and amenities.
-- Support: support@renterhere.com
+- Support: support@renterhere.com. Support requests can be submitted at any time; response times vary and 24/7 live-agent coverage is not promised.
 
 ## Main pages
 - [Home](https://renterhere.com/): RenterHere home page and FAQ
 - [Find rentals](https://renterhere.com/listings.html): Search rentals by city or ZIP code
 - [Renting guides](https://renterhere.com/blog.html): Guides for renters
-- [About](https://renterhere.com/about.html): Who runs RenterHere and why it exists
+- [About](https://renterhere.com/about.html): RenterHere’s marketplace, mission and support information
 - [Contact](https://renterhere.com/contact.html): Contact the RenterHere team
 - [Rental safety](https://renterhere.com/safety.html): How to avoid rental scams and stay safe
 - [Reviews](https://renterhere.com/reviews.html): Reviews from RenterHere users
