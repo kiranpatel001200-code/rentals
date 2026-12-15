@@ -137,9 +137,8 @@ Deno.serve(async (req: Request) => {
       return json({ saved: true, notified: false, email_status: "failed", message: "Your request was saved, but email notification is not configured yet." }, 202, origin);
     }
 
-    const configuredSender = Deno.env.get("RESEND_FROM") || "onboarding@resend.dev";
-    const senderEmail = configuredSender.match(/<([^<>]+)>/)?.[1] || configuredSender.trim();
-    const sender = `RenterHere <${senderEmail}>`;
+    // renterhere.com is verified in Resend; use the official support mailbox for both messages.
+    const sender = "RenterHere Support <support@renterhere.com>";
     const subject = "[RenterHere Contact Us] " + String(requestRow.topic);
     const details = [
       "New Contact Us request received on RenterHere.",
@@ -188,12 +187,82 @@ Deno.serve(async (req: Request) => {
 
     if (!send.ok) {
       const providerBody = await send.text().catch(() => "");
-      const reason = "Email provider returned HTTP " + send.status + (providerBody ? ": " + providerBody.slice(0, 350) : "");
+      const reason = "Team notification returned HTTP " + send.status + (providerBody ? ": " + providerBody.slice(0, 350) : "");
       await admin.from("support_requests").update({
         email_notification_status: "failed",
         email_notification_error: reason.slice(0, 1000),
       }).eq("id", requestRow.id);
-      return json({ saved: true, notified: false, email_status: "failed", message: "Your request was saved, but the email could not be sent. You can retry this form." }, 202, origin);
+      return json({ saved: true, notified: false, email_status: "failed", message: "Your request was saved, but the email notification could not be completed. Please retry." }, 202, origin);
+    }
+
+    // Send an immediate acknowledgement to the visitor who submitted the form.
+    const firstName = String(requestRow.full_name).trim().split(/\\s+/)[0] || "there";
+    const acknowledgementText = [
+      "Hi " + firstName + ",",
+      "",
+      "Thank you for contacting RenterHere. We appreciate you taking the time to reach out.",
+      "Our team has received your message and will review it. A member of our team will contact you as soon as possible.",
+      "",
+      "Thank you for your time and for considering RenterHere.",
+      "",
+      "Best regards,",
+      "RenterHere Support Team",
+      "support@renterhere.com",
+      "https://renterhere.com",
+      "",
+      "This is an automated confirmation. You can reply directly to this email if you would like to add information to your request.",
+    ].join("\\n");
+    const acknowledgementHtml = `<!doctype html>
+<html lang="en"><body style="margin:0;padding:32px 12px;background:#f4f8f7;font-family:Arial,Helvetica,sans-serif;color:#203331">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #dce9e5;border-radius:16px;overflow:hidden">
+    <div style="padding:26px 30px;background:#0a2e36;color:#ffffff">
+      <div style="font-size:23px;font-weight:700;letter-spacing:-.4px">RenterHere</div>
+      <div style="margin-top:5px;font-size:13px;color:#d5e9e4">Find • Rent • Live Better</div>
+    </div>
+    <div style="padding:30px">
+      <h1 style="margin:0 0 18px;font-size:23px;line-height:1.3;color:#0a2e36">Thank you for reaching out!</h1>
+      <p style="margin:0 0 14px">Hi ${esc(firstName)},</p>
+      <p style="margin:0 0 14px;line-height:1.7">Thank you for contacting RenterHere. We appreciate you taking the time to reach out.</p>
+      <p style="margin:0 0 20px;line-height:1.7">Our team has received your message and will review it. A member of our team will contact you as soon as possible.</p>
+      <div style="margin:22px 0;padding:16px 18px;background:#f3f8f6;border-radius:10px;border-left:3px solid #0b7a6e">
+        <div style="font-size:12px;color:#5a6e6b;text-transform:uppercase;letter-spacing:.7px;font-weight:700">Your request</div>
+        <div style="margin-top:5px;font-weight:700;color:#203331">${esc(String(requestRow.topic))}</div>
+        <div style="margin-top:5px;font-size:13px;color:#5a6e6b">Reference: ${esc(String(requestRow.id))}</div>
+      </div>
+      <p style="margin:0 0 20px;line-height:1.7">Thank you for your time and for considering RenterHere.</p>
+      <p style="margin:0;line-height:1.7">Best regards,<br><strong>RenterHere Support Team</strong><br><a href="mailto:support@renterhere.com" style="color:#0b7a6e">support@renterhere.com</a></p>
+    </div>
+    <div style="padding:17px 30px;background:#f7faf9;border-top:1px solid #e5eeeb;font-size:12px;line-height:1.6;color:#71817e">
+      This is an automated confirmation that we received your message. You can reply directly to this email if you would like to add information to your request.<br>
+      <a href="https://renterhere.com" style="color:#0b7a6e">renterhere.com</a>
+    </div>
+  </div>
+</body></html>`;
+    const acknowledgement = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + resendKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "renterhere-contact-ack-" + submissionId,
+      },
+      body: JSON.stringify({
+        from: sender,
+        to: [String(requestRow.email)],
+        reply_to: ["support@renterhere.com"],
+        subject: "Thanks for contacting RenterHere",
+        text: acknowledgementText,
+        html: acknowledgementHtml,
+      }),
+    });
+
+    if (!acknowledgement.ok) {
+      const providerBody = await acknowledgement.text().catch(() => "");
+      const reason = "Customer acknowledgement returned HTTP " + acknowledgement.status + (providerBody ? ": " + providerBody.slice(0, 350) : "");
+      await admin.from("support_requests").update({
+        email_notification_status: "failed",
+        email_notification_error: reason.slice(0, 1000),
+      }).eq("id", requestRow.id);
+      return json({ saved: true, notified: false, email_status: "failed", message: "Your request was saved, but we could not send the confirmation email. Please retry." }, 202, origin);
     }
 
     await admin.from("support_requests").update({
