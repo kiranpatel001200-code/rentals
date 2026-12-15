@@ -288,7 +288,7 @@ var STATUS = {
 };
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
 async function copyListingShare(id, button, feedback){
-  var url = "https://renterhere.com/listing.html?id=" + encodeURIComponent(id);
+  var url = "https://renterhere.com/listing?id=" + encodeURIComponent(id);
   var text = "Listing ID: " + id + "\n" + url;
   try{
     if(navigator.clipboard && window.isSecureContext){
