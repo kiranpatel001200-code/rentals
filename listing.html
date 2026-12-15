@@ -264,7 +264,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
 async function copyListingShare(id, button, feedback){
-  var url = "https://renterhere.com/listing.html?id=" + encodeURIComponent(id);
+  var url = "https://renterhere.com/listing?id=" + encodeURIComponent(id);
   var text = "Listing ID: " + id + "\n" + url;
   try{
     if(navigator.clipboard && window.isSecureContext){
@@ -591,7 +591,7 @@ async function init(){
   var md = document.querySelector('meta[name="description"]');
   if(md){ md.content = (l.bedrooms === 0 ? "Studio" : l.bedrooms + " bedroom") + " " + l.property_type + " for rent in " + l.city + ", " + String(l.state).trim() + " for $" + Number(l.monthly_rent).toLocaleString("en-US") + " a month." + (listingDescription ? " " + listingDescription.slice(0, 100) : ""); }
   (function(){
-    var pageUrl = "https://renterhere.com/listing.html?id=" + encodeURIComponent(l.id);
+    var pageUrl = "https://renterhere.com/listing?id=" + encodeURIComponent(l.id);
     function setMeta(attr, key, val){ var m = document.querySelector("meta[" + attr + "=\"" + key + "\"]"); if(!m){ m = document.createElement("meta"); m.setAttribute(attr, key); document.head.appendChild(m); } m.setAttribute("content", val); }
     var c = document.querySelector("link[rel=\"canonical\"]"); if(!c){ c = document.createElement("link"); c.rel = "canonical"; document.head.appendChild(c); } c.href = pageUrl;
     setMeta("property", "og:title", document.title); setMeta("property", "og:description", md ? md.content : "Rental details on RenterHere."); setMeta("property", "og:url", pageUrl);
