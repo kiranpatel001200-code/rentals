@@ -83,6 +83,12 @@
         "header.top .menu span{display:block;width:22px;height:2px;background:#0b2858;margin:5px 0;border-radius:2px}"+
         "@media(max-width:900px){header.top nav{gap:14px}header.top nav a{font-size:.94rem}}"+
         "@media(max-width:760px){header.top .wrap{flex-wrap:wrap;gap:10px}header.top .menu{display:block;min-width:44px;min-height:44px}header.top nav{display:none!important;width:100%;flex-direction:column;align-items:stretch;gap:0;padding:6px 0 4px}header.top nav.open{display:flex!important}header.top nav a{padding:13px 4px;border-bottom:1px solid #dce5f2;white-space:normal}header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;border:0}}";
+      /* Keep the shared footer after the page content, including while account data loads asynchronously. */
+      sharedStyle.textContent +=
+        "html,body{min-height:100%;}body{min-height:100vh;display:flex;flex-direction:column}"+
+        "body>main{display:block;flex:1 0 auto;min-height:62vh}"+
+        "body>.site-footer{flex:0 0 auto;margin-top:auto}"+
+        "body>header.top,body>.banner{flex:0 0 auto}";
       sharedStyle.textContent +=
         ".ft-social-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px auto 0;padding-top:18px;border-top:1px solid rgba(216,228,245,.14)}"+
         ".ft-social-label{margin-right:4px;color:#9eb2d0;font-size:.88rem;font-weight:650}"+
