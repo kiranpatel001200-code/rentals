@@ -1,0 +1,12 @@
+name = "renterhere-listing-social-preview"
+main = "workers/listing-social-preview.js"
+compatibility_date = "2026-12-16"
+workers_dev = false
+
+routes = [
+  { pattern = "renterhere.com/listing*", zone_name = "renterhere.com" }
+]
+
+[vars]
+SUPABASE_URL = "https://abppfpgazlngdhrejrog.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5"
