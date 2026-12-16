@@ -1,16 +1,10 @@
 /**
- * RenterHere dynamic social preview worker.
+ * RenterHere dynamic social preview Worker.
  *
- * Attach this Worker to the route:
+ * Cloudflare route:
  *   renterhere.com/listing*
- * (and optionally www.renterhere.com/listing*)
  *
- * The worker only modifies /listing requests. It fetches the existing static
- * listing.html from GitHub Pages source and injects server-side Open Graph /
- * Twitter metadata for approved public listings. The page JavaScript continues
- * to render the interactive listing as before.
- *
- * Worker variables required:
+ * Required Worker variables:
  *   SUPABASE_URL
  *   SUPABASE_PUBLISHABLE_KEY
  */
@@ -39,23 +33,21 @@ function cleanText(value, maxLength) {
 }
 
 function setMeta(html, attribute, key, value) {
-  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(
-    "<meta\\s+(?=[^>]*\\b" + attribute + "=[\\\"]" + escapedKey +
-      "[\\\"])[^>]*>",
-    "i"
-  );
-  const tag = '<meta ' + attribute + '="' + escapeHtml(key) +
+  const tags = html.match(/<meta\b[^>]*>/gi) || [];
+  const marker = attribute.toLowerCase() + '="' + key.toLowerCase() + '"';
+  const existing = tags.find(tag => tag.toLowerCase().includes(marker));
+  const newTag = '<meta ' + attribute + '="' + escapeHtml(key) +
     '" content="' + escapeHtml(value) + '">';
-  if (pattern.test(html)) return html.replace(pattern, tag);
-  return html.replace(/<\\/head>/i, tag + "\\n</head>");
+  if (existing) return html.replace(existing, newTag);
+  return html.replace("</head>", newTag + "\n</head>");
 }
 
 function setCanonical(html, url) {
-  const tag = '<link rel="canonical" href="' + escapeHtml(url) + '">';
-  const pattern = /<link\\s+[^>]*rel=["']canonical["'][^>]*>/i;
-  if (pattern.test(html)) return html.replace(pattern, tag);
-  return html.replace(/<\\/head>/i, tag + "\\n</head>");
+  const links = html.match(/<link\b[^>]*>/gi) || [];
+  const existing = links.find(tag => /\brel=["']canonical["']/i.test(tag));
+  const newTag = '<link rel="canonical" href="' + escapeHtml(url) + '">';
+  if (existing) return html.replace(existing, newTag);
+  return html.replace("</head>", newTag + "\n</head>");
 }
 
 function describeListing(listing) {
@@ -84,7 +76,9 @@ function describeListing(listing) {
 async function getApprovedListing(id, env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return null;
 
-  const endpoint = new URL(env.SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/listings");
+  const endpoint = new URL(
+    env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/listings"
+  );
   endpoint.searchParams.set(
     "select",
     "id,title,description,property_type,monthly_rent,bedrooms,city,state,status,listing_images(url,is_primary,display_order)"
@@ -115,18 +109,17 @@ function imageForListing(listing) {
     Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)) ||
     Number(a.display_order || 0) - Number(b.display_order || 0)
   );
-  const url = images.find(item =>
-    item && typeof item.url === "string" &&
-    /^https:\\/\\//i.test(item.url)
+  const first = images.find(item =>
+    item && typeof item.url === "string" && item.url.startsWith("https://")
   );
-  return url ? url.url : FALLBACK_IMAGE;
+  return first ? first.url : FALLBACK_IMAGE;
 }
 
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
 
-    // Only handle the extension-free public share endpoint.
+    // Only handle extension-free listing share URLs. Other requests pass through.
     if (requestUrl.pathname !== "/listing" && requestUrl.pathname !== "/listing/") {
       return fetch(request);
     }
@@ -144,14 +137,20 @@ export default {
     } catch (_) {
       return new Response("RenterHere listing page temporarily unavailable.", {
         status: 502,
-        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store"
+        }
       });
     }
 
     if (!htmlResponse.ok) {
       return new Response("RenterHere listing page temporarily unavailable.", {
         status: 502,
-        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store"
+        }
       });
     }
 
@@ -171,11 +170,11 @@ export default {
           image = imageForListing(listing);
         }
       } catch (_) {
-        // Keep the safe generic preview; the browser page still loads normally.
+        // Keep a safe generic preview; the browser listing still loads normally.
       }
     }
 
-    html = html.replace(/<title>[\\s\\S]*?<\\/title>/i,
+    html = html.replace(/<title>[\s\S]*?<\/title>/i,
       "<title>" + escapeHtml(title) + "</title>");
     html = setCanonical(html, pageUrl);
     html = setMeta(html, "name", "description", description);
@@ -187,8 +186,8 @@ export default {
     html = setMeta(html, "property", "og:image", image);
     html = setMeta(html, "property", "og:image:secure_url", image);
     html = setMeta(html, "property", "og:image:type",
-      /\\.png(?:[?#]|$)/i.test(image) ? "image/png" :
-      /\\.webp(?:[?#]|$)/i.test(image) ? "image/webp" : "image/jpeg");
+      /\.png(?:[?#]|$)/i.test(image) ? "image/png" :
+      /\.webp(?:[?#]|$)/i.test(image) ? "image/webp" : "image/jpeg");
     html = setMeta(html, "property", "og:image:width", "1200");
     html = setMeta(html, "property", "og:image:height", "630");
     html = setMeta(html, "property", "og:image:alt", title);
