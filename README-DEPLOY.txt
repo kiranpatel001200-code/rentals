@@ -66,3 +66,15 @@ IMPORTANT PRODUCTION CHECKS
 - Run a real renter + landlord test with two separate accounts to verify inquiry creation, landlord Premium locking, replies, unread counts and email notifications.
 - Use PayPal Sandbox cards/orders first. Do not create a live capture just to test the UI.
 - OTP, Google sign-in, photo uploads, payment capture and expiry should be checked in a real browser session after any related changes.
+
+SOCIAL SHARING AND LISTING PREVIEWS
+- `renterhere-social-preview.png` is the site's public 1200×630 Open Graph image. The homepage and generic listing fallback use this RenterHere-branded card.
+- `listing/index.html` supplies a static branded fallback for extension-free listing links. Dynamic listing previews require the Cloudflare Worker in `workers/listing-social-preview.js`.
+- The Worker serves server-rendered Open Graph and Twitter Card tags for `https://renterhere.com/listing?id=<listing-uuid>`. It uses only approved, non-deleted listings and the first public listing photo; it does not use a Supabase service-role key. Suspended landlords' listings are excluded when the public profile check confirms the ban.
+- `wrangler.toml` configures the `renterhere.com/listing*` route and the Supabase URL / publishable key. The publishable key is public and is already used by the website; never put a service-role key or Cloudflare API token in this file.
+- To enable automated Worker deployment, add these two repository secrets in GitHub > Settings > Secrets and variables > Actions:
+    CLOUDFLARE_ACCOUNT_ID
+    CLOUDFLARE_API_TOKEN
+  Create the API token with Cloudflare's custom **Edit Cloudflare Workers** permission, scoped only to the RenterHere Cloudflare account and renterhere.com zone. Do not commit the token. Then push the Worker/config change to `main`, or run the **Deploy RenterHere listing social preview Worker** workflow from GitHub Actions.
+- The Cloudflare zone for renterhere.com must be active and its DNS record must be proxied through Cloudflare for the Worker route to run. A successful GitHub Actions deployment is not proof that the route is active; verify the route and test a real approved listing URL with Facebook Sharing Debugger and WhatsApp.
+- If the Worker is not deployed or the Cloudflare route is inactive, social crawlers receive only the static branded fallback; per-listing title, rent, location and photo are not available to crawlers on GitHub Pages alone.
