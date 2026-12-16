@@ -385,7 +385,7 @@ function closeRenterPremiumOffer(){
   modal.setAttribute("aria-hidden", "true");
   document.body.style.overflow = modal.dataset.previousOverflow || "";
 }
-function openRenterPremiumOffer(box, l, myRole){
+function openRenterPremiumOffer(box, l, myRole, quiet){
   var modal = document.getElementById("rhRenterPremiumOfferModal");
   if(!modal){
     modal = el("div", "rh-renter-offer-overlay");
@@ -435,6 +435,7 @@ function openRenterPremiumOffer(box, l, myRole){
     };
     sent.appendChild(reopen);
   }
+  if(quiet){ modal.classList.add("hide"); modal.setAttribute("aria-hidden", "true"); return; }
   modal.dataset.previousOverflow = document.body.style.overflow || "";
   modal.classList.remove("hide");
   modal.setAttribute("aria-hidden", "false");
@@ -442,7 +443,7 @@ function openRenterPremiumOffer(box, l, myRole){
   var closeButton = modal.querySelector(".rh-renter-offer-close");
   if(closeButton) closeButton.focus();
 }
-async function renderContactAccess(box, l, myRole){
+async function renderContactAccess(box, l, myRole, quiet){
   /* Keep the sent-message confirmation visible. Premium is shown in a responsive dialog, not inline. */
   var oldLock = box.querySelector(".lockbox");
   if(oldLock) oldLock.remove();
@@ -451,7 +452,7 @@ async function renderContactAccess(box, l, myRole){
   if(myRole === "landlord" && pr.data !== true){ return; }
 
   if(pr.data !== true){
-    openRenterPremiumOffer(box, l, myRole);
+    openRenterPremiumOffer(box, l, myRole, quiet);
     return;
   }
 
@@ -496,7 +497,7 @@ async function contactForm(box, l){
   if(prior){
     box.appendChild(sentCard(prior));
     /* An earlier successful message counts as the post-message step on a return visit. */
-    await renderContactAccess(box, l, myRole);
+    await renderContactAccess(box, l, myRole, true);
   }
   else if(landlordMode){
     box.appendChild(window.RoleSwitch.notice({
