@@ -89,7 +89,6 @@ async function getApprovedListing(id, env) {
   const response = await fetch(endpoint.toString(), {
     headers: {
       apikey: env.SUPABASE_PUBLISHABLE_KEY,
-      Authorization: "Bearer " + env.SUPABASE_PUBLISHABLE_KEY,
       Accept: "application/json"
     },
     cf: { cacheTtl: 60, cacheEverything: true }
