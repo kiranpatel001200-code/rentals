@@ -44,7 +44,7 @@ function setMeta(html, attribute, key, value) {
 
 function removeMeta(html, attribute, key) {
   const marker = attribute.toLowerCase() + '="' + key.toLowerCase() + '"';
-  return html.replace(/<meta\\b[^>]*>/gi, tag =>
+  return html.replace(/<meta\b[^>]*>/gi, tag =>
     tag.toLowerCase().includes(marker) ? "" : tag
   );
 }
@@ -111,7 +111,7 @@ async function getApprovedListing(id, env) {
   const listing = rows[0];
   if (listing.landlord_id) {
     const ownerEndpoint = new URL(
-      env.SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/profiles"
+      env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/profiles"
     );
     ownerEndpoint.searchParams.set("select", "is_banned");
     ownerEndpoint.searchParams.set("id", "eq." + listing.landlord_id);
