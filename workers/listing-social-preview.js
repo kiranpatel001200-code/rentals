@@ -42,6 +42,13 @@ function setMeta(html, attribute, key, value) {
   return html.replace("</head>", newTag + "\n</head>");
 }
 
+function removeMeta(html, attribute, key) {
+  const marker = attribute.toLowerCase() + '="' + key.toLowerCase() + '"';
+  return html.replace(/<meta\\b[^>]*>/gi, tag =>
+    tag.toLowerCase().includes(marker) ? "" : tag
+  );
+}
+
 function setCanonical(html, url) {
   const links = html.match(/<link\b[^>]*>/gi) || [];
   const existing = links.find(tag => /\brel=["']canonical["']/i.test(tag));
@@ -81,10 +88,11 @@ async function getApprovedListing(id, env) {
   );
   endpoint.searchParams.set(
     "select",
-    "id,title,description,property_type,monthly_rent,bedrooms,city,state,status,listing_images(url,is_primary,display_order)"
+    "id,title,description,property_type,monthly_rent,bedrooms,city,state,status,landlord_id,deleted_at,listing_images(url,is_primary,display_order)"
   );
   endpoint.searchParams.set("id", "eq." + id);
   endpoint.searchParams.set("status", "eq.approved");
+  endpoint.searchParams.set("deleted_at", "is.null");
 
   const response = await fetch(endpoint.toString(), {
     headers: {
@@ -97,7 +105,31 @@ async function getApprovedListing(id, env) {
 
   const rows = await response.json();
   if (!Array.isArray(rows) || !rows.length) return null;
-  return rows[0];
+
+  // Match the public detail page: a suspended landlord's listing must not
+  // receive a public social preview.
+  const listing = rows[0];
+  if (listing.landlord_id) {
+    const ownerEndpoint = new URL(
+      env.SUPABASE_URL.replace(/\\/$/, "") + "/rest/v1/profiles"
+    );
+    ownerEndpoint.searchParams.set("select", "is_banned");
+    ownerEndpoint.searchParams.set("id", "eq." + listing.landlord_id);
+    const ownerResponse = await fetch(ownerEndpoint.toString(), {
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        Accept: "application/json"
+      },
+      cf: { cacheTtl: 60, cacheEverything: true }
+    });
+    if (ownerResponse.ok) {
+      const owners = await ownerResponse.json();
+      if (Array.isArray(owners) && owners[0] && owners[0].is_banned === true) {
+        return null;
+      }
+    }
+  }
+  return listing;
 }
 
 function imageForListing(listing) {
@@ -187,8 +219,14 @@ export default {
     html = setMeta(html, "property", "og:image:type",
       /\.png(?:[?#]|$)/i.test(image) ? "image/png" :
       /\.webp(?:[?#]|$)/i.test(image) ? "image/webp" : "image/jpeg");
-    html = setMeta(html, "property", "og:image:width", "1200");
-    html = setMeta(html, "property", "og:image:height", "630");
+    if (image === FALLBACK_IMAGE) {
+      html = setMeta(html, "property", "og:image:width", "1200");
+      html = setMeta(html, "property", "og:image:height", "630");
+    } else {
+      // Do not publish false dimensions for a landlord's original photo.
+      html = removeMeta(html, "property", "og:image:width");
+      html = removeMeta(html, "property", "og:image:height");
+    }
     html = setMeta(html, "property", "og:image:alt", title);
     html = setMeta(html, "name", "twitter:card", "summary_large_image");
     html = setMeta(html, "name", "twitter:title", title);
