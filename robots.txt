@@ -1,13 +1,21 @@
 User-agent: *
 Allow: /
 Disallow: /account.html
+Disallow: /account
 Disallow: /messages.html
+Disallow: /messages
 Disallow: /my-listings.html
+Disallow: /my-listings
 Disallow: /admin.html
+Disallow: /admin
 Disallow: /rentals/account.html
+Disallow: /rentals/account
 Disallow: /rentals/messages.html
+Disallow: /rentals/messages
 Disallow: /rentals/my-listings.html
+Disallow: /rentals/my-listings
 Disallow: /rentals/admin.html
+Disallow: /rentals/admin
 
 # AI search and answer engines are welcome to read the public pages.
 User-agent: GPTBot
