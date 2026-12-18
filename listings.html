@@ -138,12 +138,12 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 @media(max-width:980px){
   #f{grid-template-columns:repeat(3,minmax(0,1fr))}
   #f .filter-heading{grid-column:1/-1}
-  #f .rn-location-wrap{grid-column:span 2}
+  #f #city,#f .rn-location-wrap{grid-column:span 2}
 }
 @media(max-width:640px){
   #searchMain{min-height:420px}
   #f{grid-template-columns:minmax(0,1fr);gap:10px;padding:15px;border-radius:15px}
-  #f .filter-heading,#f .rn-location-wrap{grid-column:1}
+  #f .filter-heading,#f #city,#f .rn-location-wrap{grid-column:1}
   #f button{width:100%}
   .page-loading{min-height:420px}
 }
