@@ -2,7 +2,7 @@
  * RenterHere dynamic social preview Worker.
  *
  * Cloudflare route:
- *   renterhere.com/listing*
+ *   renterhere.com/*
  *
  * Required Worker variables:
  *   SUPABASE_URL
@@ -152,9 +152,9 @@ export default {
 
     // Redirect legacy .html URLs to the clean public URL, preserving query strings.
     // The root remains / rather than /index.
-    if (/\\.html$/i.test(requestUrl.pathname)) {
+    if (/\.html$/i.test(requestUrl.pathname)) {
       const cleanUrl = new URL(request.url);
-      cleanUrl.pathname = cleanUrl.pathname.replace(/\\.html$/i, "");
+      cleanUrl.pathname = cleanUrl.pathname.replace(/\.html$/i, "");
       if (cleanUrl.pathname === "/index") cleanUrl.pathname = "/";
       return Response.redirect(cleanUrl.toString(), 301);
     }
@@ -162,7 +162,7 @@ export default {
     // Normalize trailing slashes on public page URLs (except the homepage).
     if (requestUrl.pathname.length > 1 && requestUrl.pathname.endsWith("/")) {
       const cleanUrl = new URL(request.url);
-      cleanUrl.pathname = cleanUrl.pathname.replace(/\\/+$/, "");
+      cleanUrl.pathname = cleanUrl.pathname.replace(/\/+$/, "");
       return Response.redirect(cleanUrl.toString(), 301);
     }
 
