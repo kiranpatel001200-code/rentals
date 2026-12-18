@@ -192,17 +192,17 @@ export default {
       pageHtml = setCanonical(pageHtml, canonicalUrl);
       pageHtml = setMeta(pageHtml, "property", "og:url", canonicalUrl);
       pageHtml = pageHtml.replace(
-        /(\\b(?:href|action)\\s*=\\s*)(["'])([^"']+)\\2/gi,
+        /(\b(?:href|action)\s*=\s*)(["'])([^"']+)\2/gi,
         (match, attr, quote, value) => {
-          if (!/\\.html(?:[?#]|$)/i.test(value)) return match;
-          let cleanValue = value.replace(/\\.html(?=([?#]|$))/i, "");
+          if (!/\.html(?:[?#]|$)/i.test(value)) return match;
+          let cleanValue = value.replace(/\.html(?=([?#]|$))/i, "");
           if (cleanValue === "index" || cleanValue === "/index") cleanValue = "/";
           return attr + quote + cleanValue + quote;
         }
       );
       // Also clean absolute RenterHere URLs embedded in structured data.
       pageHtml = pageHtml.replace(
-        /(https:\\/\\/renterhere\\.com\\/[^"'\\s<>]*)\\.html(?=([?&#"'\\s]|$))/gi,
+        /(https:\/\/renterhere\.com\/[^"'\s<>]*)\.html(?=([?&#"'\s]|$))/gi,
         "$1"
       );
 
