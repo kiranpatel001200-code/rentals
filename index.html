@@ -201,9 +201,8 @@
     if(r && r.error) throw r.error;
     var rows = (r && r.data) || [];
     if(!rows.length){
-      var e = document.createElement("p"); e.className = "empty";
-      e.textContent = "No reviews yet. Be the first to share your experience.";
-      box.className = ""; box.appendChild(e); return;
+      box.innerHTML = "";
+      return;
     }
     rows.forEach(function(x){
       var c = document.createElement("div"); c.className = "card";
