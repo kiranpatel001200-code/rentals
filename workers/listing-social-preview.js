@@ -150,8 +150,35 @@ export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
 
-    // Only handle extension-free listing share URLs. Other requests pass through.
-    if (requestUrl.pathname !== "/listing" && requestUrl.pathname !== "/listing/") {
+    // Redirect legacy .html URLs to the clean public URL, preserving query strings.
+    // The root remains / rather than /index.
+    if (/\\.html$/i.test(requestUrl.pathname)) {
+      const cleanUrl = new URL(request.url);
+      cleanUrl.pathname = cleanUrl.pathname.replace(/\\.html$/i, "");
+      if (cleanUrl.pathname === "/index") cleanUrl.pathname = "/";
+      return Response.redirect(cleanUrl.toString(), 301);
+    }
+
+    // Normalize trailing slashes on public page URLs (except the homepage).
+    if (requestUrl.pathname.length > 1 && requestUrl.pathname.endsWith("/")) {
+      const cleanUrl = new URL(request.url);
+      cleanUrl.pathname = cleanUrl.pathname.replace(/\\/+$/, "");
+      return Response.redirect(cleanUrl.toString(), 301);
+    }
+
+    // Render listing share pages server-side so search and social crawlers receive
+    // the listing-specific title, description, canonical URL and photo.
+    const isListingPage = requestUrl.pathname === "/listing";
+
+    if (!isListingPage) {
+      // Clean page URLs map to the existing static .html files at the origin.
+      // Assets and files with extensions pass through unchanged.
+      const lastSegment = requestUrl.pathname.split("/").pop() || "";
+      if (requestUrl.pathname !== "/" && !lastSegment.includes(".")) {
+        const originUrl = new URL(request.url);
+        originUrl.pathname = requestUrl.pathname + ".html";
+        return fetch(new Request(originUrl.toString(), request));
+      }
       return fetch(request);
     }
 
