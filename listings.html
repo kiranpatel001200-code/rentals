@@ -101,11 +101,59 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 .sentchip{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:#e1f5ea;color:#0f6b4f;font-size:.82rem;font-weight:700}
 .ft-legal{margin:18px 0 0;text-align:center}
 .ft-legal a{display:inline;margin:0 8px}
+
+/* Stable, unified rental search and filter panel */
+#searchMain{position:relative;min-height:360px}
+#f{
+  display:grid;
+  grid-template-columns:minmax(240px,2fr) repeat(3,minmax(135px,1fr)) auto auto;
+  align-items:end;
+  gap:12px;
+  width:100%;
+  min-height:0;
+  padding:20px;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:18px;
+  box-shadow:0 10px 30px rgba(10,46,54,.12);
+}
+#f .filter-heading{grid-column:1/-1;min-width:0;padding-bottom:2px}
+#f .filter-heading h2{margin:0 0 2px}
+#f .filter-heading p{margin:0;color:var(--muted);font-size:.92rem}
+#f #city{width:100%;min-width:0;flex:initial;min-height:48px}
+#f .rn-location-wrap{grid-column:auto;width:auto;min-width:0;flex:initial;align-self:end}
+#f select{width:100%;min-width:0;flex:initial;min-height:48px}
+#f button{min-height:48px;margin:0;padding:10px 16px;white-space:nowrap}
+#f #loc{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+#count{min-height:28px}
+.page-loading{
+  position:absolute;z-index:20;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;min-height:360px;
+  border:1px solid var(--line);border-radius:18px;
+  background:rgba(255,255,255,.94);color:var(--navy);font-weight:650;
+}
+.page-loading[hidden]{display:none}
+.loading-spinner{width:38px;height:38px;border:4px solid #d6e8e3;border-top-color:var(--blue);border-radius:50%;animation:rh-spin .8s linear infinite}
+@keyframes rh-spin{to{transform:rotate(360deg)}}
+@media(max-width:980px){
+  #f{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #f .filter-heading{grid-column:1/-1}
+  #f .rn-location-wrap{grid-column:span 2}
+}
+@media(max-width:640px){
+  #searchMain{min-height:420px}
+  #f{grid-template-columns:minmax(0,1fr);gap:10px;padding:15px;border-radius:15px}
+  #f .filter-heading,#f .rn-location-wrap{grid-column:1}
+  #f button{width:100%}
+  .page-loading{min-height:420px}
+}
+@media(prefers-reduced-motion:reduce){.loading-spinner{animation-duration:1.8s}}
+
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
 <link rel="stylesheet" href="brand.css?v=1">
-<link rel="stylesheet" href="location-search.css?v=2">
+<link rel="stylesheet" href="location-search.css?v=3">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://abppfpgazlngdhrejrog.supabase.co" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Rentals across the United States", "url": "https://renterhere.com/listings", "inLanguage": "en-US", "isPartOf": {"@id": "https://renterhere.com/#website"}, "description": "Search rentals by city or ZIP code across the United States and contact landlords directly."}</script>
 <script>if(window.crypto&&crypto.getRandomValues&&!crypto.randomUUID){crypto.randomUUID=function(){var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=[].map.call(b,function(x){return("0"+x.toString(16)).slice(-2)}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}}</script>
@@ -124,8 +172,13 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 </div></header>
 <section class="banner"><div class="wrap"><h1 id="pageTitle">Find rentals near you</h1><p>Search a city to see rentals in that city, or use a ZIP code or address to explore nearby rentals within 20 miles.</p></div></section>
 
-<main class="wrap">
-<form id="f">
+<main class="wrap" id="searchMain">
+<div class="page-loading" id="pageLoading" role="status" aria-live="polite">
+  <span class="loading-spinner" aria-hidden="true"></span>
+  <span>Loading rentals…</span>
+</div>
+<form id="f" aria-label="Search and filter rentals">
+<div class="filter-heading"><div><h2>Find your rental</h2><p>Choose a location and narrow your results with the filters.</p></div></div>
 <input id="city" list="places" placeholder="City, ZIP code or address" aria-label="City, ZIP code or address" autocomplete="off">
 <datalist id="places"></datalist>
 <select id="ptype" aria-label="Property type"><option value="">Any type</option><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="condo">Condo</option><option value="townhouse">Townhouse</option><option value="duplex">Duplex</option><option value="room">Private room</option></select>
@@ -304,7 +357,7 @@ function emptyBox(label, st){
   return d;
 }
 function setTitle(t){ $("pageTitle").textContent = t; document.title = t + " | RenterHere"; }
-async function run(logIt, push){
+async function runSearch(logIt, push){
   var text = $("city").value.trim(), p = parseQuery(text);
   var beds = $("beds").value, ptype = $("ptype").value, sort = $("sort").value;
   if(push){
@@ -403,6 +456,25 @@ async function run(logIt, push){
   grid.className = "grid"; rows.forEach(function(l){ grid.appendChild(card(l)); });
 }
 
+
+function setPageLoading(on){
+  var overlay=$("pageLoading");
+  if(overlay) overlay.hidden=!on;
+  var main=$("searchMain");
+  if(main) main.setAttribute("aria-busy",on?"true":"false");
+}
+async function run(logIt,push){
+  setPageLoading(true);
+  try{
+    await runSearch(logIt,push);
+  }catch(error){
+    console.error("RenterHere search page failed:",error);
+    $("count").textContent="Could not load rentals. Please try again.";
+  }finally{
+    setPageLoading(false);
+  }
+}
+
 $("loc").onclick = function(){
   if(!navigator.geolocation){ $("count").textContent = "Your browser cannot share your location. Please type a city or ZIP code."; return; }
   $("count").textContent = "Finding your location...";
@@ -413,10 +485,18 @@ $("loc").onclick = function(){
 $("f").onsubmit = function(e){ e.preventDefault(); if($("city").value.trim()){ nearPoint = null; stateHint = ""; } run(true, true); };
 window.addEventListener("popstate", function(){ readUrl(); run(false, false); });
 (async function(){
-  var s = await sb.auth.getSession(); uid = s.data.session ? s.data.session.user.id : null;
-  fillSuggestions();
-  if(uid){ try{ var r = await sb.rpc("my_sent_inquiries"); (r.data || []).forEach(function(x){ sentIds[x.listing_id] = true; }); }catch(e){} }
-  var fromLink = readUrl(); track("page_view"); run(fromLink, false);
+  setPageLoading(true);
+  try{
+    var s = await sb.auth.getSession(); uid = s.data.session ? s.data.session.user.id : null;
+    fillSuggestions();
+    if(uid){ try{ var r = await sb.rpc("my_sent_inquiries"); (r.data || []).forEach(function(x){ sentIds[x.listing_id] = true; }); }catch(e){} }
+    var fromLink = readUrl(); track("page_view"); await run(fromLink, false);
+  }catch(e){
+    console.error("RenterHere page initialization failed:",e);
+    $("count").textContent="Could not finish loading rentals. Please refresh and try again.";
+  }finally{
+    setPageLoading(false);
+  }
 })();
 </script>
 <script>(function(){var b=document.getElementById("menuBtn"),n=document.getElementById("nav");if(b&&n){b.onclick=function(){var o=n.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false");};}})();</script>
