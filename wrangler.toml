@@ -1,4 +1,4 @@
-name = "renterhere-listing-social-preview"
+name = "renterhere-listing-preview"
 main = "workers/listing-social-preview.js"
 compatibility_date = "2026-12-16"
 workers_dev = false
