@@ -289,7 +289,7 @@ var STATUS = {
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
 async function copyListingShare(id, button, feedback){
   var url = "https://renterhere.com/listing?id=" + encodeURIComponent(id);
-  var text = "Listing ID: " + id + "\n" + url;
+  var text = url;
   try{
     if(navigator.clipboard && window.isSecureContext){
       await navigator.clipboard.writeText(text);
@@ -302,7 +302,7 @@ async function copyListingShare(id, button, feedback){
       if(!copied) throw new Error("Clipboard unavailable");
     }
     if(button){ button.textContent = "Copied!"; setTimeout(function(){ button.textContent = "Share"; }, 2200); }
-    if(feedback){ feedback.textContent = "Listing link and ID copied. You can paste them anywhere."; feedback.className = "share-feedback ok"; }
+    if(feedback){ feedback.textContent = "Listing URL copied. You can paste it anywhere."; feedback.className = "share-feedback ok"; }
     return true;
   }catch(error){
     if(feedback){ feedback.textContent = "Could not copy automatically. Please copy this listing URL: " + url; feedback.className = "share-feedback err"; }
