@@ -201,7 +201,8 @@
     if(r && r.error) throw r.error;
     var rows = (r && r.data) || [];
     if(!rows.length){
-      box.innerHTML = "";
+      var reviewsSection = box.closest(".hero2");
+      if(reviewsSection) reviewsSection.hidden = true;
       return;
     }
     rows.forEach(function(x){
