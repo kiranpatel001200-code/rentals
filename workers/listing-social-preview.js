@@ -171,15 +171,48 @@ export default {
     const isListingPage = requestUrl.pathname === "/listing";
 
     if (!isListingPage) {
-      // Clean page URLs map to the existing static .html files at the origin.
+      // Clean page URLs map to existing static .html files at the origin.
       // Assets and files with extensions pass through unchanged.
       const lastSegment = requestUrl.pathname.split("/").pop() || "";
+      let pageResponse;
       if (requestUrl.pathname !== "/" && !lastSegment.includes(".")) {
         const originUrl = new URL(request.url);
         originUrl.pathname = requestUrl.pathname + ".html";
-        return fetch(new Request(originUrl.toString(), request));
+        pageResponse = await fetch(new Request(originUrl.toString(), request));
+      } else {
+        pageResponse = await fetch(request);
       }
-      return fetch(request);
+
+      // Keep every public HTML page canonical and internally linked without .html.
+      const contentType = pageResponse.headers.get("content-type") || "";
+      if (!pageResponse.ok || !contentType.includes("text/html")) return pageResponse;
+
+      let pageHtml = await pageResponse.text();
+      const canonicalUrl = SITE_URL + (requestUrl.pathname || "/");
+      pageHtml = setCanonical(pageHtml, canonicalUrl);
+      pageHtml = setMeta(pageHtml, "property", "og:url", canonicalUrl);
+      pageHtml = pageHtml.replace(
+        /(\\b(?:href|action)\\s*=\\s*)(["'])([^"']+)\\2/gi,
+        (match, attr, quote, value) => {
+          if (!/\\.html(?:[?#]|$)/i.test(value)) return match;
+          let cleanValue = value.replace(/\\.html(?=([?#]|$))/i, "");
+          if (cleanValue === "index" || cleanValue === "/index") cleanValue = "/";
+          return attr + quote + cleanValue + quote;
+        }
+      );
+      // Also clean absolute RenterHere URLs embedded in structured data.
+      pageHtml = pageHtml.replace(
+        /(https:\\/\\/renterhere\\.com\\/[^"'\\s<>]*)\\.html(?=([?&#"'\\s]|$))/gi,
+        "$1"
+      );
+
+      const headers = new Headers(pageResponse.headers);
+      headers.set("content-type", "text/html; charset=utf-8");
+      return new Response(pageHtml, {
+        status: pageResponse.status,
+        statusText: pageResponse.statusText,
+        headers
+      });
     }
 
     const id = requestUrl.searchParams.get("id") || "";
