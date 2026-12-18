@@ -4,7 +4,7 @@ compatibility_date = "2026-12-16"
 workers_dev = false
 
 routes = [
-  { pattern = "renterhere.com/listing*", zone_name = "renterhere.com" }
+  { pattern = "renterhere.com/*", zone_name = "renterhere.com" }
 ]
 
 [vars]
