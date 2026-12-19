@@ -188,25 +188,40 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 @media(prefers-reduced-motion:reduce){.detail-loading .loading-spinner{animation-duration:1.8s}}
 
 /* Full-screen rental photo gallery */
-.rh-gallery-viewer{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;gap:12px;padding:14px 16px 18px;background:rgba(4,14,20,.97);color:#fff}
+.rh-gallery-viewer{
+  position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));
+  background:rgba(4,14,20,.97);color:#fff;min-width:0;min-height:0
+}
 .rh-gallery-viewer.hide{display:none!important}
-.rh-gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px}
+.rh-gallery-toolbar{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:48px;padding-right:58px;flex:0 0 auto}
 .rh-gallery-count{font:700 .95rem system-ui,sans-serif;color:#e7f2f0}
-.rh-gallery-close{width:42px;height:42px;margin:0;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}
-.rh-gallery-stage{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:0;touch-action:pan-y}
+.rh-gallery-close{
+  position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:3;
+  display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0;padding:0;
+  border:2px solid #fff;border-radius:50%;background:#fff;color:#0a2e36;
+  font:700 1.65rem/1 system-ui,sans-serif;cursor:pointer;
+  box-shadow:0 4px 18px rgba(0,0,0,.4);-webkit-tap-highlight-color:transparent
+}
+.rh-gallery-close:hover{background:#e9f6f3}
+.rh-gallery-close:focus-visible,.rh-gallery-nav:focus-visible{outline:3px solid #f5b301;outline-offset:3px}
+.rh-gallery-stage{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-width:0;min-height:0;touch-action:pan-y}
 .rh-gallery-image{display:block;max-width:calc(100% - 112px);max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px}
-.rh-gallery-nav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:54px;margin:0;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font:400 2.2rem/1 system-ui,sans-serif;cursor:pointer}
+.rh-gallery-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:center;justify-content:center;width:46px;height:54px;margin:0;padding:0;border:1px solid rgba(255,255,255,.55);border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:400 2.2rem/1 system-ui,sans-serif;cursor:pointer}
 .rh-gallery-prev{left:4px}.rh-gallery-next{right:4px}
 .rh-gallery-nav[hidden]{display:none}
-.rh-gallery-hint{text-align:center;color:#c5dcd8;font-size:.84rem}
+.rh-gallery-hint;text-align:center;color:#c5dcd8;font-size:.84rem;flex:0 0 auto;padding-bottom:2px
 #mainImg{cursor:zoom-in}
 .th.active{border-color:var(--blue);box-shadow:0 0 0 2px rgba(11,122,110,.22)}
 @media(max-width:600px){
-  .rh-gallery-viewer{padding:10px 10px 14px;gap:8px}
-  .rh-gallery-stage{min-height:55vh}
+  .rh-gallery-viewer{gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+  .rh-gallery-toolbar{min-height:48px;padding-right:58px}
+  .rh-gallery-close{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:46px;height:46px;font-size:1.55rem}
+  .rh-gallery-stage{min-height:0}
   .rh-gallery-image{max-width:calc(100% - 76px);max-height:100%}
   .rh-gallery-nav{width:34px;height:44px;border-radius:9px;font-size:1.8rem}
   .rh-gallery-prev{left:0}.rh-gallery-next{right:0}
+  .rh-gallery-hint{font-size:.75rem}
 }
 </style>
 <link rel="stylesheet" href="polish.css">
@@ -230,7 +245,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <main class="wrap">
 <div id="detailLoading" class="detail-loading" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span>Loading rental details…</span></div>
 <div id="galleryViewer" class="rh-gallery-viewer hide" role="dialog" aria-modal="true" aria-label="Listing photo gallery" aria-hidden="true">
-  <div class="rh-gallery-toolbar"><span id="galleryCount" class="rh-gallery-count">1 of 1</span><button type="button" id="galleryClose" class="rh-gallery-close" aria-label="Close photo gallery">×</button></div>
+  <div class="rh-gallery-toolbar"><span id="galleryCount" class="rh-gallery-count">1 of 1</span><button type="button" id="galleryClose" class="rh-gallery-close" aria-label="Close photo gallery" title="Close photo gallery">✕</button></div>
   <div id="galleryStage" class="rh-gallery-stage">
     <button type="button" id="galleryPrev" class="rh-gallery-nav rh-gallery-prev" aria-label="Previous photo">‹</button>
     <img id="galleryImage" class="rh-gallery-image" alt="">
