@@ -148,7 +148,7 @@ function imageForListing(listing) {
 
 
 const CITY_PAGE_TEMPLATE_SOURCE =
-  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html";
+  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20261219b";
 
 // Large U.S. metro rental markets selected using 2025 metro population estimates.
 // Local notes are practical renter checklists, not claims about live inventory.
