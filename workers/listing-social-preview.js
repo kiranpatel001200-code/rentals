@@ -146,6 +146,167 @@ function imageForListing(listing) {
   return first ? first.url : FALLBACK_IMAGE;
 }
 
+
+const CITY_PAGE_TEMPLATE_SOURCE =
+  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html";
+
+// Large U.S. metro rental markets selected using 2025 metro population estimates.
+// Local notes are practical renter checklists, not claims about live inventory.
+const CITY_RENTAL_MARKETS = [
+  { city:"New York",state:"NY",slug:"new-york-ny",areas:["Astoria","Harlem","Washington Heights","Bushwick","Crown Heights","Jackson Heights"],roomNote:"Compare the exact subway or bus route to work and ask how many people share the kitchen and bathroom. Confirm room locks, guest rules, cleaning expectations and how shared bills are divided.",houseNote:"Check whether the home is within the five boroughs or a nearby community. Confirm the exact commute, parking, heating, and who handles snow or outdoor maintenance." },
+  { city:"Los Angeles",state:"CA",slug:"los-angeles-ca",areas:["Koreatown","North Hollywood","Mid-City","Highland Park","West Adams","Palms"],roomNote:"Travel times vary by route and time of day. Check the commute at the hours you expect to travel, then ask about parking, cooling, laundry and utility sharing.",houseNote:"Compare parking, cooling, outdoor upkeep and the real drive to work or school. Ask whether landscaping, pest control or routine maintenance is the tenant's responsibility." },
+  { city:"Chicago",state:"IL",slug:"chicago-il",areas:["Lakeview","Logan Square","Hyde Park","Pilsen","Rogers Park","Bridgeport"],roomNote:"Ask about heating costs, window condition, laundry and winter entryways. If you use transit, check the actual walk to your station or bus stop and your evening route.",houseNote:"Confirm snow removal, heating-system maintenance and any basement or garden upkeep. Review parking, entry access and winter utility costs before comparing rents." },
+  { city:"Dallas",state:"TX",slug:"dallas-tx",areas:["Uptown","Oak Lawn","Lakewood","Oak Cliff","Far North Dallas","Bishop Arts District"],roomNote:"Map the route to your regular destinations and check if you need a car. Confirm parking, air-conditioning and how electricity is split among housemates.",houseNote:"Compare driveway or garage access, air-conditioning, yard responsibilities and utility arrangements. Ask which appliances stay and whether regular maintenance is included." },
+  { city:"Houston",state:"TX",slug:"houston-tx",areas:["Montrose","Midtown","The Heights","Spring Branch","Westchase","Museum District"],roomNote:"Check the journey to work and ask how air-conditioning, electricity and shared utilities are handled. Ask about drainage and the household's severe-weather routine.",houseNote:"Ask about air-conditioning service, drainage, roof condition and outdoor maintenance. Read the lease for storm preparation, utilities and garage or driveway rules." },
+  { city:"Atlanta",state:"GA",slug:"atlanta-ga",areas:["Midtown","Buckhead","East Atlanta","West End","Old Fourth Ward","Virginia-Highland"],roomNote:"Compare the route from each address to work or campus and check practical transit access. Ask about parking, guest rules and how shared cleaning and bills are divided.",houseNote:"Check daily travel, parking and yard care. Confirm which outdoor structures, appliances or access areas are included and who maintains them." },
+  { city:"Washington",state:"DC",slug:"washington-dc",areas:["Capitol Hill","Columbia Heights","Petworth","Brookland","Navy Yard","Cleveland Park"],roomNote:"Compare the walk to Metro or bus service and the route to your workplace. Ask whether utilities, internet and furniture are included or billed separately.",houseNote:"Review parking, transit access, outdoor-space upkeep and the exact property boundaries. Confirm who is named on the lease and which maintenance items are the tenant's responsibility." },
+  { city:"Miami",state:"FL",slug:"miami-fl",areas:["Little Havana","Downtown","Edgewater","Kendall","North Miami","Allapattah"],roomNote:"Ask how air-conditioning, electricity and internet are shared, and look for clear information about ventilation and moisture. Confirm the household's severe-weather plan.",houseNote:"Review air-conditioning, roof and window condition, drainage and storm-readiness details. Ask who handles yard care, pest control and repairs." },
+  { city:"Philadelphia",state:"PA",slug:"philadelphia-pa",areas:["Center City","Fishtown","University City","South Philadelphia","Roxborough","Manayunk"],roomNote:"Check the SEPTA route and actual walk to the stop you would use. In a shared home, ask about stair access, heating, noise and the number of people using common spaces.",houseNote:"For rowhomes and other whole-home rentals, check stairs, heating, windows, basement condition and any shared-wall details. Confirm parking, trash and maintenance responsibilities." },
+  { city:"Phoenix",state:"AZ",slug:"phoenix-az",areas:["Arcadia","Ahwatukee","Midtown","North Mountain","Maryvale","Desert Ridge"],roomNote:"Ask how air-conditioning is controlled, whether electricity is included and how it is divided in hot months. Confirm parking, laundry access and furnishings.",houseNote:"Check the cooling system, shade, insulation and recent servicing. Ask how electricity and water are billed and who maintains landscaping or pool equipment, if present." },
+  { city:"Boston",state:"MA",slug:"boston-ma",areas:["Allston","Brighton","Jamaica Plain","Dorchester","Roxbury","East Boston"],roomNote:"Check the walk to transit and your actual travel time to work or school. Ask about lease dates, heating costs, furniture, guest rules and bathroom sharing.",houseNote:"Confirm lease dates, heating and utility costs, parking and who clears snow. Inspect windows, entryways and storage, and ask which appliances and outdoor areas are included." },
+  { city:"Riverside",state:"CA",slug:"riverside-ca",areas:["Downtown Riverside","Canyon Crest","La Sierra","Arlington","Orangecrest","University"],roomNote:"Compare the route to work, classes and services, especially if you rely on a car. Ask about cooling, parking, laundry and how utilities are divided.",houseNote:"Review air-conditioning, parking, outdoor maintenance and water use. Ask who looks after landscaping and irrigation, and confirm the commute from the exact address." },
+  { city:"San Francisco",state:"CA",slug:"san-francisco-ca",areas:["Mission District","Sunset District","Richmond District","Excelsior","Bayview","Inner Richmond"],roomNote:"Check the walk and elevation between the home and transit, plus your route at commuting hours. Ask about heating, laundry, bike storage and how many residents share common rooms.",houseNote:"Inspect heating, windows, moisture and any outdoor or shared access areas. Confirm parking terms, stairs, storage and who handles building or yard maintenance." },
+  { city:"Detroit",state:"MI",slug:"detroit-mi",areas:["Midtown","Corktown","Southwest Detroit","University District","East English Village","New Center"],roomNote:"Check how you will reach work or school and whether the address fits your transport plan. Ask about heating bills, parking, laundry, locks and snow removal.",houseNote:"Review the heating system, windows, roof, basement and driveway. Ask who clears snow, handles seasonal maintenance and pays utilities." },
+  { city:"Seattle",state:"WA",slug:"seattle-wa",areas:["Capitol Hill","Ballard","University District","Beacon Hill","West Seattle","Greenwood"],roomNote:"Check your route to work or campus and the walk to transit. Ask about heating, ventilation, laundry, bike storage and how electricity and internet are split.",houseNote:"Look at roof and window condition, heating, drainage and outdoor upkeep. Confirm parking, storage, utility responsibilities and maintenance for shared paths or gardens." },
+  { city:"Minneapolis",state:"MN",slug:"minneapolis-mn",areas:["North Loop","Northeast","Uptown","Longfellow","Powderhorn","Linden Hills"],roomNote:"Ask how heating costs are split and how the home handles winter entry, snow and shared storage. Check your route and whether the room has enough year-round storage.",houseNote:"Confirm heating-system servicing, insulation, windows and snow removal. Ask about driveway access, storage, basement areas and seasonal maintenance." },
+  { city:"Tampa",state:"FL",slug:"tampa-fl",areas:["Seminole Heights","Tampa Heights","Westshore","New Tampa","Carrollwood","Hyde Park"],roomNote:"Check your route to work and whether parking is available. Clarify air-conditioning, utilities, moisture control and the household's severe-weather plan.",houseNote:"Inspect air-conditioning, roof, drainage and windows. Ask about storm preparation, yard care, pest control and which repairs are landlord-managed." },
+  { city:"San Diego",state:"CA",slug:"san-diego-ca",areas:["North Park","Clairemont","Mira Mesa","City Heights","Pacific Beach","Kearny Mesa"],roomNote:"Compare travel time to work, school and places you visit regularly. Ask about parking, laundry, ventilation, furnishings and how shared utility bills are calculated.",houseNote:"Check parking, outdoor-space use, irrigation and heating or cooling. Ask whether landscaping is included, what appliances stay and how maintenance requests work." },
+  { city:"Denver",state:"CO",slug:"denver-co",areas:["Capitol Hill","Baker","Five Points","Washington Park","Highland","Park Hill"],roomNote:"Check the route to your destinations and ask about heating, ventilation and winter utility bills. Confirm parking, bike storage, laundry and shared outdoor-area rules.",houseNote:"Inspect heating, windows, roof and outdoor access. Clarify snow removal, yard care, parking and utilities, and ask how maintenance is handled in cold weather." },
+  { city:"Orlando",state:"FL",slug:"orlando-fl",areas:["College Park","Lake Nona","Conway","MetroWest","Audubon Park","Winter Park"],roomNote:"Compare the route to work, school and daily services, and ask whether parking is included. Clarify air-conditioning, utility sharing, laundry and guest rules.",houseNote:"Review cooling, roof, drainage and outdoor-space maintenance. Ask who handles lawn care and pest control, confirm parking and appliances, and check the commute." },
+  { city:"Charlotte",state:"NC",slug:"charlotte-nc",areas:["NoDa","South End","Plaza Midwood","University City","Ballantyne","Dilworth"],roomNote:"Check the route to work or campus and whether transit or driving fits your schedule. Ask about parking, air-conditioning, furnishings and how shared bills and cleaning are arranged.",houseNote:"Compare commute, parking, yard care and cooling costs. Confirm which appliances stay, whether outdoor areas are shared and who handles seasonal maintenance." },
+  { city:"Baltimore",state:"MD",slug:"baltimore-md",areas:["Canton","Federal Hill","Hampden","Charles Village","Mount Vernon","Locust Point"],roomNote:"Check the address and your regular route carefully, then ask about heating, locks, stairs and shared entryways. Confirm how utilities are divided and whether laundry is available to everyone.",houseNote:"Inspect roof, windows, heating, basement and stairs. Confirm parking, shared entry details where relevant, and get a clear written understanding of maintenance and utility responsibilities." },
+  { city:"St. Louis",state:"MO",slug:"st-louis-mo",areas:["Central West End","Soulard","Tower Grove South","The Hill","Dogtown","Shaw"],roomNote:"Map your daily route and ask whether parking is available if you drive. Clarify heating, laundry, storage and how electricity, internet and other shared bills are divided.",houseNote:"Check roof, basement, drainage, heating and driveway access. Ask who maintains yard areas, clears snow and arranges repairs, and confirm included appliances." },
+  { city:"San Antonio",state:"TX",slug:"san-antonio-tx",areas:["Downtown","Southtown","Stone Oak","Medical Center","Alamo Heights","Leon Valley"],roomNote:"Check travel time to work, classes and services, and ask about parking. Clarify air-conditioning, electricity, laundry and the household's expectations for shared areas.",houseNote:"Review cooling, roof, shade and outdoor maintenance. Ask about irrigation or pool care if included, and confirm utilities, parking and repair responsibilities." },
+  { city:"Austin",state:"TX",slug:"austin-tx",areas:["Hyde Park","North Loop","East Austin","South Austin","Mueller","West Campus"],roomNote:"Compare the route to work or campus and ask whether parking is included. Confirm air-conditioning, utility sharing, internet, laundry and any quiet-hour or guest rules.",houseNote:"Check cooling, roof, parking and outdoor upkeep. Ask about water use, landscaping, appliance condition and who handles regular repairs before comparing rent." }
+];
+
+function cityFaqs(kind, city) {
+  const place = city.city + ", " + city.state;
+  if (kind === "rooms-for-rent") return [
+    ["How do I compare rooms for rent in " + place + "?", "Compare monthly rent, exact location, photos, furniture, shared spaces, utility arrangements, lease dates and house rules. Ask the landlord to clarify anything the listing does not explain."],
+    ["Are utilities or furniture included in rooms in " + place + "?", "Inclusions vary by property. Confirm whether electricity, water, internet, laundry access and furniture are included or billed separately."],
+    ["Can I contact a landlord about a room on RenterHere?", "Open a room listing to review photos and details, then use the contact area to send an inquiry. Sign in if prompted and keep agreed terms in writing."],
+    ["What should I check before paying for a room in " + place + "?", "View the room in person or arrange a verifiable live viewing, confirm who is renting the property, review the written lease and deposit terms, and never send money before checking the home and agreement."]
+  ];
+  return [
+    ["How do I compare houses for rent in " + place + "?", "Compare monthly rent, bedrooms, bathrooms, location, photos, parking, appliances, outdoor space, lease dates, deposit and maintenance responsibilities."],
+    ["Do houses for rent in " + place + " allow pets?", "Pet rules are property-specific. Confirm permitted animals, deposits, fees, restrictions and the written pet policy with the landlord."],
+    ["Does a house listing include the entire property?", "Read the description and confirm which rooms, parking spaces, storage and outdoor areas are included. Ask whether any part of the property is shared."],
+    ["What should I verify before paying a house-rental deposit in " + place + "?", "Visit the property or arrange a verifiable live tour, confirm the landlord or authorized manager, review the lease and deposit terms, and do not wire money or use gift cards or crypto."]
+  ];
+}
+
+function renderCityRentalPage(template, city, kind, pathname) {
+  const isRoom = kind === "rooms-for-rent";
+  const category = isRoom ? "Rooms for rent" : "Houses for rent";
+  const singular = isRoom ? "room" : "house";
+  const plural = isRoom ? "rooms" : "houses";
+  const propertyType = isRoom ? "room" : "house";
+  const place = city.city + ", " + city.state;
+  const canonical = SITE_URL + pathname;
+  const title = category + " in " + place + " | RenterHere";
+  const description = isRoom
+    ? "Find private rooms and shared homes in " + place + ". Compare RenterHere room listings, photos, monthly rent, shared-space details and lease information."
+    : "Browse houses for rent in " + place + ". Compare RenterHere home listings, photos, monthly rent, bedrooms, bathrooms and property details.";
+  const allRentalsUrl = "/listings?q=" + encodeURIComponent(place);
+  const crossKind = isRoom ? "houses-for-rent" : "rooms-for-rent";
+  const crossLabel = isRoom ? "Houses for rent" : "Rooms for rent";
+  const crossTitle = isRoom ? "Need an entire home instead?" : "Looking for a private room instead?";
+  const crossCopy = isRoom
+    ? "Compare full-home options in the same city, including advertised rent, bedrooms, photos and property details."
+    : "Browse private rooms and shared-home options in the same city, and compare household details before arranging a viewing.";
+  const guideTitle = isRoom ? "How to choose a room in " + city.city : "What to check when renting a house in " + city.city;
+  const cityGuidance = isRoom ? city.roomNote : city.houseNote;
+  const generalGuidance = isRoom
+    ? "A room's monthly price is only one part of the decision. Make sure you understand privacy, bathroom access, kitchen use, cleaning expectations, guest policies and whether the people signing the lease are the people who will live in the home. Ask for the full move-in amount and a written breakdown of shared bills."
+    : "Look at the whole property, not only the photos. During a viewing, check doors and windows, water pressure, heating or cooling, appliances and signs of maintenance issues. Ask for a written description of included spaces, the full move-in amount and a clear process for reporting repairs.";
+  const checklistTitle = isRoom ? "Questions to ask before sharing a home" : "Questions to ask before signing for a house";
+  const checklist = isRoom
+    ? ["Confirm the room is private and identify every shared space.", "Ask whether furniture, internet, laundry and utilities are included.", "Understand the deposit, lease dates, guest rules and household expectations.", "View the room and confirm the exact address before sending money."]
+    : ["Compare the full monthly cost, including utilities and recurring fees.", "Confirm the bedrooms, bathrooms and spaces included in the lease.", "Ask who handles repairs, landscaping, snow or other maintenance.", "Check parking, appliances, pet policy and move-in timing in writing."];
+  const faqs = cityFaqs(kind, city);
+  const faqHtml = faqs.map(item =>
+    "<article class="rh-faq-item"><h3>" + escapeHtml(item[0]) + "</h3><p>" + escapeHtml(item[1]) + "</p></article>"
+  ).join("");
+  const areaHtml = city.areas.map(area => "<li>" + escapeHtml(area) + "</li>").join("");
+  const checklistHtml = checklist.map(item => "<li>" + escapeHtml(item) + "</li>").join("");
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "name": title,
+        "url": canonical,
+        "description": description,
+        "inLanguage": "en-US",
+        "isPartOf": { "@id": SITE_URL + "/#website" },
+        "about": {
+          "@type": "City",
+          "name": city.city,
+          "containedInPlace": { "@type": "AdministrativeArea", "name": city.state }
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/" },
+          { "@type": "ListItem", "position": 2, "name": category, "item": SITE_URL + "/" + kind },
+          { "@type": "ListItem", "position": 3, "name": title, "item": canonical }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": faqs.map(item => ({
+          "@type": "Question",
+          "name": item[0],
+          "acceptedAnswer": { "@type": "Answer", "text": item[1] }
+        }))
+      }
+    ]
+  };
+  const pageConfig = JSON.stringify({
+    city: city.city,
+    state: city.state,
+    place: place,
+    kind: propertyType,
+    propertyType: propertyType,
+    singular: singular,
+    plural: plural,
+    label: category
+  }).replace(/</g, "\u003c");
+  const replacements = {
+    PAGE_TITLE: escapeHtml(title),
+    PAGE_DESCRIPTION: escapeHtml(description),
+    CANONICAL_URL: escapeHtml(canonical),
+    STRUCTURED_DATA: JSON.stringify(structuredData).replace(/</g, "\u003c"),
+    HERO_KICKER: isRoom ? "Private rooms & shared homes" : "Entire homes for rent",
+    H1: escapeHtml(category + " in " + place),
+    INTRO: escapeHtml(isRoom
+      ? "Find private rooms and shared-home options in " + place + ". Compare current RenterHere listings by advertised monthly rent, photos, location and household details. Before arranging a viewing, check whether the room is furnished, which spaces are shared, what utilities cost and how the lease is structured."
+      : "Explore houses for rent in " + place + ". Compare current RenterHere listings by advertised monthly rent, photos, bedrooms, bathrooms and location. Before you decide, review the lease, check which parts of the property are included and confirm who handles utilities, repairs and outdoor maintenance."),
+    CATEGORY_PLURAL: plural,
+    CITY_ALL_RENTALS_URL: allRentalsUrl,
+    CITY: escapeHtml(city.city),
+    SECTION_TITLE: escapeHtml((isRoom ? "Rooms" : "Houses") + " currently listed in " + city.city),
+    GUIDE_TITLE: escapeHtml(guideTitle),
+    CITY_GUIDANCE: escapeHtml(cityGuidance),
+    GENERAL_GUIDANCE: escapeHtml(generalGuidance),
+    AREA_LIST: areaHtml,
+    CHECKLIST_TITLE: escapeHtml(checklistTitle),
+    CHECKLIST: checklistHtml,
+    FAQ_HTML: faqHtml,
+    CROSS_TITLE: escapeHtml(crossTitle),
+    CROSS_COPY: escapeHtml(crossCopy),
+    CROSS_URL: "/" + crossKind + "/" + city.slug,
+    CROSS_LABEL: crossLabel + " in " + escapeHtml(city.city),
+    CITY_PAGE_CONFIG: pageConfig
+  };
+  Object.keys(replacements).forEach(key => {
+    template = template.split("__" + key + "__").join(String(replacements[key]));
+  });
+  return template;
+}
+
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
@@ -164,6 +325,46 @@ export default {
       const cleanUrl = new URL(request.url);
       cleanUrl.pathname = cleanUrl.pathname.replace(/\/+$/, "");
       return Response.redirect(cleanUrl.toString(), 301);
+    }
+
+
+    // Render city-specific room and house landing pages server-side.
+    // This gives search crawlers the unique copy, metadata, canonical URL and structured data.
+    const cityRoute = requestUrl.pathname.match(/^\/(rooms-for-rent|houses-for-rent)\/([a-z0-9-]+)$/i);
+    if (cityRoute) {
+      const cityKind = cityRoute[1].toLowerCase();
+      const citySlug = cityRoute[2].toLowerCase();
+      const city = CITY_RENTAL_MARKETS.find(item => item.slug === citySlug);
+      if (city) {
+        let templateResponse;
+        try {
+          templateResponse = await fetch(CITY_PAGE_TEMPLATE_SOURCE, {
+            headers: { "User-Agent": "RenterHere-City-Pages/1.0" },
+            cf: { cacheTtl: 300, cacheEverything: true }
+          });
+        } catch (_) {
+          return new Response("RenterHere city page temporarily unavailable.", {
+            status: 502,
+            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+          });
+        }
+        if (!templateResponse.ok) {
+          return new Response("RenterHere city page temporarily unavailable.", {
+            status: 502,
+            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+          });
+        }
+        const cityTemplate = await templateResponse.text();
+        const cityHtml = renderCityRentalPage(cityTemplate, city, cityKind, requestUrl.pathname);
+        return new Response(cityHtml, {
+          status: 200,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "public, max-age=60, s-maxage=300",
+            "x-content-type-options": "nosniff"
+          }
+        });
+      }
     }
 
     // Render listing share pages server-side so search and social crawlers receive
