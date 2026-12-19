@@ -179,6 +179,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 .owner-avatar-fallback{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e3f3ef;color:var(--blue);font-size:1.15rem;font-weight:800;flex:0 0 auto}
 .owner-profile-name{font-weight:800;color:var(--navy);line-height:1.2}
 .owner-profile-meta{font-size:.88rem;color:var(--muted);margin-top:4px}
+
+/* Listing detail loading state */
+.detail-loading{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:rgba(244,250,248,.96);color:#0a2e36;font:650 1rem system-ui,sans-serif}
+.detail-loading[hidden]{display:none}
+.detail-loading .loading-spinner{width:42px;height:42px;border:4px solid #d6e8e3;border-top-color:#0b7a6e;border-radius:50%;animation:rh-detail-spin .8s linear infinite}
+@keyframes rh-detail-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.detail-loading .loading-spinner{animation-duration:1.8s}}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -199,6 +206,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </div></header>
 <section class="banner"><div class="wrap"><h1>Rental details</h1><p>See the photos, price, address and amenities.</p></div></section>
 <main class="wrap">
+<div id="detailLoading" class="detail-loading" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span>Loading rental details…</span></div>
 <div id="ownerBar" class="obar hide"></div>
 <div id="missing" class="hide" style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px"><h2>Listing not found</h2><p class="sub">This listing is not available. It may have been removed or is not live yet.</p><a href="listings.html" style="color:var(--blue);font-weight:600">Browse rentals</a></div>
 <article id="detail" class="hide">
@@ -541,6 +549,8 @@ function missing(title, text){
   if(text){ panel.querySelector("p").textContent = text; }
 }
 async function init(){
+  var loader = $("detailLoading");
+  try{
   var id = new URLSearchParams(location.search).get("id");
   if(!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){
     redirect404();
@@ -666,6 +676,12 @@ async function init(){
     if(rr.error){ m.className = "err"; m.textContent = rr.error.code === "23505" ? "You already reported this listing. Thank you." : "Could not send the report: " + rr.error.message; return; }
     m.className = "ok"; m.textContent = "Thank you. We will look into it.";
   };
+  }catch(error){
+    console.error("RenterHere listing detail failed:", error);
+    missing("Listing temporarily unavailable", "We could not load this listing. Please refresh the page and try again.");
+  }finally{
+    if(loader) loader.hidden = true;
+  }
 }
 init();
 </script>
