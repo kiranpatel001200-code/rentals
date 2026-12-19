@@ -649,7 +649,7 @@ async function init(){
     var im = el("a", "btnlink", "View messages"); im.href = "messages.html"; box.appendChild(im);
   } else if(!uid){
     box.appendChild(el("p", "sub", "Log in to message the landlord. It takes about a minute, and you come back to this page."));
-    var lg = el("a", "btnlink", "Log in or sign up"); lg.href = "login.html?next=" + encodeURIComponent("listing.html?id=" + l.id); box.appendChild(lg);
+    var lg = el("a", "btnlink", "Log in or sign up"); lg.href = "login.html?next=" + encodeURIComponent("listing?id=" + l.id); box.appendChild(lg);
   } else {
     await contactForm(box, l);
   }
