@@ -106,7 +106,7 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 #searchMain{position:relative;min-height:360px}
 #f{
   display:grid;
-  grid-template-columns:minmax(240px,2fr) repeat(3,minmax(135px,1fr)) auto auto;
+  grid-template-columns:minmax(220px,1fr) auto auto auto;
   align-items:end;
   gap:12px;
   width:100%;
@@ -121,10 +121,19 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 #f .filter-heading h2{margin:0 0 2px}
 #f .filter-heading p{margin:0;color:var(--muted);font-size:.92rem}
 #f #city{width:100%;min-width:0;flex:initial;min-height:48px}
-#f .rn-location-wrap{grid-column:auto;width:auto;min-width:0;flex:initial;align-self:end}
+#f .rn-location-wrap{grid-column:1;width:100%;min-width:0;flex:initial;align-self:end}
 #f select{width:100%;min-width:0;flex:initial;min-height:48px}
 #f button{min-height:48px;margin:0;padding:10px 16px;white-space:nowrap}
-#f #loc{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+#f #loc,#f #filtersToggle{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+#f #filtersToggle[aria-expanded="true"]{background:#e9f6f3}
+#filterPanel{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px;background:#f8fcfb;border:1px solid var(--line);border-radius:14px}
+#filterPanel[hidden]{display:none!important}
+.filter-field{display:flex;flex-direction:column;min-width:0}
+.filter-field label{margin:0 0 5px;font-size:.9rem}
+.filter-field select{width:100%;min-width:0}
+.filter-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+#f .filter-actions button{min-width:130px}
+#f #clearFilters{background:#fff;color:var(--blue);border:1px solid var(--blue)}
 #count{min-height:28px}
 .page-loading{
   position:absolute;z-index:20;inset:0;display:flex;flex-direction:column;
@@ -136,15 +145,18 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 .loading-spinner{width:38px;height:38px;border:4px solid #d6e8e3;border-top-color:var(--blue);border-radius:50%;animation:rh-spin .8s linear infinite}
 @keyframes rh-spin{to{transform:rotate(360deg)}}
 @media(max-width:980px){
-  #f{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #f{grid-template-columns:minmax(0,1fr) auto auto}
   #f .filter-heading{grid-column:1/-1}
-  #f #city,#f .rn-location-wrap{grid-column:span 2}
+  #f .rn-location-wrap,#f #city{grid-column:1}
 }
 @media(max-width:640px){
   #searchMain{min-height:420px}
   #f{grid-template-columns:minmax(0,1fr);gap:10px;padding:15px;border-radius:15px}
   #f .filter-heading,#f #city,#f .rn-location-wrap{grid-column:1}
   #f button{width:100%}
+  #filterPanel{grid-template-columns:minmax(0,1fr);padding:12px}
+  #filterPanel .filter-actions{display:grid;grid-template-columns:1fr}
+  #f .filter-actions button{width:100%}
   .page-loading{min-height:420px}
 }
 @media(prefers-reduced-motion:reduce){.loading-spinner{animation-duration:1.8s}}
@@ -177,15 +189,19 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
   <span class="loading-spinner" aria-hidden="true"></span>
   <span>Loading rentals…</span>
 </div>
-<form id="f" aria-label="Search and filter rentals">
-<div class="filter-heading"><div><h2>Find your rental</h2><p>Choose a location and narrow your results with the filters.</p></div></div>
+<form id="f" aria-label="Search rentals and optional filters">
+<div class="filter-heading"><div><h2>Find your rental</h2><p>Search by location. Open Filters to narrow your results only when you choose.</p></div></div>
 <input id="city" list="places" placeholder="City, ZIP code or address" aria-label="City, ZIP code or address" autocomplete="off">
 <datalist id="places"></datalist>
-<select id="ptype" aria-label="Property type"><option value="">Any type</option><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="condo">Condo</option><option value="townhouse">Townhouse</option><option value="duplex">Duplex</option><option value="room">Private room</option></select>
-<select id="beds" aria-label="Bedrooms"><option value="">Any bedrooms</option><option value="0">Studio</option><option value="1">1</option><option value="2">2</option><option value="3">3+</option></select>
-<select id="sort" aria-label="Sort by"><option value="near">Closest first</option><option value="new">Newest first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select>
 <button type="button" class="ghostbtn" id="loc">Use my location</button>
+<button type="button" class="ghostbtn" id="filtersToggle" aria-expanded="false" aria-controls="filterPanel">Filters</button>
 <button type="submit">Search</button>
+<div id="filterPanel" hidden>
+  <div class="filter-field"><label for="ptype">Property type</label><select id="ptype" aria-label="Property type"><option value="">Any type</option><option value="apartment">Apartment</option><option value="house">House</option><option value="studio">Studio</option><option value="condo">Condo</option><option value="townhouse">Townhouse</option><option value="duplex">Duplex</option><option value="room">Private room</option></select></div>
+  <div class="filter-field"><label for="beds">Bedrooms</label><select id="beds" aria-label="Bedrooms"><option value="">Any bedrooms</option><option value="0">Studio</option><option value="1">1</option><option value="2">2</option><option value="3">3+</option></select></div>
+  <div class="filter-field"><label for="sort">Sort by</label><select id="sort" aria-label="Sort by"><option value="near">Closest first</option><option value="new">Newest first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
+  <div class="filter-actions"><button type="button" class="ghostbtn" id="clearFilters">Clear filters</button><button type="button" id="applyFilters">Apply filters</button></div>
+</div>
 </form>
 <p id="count" role="status" aria-live="polite"></p>
 <div class="grid" id="grid"></div>
@@ -229,6 +245,16 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
 var uid = null, nearPoint = null, stateHint = "", sentIds = {};
+var appliedFilters = { type: "", bedrooms: "", sort: "near" };
+function syncFilterControls(){
+  $("ptype").value = appliedFilters.type;
+  $("beds").value = appliedFilters.bedrooms;
+  $("sort").value = appliedFilters.sort;
+}
+function updateFilterButton(){
+  var count = (appliedFilters.type ? 1 : 0) + (appliedFilters.bedrooms !== "" ? 1 : 0) + (appliedFilters.sort !== "near" ? 1 : 0);
+  $("filtersToggle").textContent = count ? "Filters (" + count + ")" : "Filters";
+}
 function sid(){ try{ var s = localStorage.getItem("rn_sid"); if(!s){ s = crypto.randomUUID(); localStorage.setItem("rn_sid", s); } return s; }catch(e){ return null; } }
 function track(type, extra){ try{ sb.from("site_events").insert(Object.assign({ event_type: type, path: location.pathname, session_id: sid() }, extra || {})).then(function(){}); }catch(e){} }
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
@@ -327,8 +353,19 @@ function readUrl(){
   nearPoint = null;
   var nr = (qs.get("near") || "").split(",");
   if(nr.length === 2){ var la = parseFloat(nr[0]), lo = parseFloat(nr[1]); if(isFinite(la) && isFinite(lo) && la >= 17 && la <= 72 && lo >= -180 && lo <= -60){ nearPoint = { lat: la, lng: lo }; } }
-  $("beds").value = qs.get("bedrooms") || ""; $("ptype").value = qs.get("type") || ""; $("sort").value = qs.get("sort") || "near";
-  return !!(qs.get("q") || qs.get("city") || qs.get("state") || qs.get("near") || qs.get("bedrooms") || qs.get("type"));
+  /* Filters are opt-in: only restore them from a URL created by an explicit Apply action. */
+  if(qs.get("filters") === "1"){
+    appliedFilters = { type: qs.get("type") || "", bedrooms: qs.get("bedrooms") || "", sort: qs.get("sort") || "near" };
+  }else{
+    appliedFilters = { type: "", bedrooms: "", sort: "near" };
+    if(qs.has("type") || qs.has("bedrooms") || qs.has("sort") || qs.has("filters")){
+      qs.delete("type"); qs.delete("bedrooms"); qs.delete("sort"); qs.delete("filters");
+      history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs.toString() : "") + location.hash);
+    }
+  }
+  syncFilterControls(); updateFilterButton();
+  $("filterPanel").hidden = true; $("filtersToggle").setAttribute("aria-expanded", "false");
+  return !!(qs.get("q") || qs.get("city") || qs.get("state") || qs.get("near"));
 }
 function searchFor(text){ $("city").value = text; nearPoint = null; stateHint = ""; run(true, true); }
 function chips(list){
@@ -363,11 +400,11 @@ function emptyBox(label, st){
 function setTitle(t){ $("pageTitle").textContent = t; document.title = t + " | RenterHere"; }
 async function runSearch(logIt, push){
   var text = $("city").value.trim(), p = parseQuery(text);
-  var beds = $("beds").value, ptype = $("ptype").value, sort = $("sort").value;
+  var beds = appliedFilters.bedrooms, ptype = appliedFilters.type, sort = appliedFilters.sort;
   if(push){
     var u = new URLSearchParams();
     if(text){ u.set("q", text); } else if(nearPoint){ u.set("near", nearPoint.lat.toFixed(2) + "," + nearPoint.lng.toFixed(2)); } else if(stateHint){ u.set("state", stateHint); }
-    if(ptype) u.set("type", ptype); if(beds !== "") u.set("bedrooms", beds); if(sort !== "near") u.set("sort", sort);
+    if(ptype || beds !== "" || sort !== "near"){ u.set("filters", "1"); if(ptype) u.set("type", ptype); if(beds !== "") u.set("bedrooms", beds); if(sort !== "near") u.set("sort", sort); }
     history.pushState(null, "", "listings.html" + (u.toString() ? "?" + u.toString() : ""));
   }
   var grid = $("grid"); grid.textContent = ""; grid.className = ""; $("count").textContent = "";
@@ -486,7 +523,24 @@ $("loc").onclick = function(){
     nearPoint = { lat: pos.coords.latitude, lng: pos.coords.longitude }; stateHint = ""; $("city").value = ""; run(true, true);
   }, function(){ $("count").textContent = "We could not get your location. Please type a city or ZIP code instead."; }, { timeout: 10000, maximumAge: 600000 });
 };
-$("f").onsubmit = function(e){ e.preventDefault(); if($("city").value.trim()){ nearPoint = null; stateHint = ""; } run(true, true); };
+$("filtersToggle").onclick = function(){
+  var opening = $("filterPanel").hidden;
+  if(opening) syncFilterControls();
+  $("filterPanel").hidden = !opening;
+  $("filtersToggle").setAttribute("aria-expanded", opening ? "true" : "false");
+  if(opening) $("ptype").focus();
+};
+$("applyFilters").onclick = function(){
+  appliedFilters = { type: $("ptype").value, bedrooms: $("beds").value, sort: $("sort").value };
+  updateFilterButton(); $("filterPanel").hidden = true; $("filtersToggle").setAttribute("aria-expanded", "false");
+  run(true, true);
+};
+$("clearFilters").onclick = function(){
+  appliedFilters = { type: "", bedrooms: "", sort: "near" };
+  syncFilterControls(); updateFilterButton(); $("filterPanel").hidden = true; $("filtersToggle").setAttribute("aria-expanded", "false");
+  run(true, true);
+};
+$("f").onsubmit = function(e){ e.preventDefault(); if($("city").value.trim()){ nearPoint = null; stateHint = ""; } $("filterPanel").hidden = true; $("filtersToggle").setAttribute("aria-expanded", "false"); run(true, true); };
 window.addEventListener("popstate", function(){ readUrl(); run(false, false); });
 (async function(){
   setPageLoading(true);
