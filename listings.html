@@ -286,6 +286,10 @@ function money(n){ return "$" + Number(n).toLocaleString("en-US") + "/mo"; }
 function distText(d){ return d < 1 ? "Less than 1 mi away" : d.toFixed(1) + " mi away"; }
 function card(l){
   var a = el("a", "card"); a.href = "/listing?id=" + encodeURIComponent(l.id); a.setAttribute("aria-label", "View rental: " + l.title);
+  a.addEventListener("click", function(event){
+    if(event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setPageLoading(true);
+  });
   var imgs = (l.listing_images || []).slice().sort(function(x, y){ return (y.is_primary - x.is_primary) || (x.display_order - y.display_order); });
   var img = el("img", "ph"); img.loading = "lazy"; img.decoding = "async"; img.width = 640; img.height = 426; img.alt = l.title; img.src = imgs.length ? imgs[0].url : PH; a.appendChild(img);
   if(l._premiumPriority && l.status === "approved"){ a.appendChild(el("span", "premium-priority", "\u2605 Premium placement")); }
