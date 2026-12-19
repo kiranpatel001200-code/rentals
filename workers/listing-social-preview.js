@@ -229,6 +229,15 @@ function renderCityRentalPage(template, city, kind, pathname) {
     '<article class="rh-faq-item"><h3>' + escapeHtml(item[0]) + "</h3><p>" + escapeHtml(item[1]) + "</p></article>"
   ).join("");
   const areaHtml = city.areas.map(area => "<li>" + escapeHtml(area) + "</li>").join("");
+  const cityLinksHtml = CITY_RENTAL_MARKETS.map(item => {
+    const cityUrl = "/" + kind + "/" + item.slug;
+    const cityName = escapeHtml(item.city + ", " + item.state);
+    const icon = isRoom ? "▣" : "⌂";
+    return '<a class="rh-city-card" href="' + cityUrl + '"' +
+      (item.slug === city.slug ? ' aria-current="page"' : '') +
+      '><span class="rh-city-icon">' + icon + '</span><span><b>' + cityName +
+      '</b><small>' + escapeHtml(category) + '</small></span><span class="rh-arrow">→</span></a>';
+  }).join("");
   const checklistHtml = checklist.map(item => "<li>" + escapeHtml(item) + "</li>").join("");
   const structuredData = {
     "@context": "https://schema.org",
@@ -294,6 +303,8 @@ function renderCityRentalPage(template, city, kind, pathname) {
     AREA_LIST: areaHtml,
     CHECKLIST_TITLE: escapeHtml(checklistTitle),
     CHECKLIST: checklistHtml,
+    MORE_CITIES_TITLE: isRoom ? "More rooms for rent by city" : "More houses for rent by city",
+    CITY_LINKS: cityLinksHtml,
     FAQ_HTML: faqHtml,
     CROSS_TITLE: escapeHtml(crossTitle),
     CROSS_COPY: escapeHtml(crossCopy),
