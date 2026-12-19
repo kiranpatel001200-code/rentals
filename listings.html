@@ -191,8 +191,7 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 </div>
 <form id="f" aria-label="Search rentals and optional filters">
 <div class="filter-heading"><div><h2>Find your rental</h2><p>Search by location. Open Filters to narrow your results only when you choose.</p></div></div>
-<input id="city" list="places" placeholder="City, ZIP code or address" aria-label="City, ZIP code or address" autocomplete="off">
-<datalist id="places"></datalist>
+<input id="city" placeholder="City, ZIP code or address" aria-label="City, ZIP code or address" autocomplete="off">
 <button type="button" class="ghostbtn" id="loc">Use my location</button>
 <button type="button" class="ghostbtn" id="filtersToggle" aria-expanded="false" aria-controls="filterPanel">Filters</button>
 <button type="submit">Search</button>
@@ -296,12 +295,7 @@ function parseQuery(raw){
   return out;
 }
 function safe(x){ return String(x).replace(/[%,()*"\\]/g, "").trim(); }
-function fillSuggestions(){
-  var dl = $("places"), frag = document.createDocumentFragment();
-  PLACES.states.forEach(function(s){ s.c.forEach(function(c){ var o = document.createElement("option"); o.value = c + ", " + s.a; frag.appendChild(o); }); });
-  Object.keys(PLACES.hoods).forEach(function(k){ PLACES.hoods[k].forEach(function(h){ var o = document.createElement("option"); o.value = h + ", " + k; frag.appendChild(o); }); });
-  dl.appendChild(frag);
-}
+
 
 /* ---------- cards ---------- */
 function ago(d){
@@ -546,7 +540,6 @@ window.addEventListener("popstate", function(){ readUrl(); run(false, false); })
   setPageLoading(true);
   try{
     var s = await sb.auth.getSession(); uid = s.data.session ? s.data.session.user.id : null;
-    fillSuggestions();
     if(uid){ try{ var r = await sb.rpc("my_sent_inquiries"); (r.data || []).forEach(function(x){ sentIds[x.listing_id] = true; }); }catch(e){} }
     var fromLink = readUrl(); track("page_view"); await run(fromLink, false);
   }catch(e){
@@ -558,7 +551,7 @@ window.addEventListener("popstate", function(){ readUrl(); run(false, false); })
 })();
 </script>
 <script>(function(){var b=document.getElementById("menuBtn"),n=document.getElementById("nav");if(b&&n){b.onclick=function(){var o=n.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false");};}})();</script>
-<script src="location-search.js?v=1"></script>
+<script src="location-search.js?v=2"></script>
 <script src="nav.js"></script>
 </body>
 </html>
