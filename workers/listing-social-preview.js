@@ -226,7 +226,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
     : ["Compare the full monthly cost, including utilities and recurring fees.", "Confirm the bedrooms, bathrooms and spaces included in the lease.", "Ask who handles repairs, landscaping, snow or other maintenance.", "Check parking, appliances, pet policy and move-in timing in writing."];
   const faqs = cityFaqs(kind, city);
   const faqHtml = faqs.map(item =>
-    "<article class="rh-faq-item"><h3>" + escapeHtml(item[0]) + "</h3><p>" + escapeHtml(item[1]) + "</p></article>"
+    '<article class="rh-faq-item"><h3>' + escapeHtml(item[0]) + "</h3><p>" + escapeHtml(item[1]) + "</p></article>"
   ).join("");
   const areaHtml = city.areas.map(area => "<li>" + escapeHtml(area) + "</li>").join("");
   const checklistHtml = checklist.map(item => "<li>" + escapeHtml(item) + "</li>").join("");
