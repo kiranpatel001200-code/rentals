@@ -38,6 +38,7 @@
     if(beds && beds.value) params.set("bedrooms",beds.value);
     if(type && type.value) params.set("type",type.value);
     var sort=form.querySelector("#sort"); if(sort && sort.value!=="near") params.set("sort",sort.value);
+    if((beds && beds.value) || (type && type.value) || (sort && sort.value!=="near")) params.set("filters","1");
     location.href="listings.html?"+params.toString();
   }
   function setup(form){
