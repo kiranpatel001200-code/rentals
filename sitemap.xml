@@ -78,4 +78,6 @@
   <url><loc>https://renterhere.com/listing?id=57356a21-2860-4147-b5fd-b20195c0d55a</loc><lastmod>2026-12-13</lastmod><priority>0.8</priority></url>
   <url><loc>https://renterhere.com/listing?id=05469fde-3ccc-44cb-a35a-461f5c4c3e7a</loc><lastmod>2026-12-02</lastmod><priority>0.8</priority><image:image><image:loc>https://abppfpgazlngdhrejrog.supabase.co/storage/v1/object/public/listing-images/68299ae0-2ca2-4800-a1fc-32784dd7b2ba/05469fde-3ccc-44cb-a35a-461f5c4c3e7a/1-1791100094161.jpg</image:loc></image:image></url>
   <!-- listings:end -->
+  <url><loc>https://renterhere.com/how-to-rent-out-a-room</loc><lastmod>2026-12-21</lastmod><priority>0.7</priority></url>
+  <url><loc>https://renterhere.com/furnished-room-listing-checklist</loc><lastmod>2026-12-21</lastmod><priority>0.7</priority></url>
 </urlset>
