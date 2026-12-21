@@ -1,0 +1,22 @@
+body .hero3{background:linear-gradient(180deg,#0a2a63,#0f4596);padding:56px 0 0;overflow:hidden}
+body .hero3 .wrap{display:block;max-width:1100px;text-align:center}
+body .hero3 .hl{max-width:780px;margin:0 auto}
+body .hero3 .eyebrow{display:none}
+body .hero3 h1{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:clamp(2.1rem,5.4vw,3.7rem);line-height:1.1;margin:0 0 16px}
+body .hero3 .lead{margin:0 auto 24px;max-width:620px}
+body .hero3 .search{display:flex;gap:8px;max-width:720px;margin:0 auto;padding:10px;background:#fff;border-radius:18px;box-shadow:0 18px 40px rgba(3,18,48,.35)}
+body .hero3 .search input{flex:1;min-width:0}
+body .hero3 .search select{border:0;border-left:1px solid #dce5f2;background:#fff;color:#14294d;padding:0 12px;font:inherit}
+body .hero3 .chips{justify-content:center}
+body .hero3 .trust{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 28px;margin:22px 0 0;padding:0;list-style:none;color:#e8f1ff;font-weight:600}
+.trust li::before{content:"✓ ";color:#ffb067}
+.street{display:block;width:100%;height:auto;margin-top:26px}
+body main .block h2{font-family:'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:-.02em}
+body .tcard,body .steps>div{border-radius:16px;transition:box-shadow .2s,border-color .2s}
+body .tcard:hover{border-color:#0f4596;box-shadow:0 14px 30px rgba(15,69,150,.16)}
+body .plinks a{border-radius:12px;background:#fff;border:1px solid #dce5f2;padding:14px 16px}
+body .plinks a:hover{border-color:#f47a1f}
+body .owner{background:#0a2a63;color:#fff;border-radius:22px;padding:34px}
+body .owner h2,body .owner p{color:#fff}
+body .owner .btn{background:#f47a1f;color:#fff}
+@media(max-width:640px){body .hero3{padding-top:34px}body .hero3 .search{flex-direction:column}body .hero3 .search select{border:1px solid #dce5f2;border-radius:10px;min-height:46px}body .hero3 .search input{flex:none;min-height:46px}body .hero3 .trust{flex-direction:column;gap:6px}}
