@@ -20,3 +20,12 @@ body .owner{background:#0a2a63;color:#fff;border-radius:22px;padding:34px}
 body .owner h2,body .owner p{color:#fff}
 body .owner .btn{background:#f47a1f;color:#fff}
 @media(max-width:640px){body .hero3{padding-top:34px}body .hero3 .search{flex-direction:column}body .hero3 .search select{border:1px solid #dce5f2;border-radius:10px;min-height:46px}body .hero3 .search input{flex:none;min-height:46px}body .hero3 .trust{flex-direction:column;gap:6px}}
+body main .rentroom{background:linear-gradient(180deg,#fff4ea,#fff)}
+body main .rentroom .steps{counter-reset:s;margin-top:20px}
+body main .rentroom .steps>div{counter-increment:s;background:#fff;border-color:#f6dcc6}
+body main .rentroom .steps>div::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin-bottom:12px;border-radius:50%;background:#0a2a63;color:#fff;font-weight:800}
+body main .rentroom .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin:26px 0 0}
+body main .rentroom a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 28px;border-radius:12px;background:#d9600a;color:#fff!important;font-weight:800;text-decoration:none;white-space:nowrap}
+body main .rentroom a.guide{color:#0f4596;font-weight:700}
+body main .block a.more{color:#0f4596!important}
+@media(max-width:640px){body main .rentroom .cta{flex-direction:column;align-items:stretch;text-align:center}body main .plinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}body main .plinks a{font-size:.82rem;line-height:1.35;padding:12px}}
