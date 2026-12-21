@@ -1,4 +1,4 @@
-.lr-shell{width:min(1040px,100%);margin:0 auto;padding:0 24px}
+.lr-shell{box-sizing:border-box;width:min(1040px,100%);margin:0 auto;padding:0 24px}
 .lr-hero{padding:62px 0 68px;background:linear-gradient(125deg,#082951,#0b4d82 60%,#0b7a6e);color:#fff}
 .lr-eyebrow{margin:0 0 10px;color:#aee5d9;font-size:.76rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
 .lr-hero h1{max-width:850px;margin:0 0 16px;font-size:clamp(2rem,5vw,3.45rem);line-height:1.08;letter-spacing:-.04em}
