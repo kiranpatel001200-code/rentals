@@ -9,7 +9,7 @@
       '<button type="button" class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>'+
       '<nav id="nav" aria-label="Main navigation">'+
       '<a href="index.html">Home</a>'+
-      '<a href="reviews.html">Reviews</a><a href="blog.html">Renting Guides</a>'+
+      '<a href="reviews.html">Reviews</a><a href="/blog">Renting Guides</a>'+
       '<a href="create-listing.html">List your property</a>'+
       '<a href="messages.html" id="navMsg">Messages</a>'+
       '<a href="account.html" class="pill">My account</a>'+
@@ -26,7 +26,7 @@
     var footerHTML='<footer class="site-footer"><div class="wrap">'+
       '<div class="ft-grid">'+
       '<div><b class="ft-logo">RenterHere</b><p style="margin:0">Find your perfect rental, directly from landlords. Easy search, clear listings, and rentals across the United States.</p></div>'+
-      '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="blog.html">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
+      '<div><h3>Explore</h3><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="/blog">Rental Guides &amp; FAQ</a><a href="create-listing.html">List your property</a><a href="my-listings.html">My listings</a><a href="messages.html">Messages</a></div>'+
       '<div><h3>Why renters like RenterHere</h3><ul><li>Browse apartments, houses and rooms without signing in</li><li>Search by city, ZIP code or address</li><li>Message landlords directly through RenterHere</li><li>Optional Contact Pass unlocks direct contact details for up to three listings</li><li>Accounts are verified by email</li></ul></div>'+
       '</div>'+
       '<p class="ft-note"><b>Made for the U.S. rental market.</b> RenterHere helps renters and landlords connect across the United States. Rent prices are shown in U.S. dollars (USD).</p>'+
