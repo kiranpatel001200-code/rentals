@@ -9,7 +9,7 @@
       '<button type="button" class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>'+
       '<nav id="nav" aria-label="Main navigation">'+
       '<a href="index.html">Home</a>'+
-      '<a href="reviews.html">Reviews</a>'+
+      '<a href="reviews.html">Reviews</a><a href="blog.html">Renting Guides</a>'+
       '<a href="create-listing.html">List your property</a>'+
       '<a href="messages.html" id="navMsg">Messages</a>'+
       '<a href="account.html" class="pill">My account</a>'+
