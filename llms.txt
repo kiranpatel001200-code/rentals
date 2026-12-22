@@ -11,23 +11,23 @@ Key facts:
 
 ## Main pages
 - [Home](https://renterhere.com/): RenterHere home page and FAQ
-- [Find rentals](https://renterhere.com/listings.html): Search rentals by city or ZIP code
-- [Renting guides](https://renterhere.com/blog.html): Guides for renters
-- [About](https://renterhere.com/about.html): RenterHere’s marketplace, mission and support information
-- [Contact](https://renterhere.com/contact.html): Contact the RenterHere team
-- [Rental safety](https://renterhere.com/safety.html): How to avoid rental scams and stay safe
-- [Reviews](https://renterhere.com/reviews.html): Reviews from RenterHere users
+- [Find rentals](https://renterhere.com/listings): Search rentals by city or ZIP code
+- [Renting guides](https://renterhere.com/blog): Guides for renters
+- [About](https://renterhere.com/about): RenterHere’s marketplace, mission and support information
+- [Contact](https://renterhere.com/contact): Contact the RenterHere team
+- [Rental safety](https://renterhere.com/safety): How to avoid rental scams and stay safe
+- [Reviews](https://renterhere.com/reviews): Reviews from RenterHere users
 
 ## Renting guides
-- [How to Spot Rental Scams: Warning Signs Before You Send Money](https://renterhere.com/avoid-rental-scams.html): Learn practical checks for suspiciously low prices, copied photos, pressure tactics, fake owners and payment requests.
-- [How to Find a Roommate You’ll Actually Live Well With](https://renterhere.com/find-compatible-roommates.html): Look beyond rent and location: compare schedules, cleanliness, guests, communication and shared expectations.
-- [First Apartment Budget: Costs to Plan for Before Moving Day](https://renterhere.com/first-apartment-budget.html): Build a realistic move-in budget that includes upfront costs, monthly bills, furniture and a small emergency buffer.
-- [25 Questions to Ask a Potential Roommate Before Moving In](https://renterhere.com/questions-to-ask-roommate.html): A practical conversation checklist covering rent, bills, cleaning, guests, pets, privacy and conflict resolution.
-- [Rental Application Checklist: Documents to Prepare Before You Apply](https://renterhere.com/rental-application-checklist.html): Get organized with identity, income, references and rental-history documents while protecting personal information.
-- [Rental & Roommate FAQs](https://renterhere.com/rental-faq.html): Answers to common US rental questions about rooms for rent, roommates, deposits, rental applications, tours and avoiding scams.
-- [How to Find a Room for Rent in the USA: A Practical Search Guide](https://renterhere.com/room-for-rent-search-guide.html): A step-by-step way to narrow your location, compare room listings, contact hosts and avoid rushed decisions.
-- [Roommate Agreement Guide: What to Put in Writing](https://renterhere.com/roommate-agreement-guide.html): A plain-language checklist for rent shares, bills, chores, guests, quiet hours, deposits and move-out plans.
-- [What’s Your 20? Meaning, Origin & How Americans Use It](https://renterhere.com/whats-your-20-meaning.html): What does “What’s your 20?” mean? Learn this American radio phrase, its 10-20 origin, real-life examples and how to answer it naturally.
+- [How to Spot Rental Scams: Warning Signs Before You Send Money](https://renterhere.com/avoid-rental-scams): Learn practical checks for suspiciously low prices, copied photos, pressure tactics, fake owners and payment requests.
+- [How to Find a Roommate You’ll Actually Live Well With](https://renterhere.com/find-compatible-roommates): Look beyond rent and location: compare schedules, cleanliness, guests, communication and shared expectations.
+- [First Apartment Budget: Costs to Plan for Before Moving Day](https://renterhere.com/first-apartment-budget): Build a realistic move-in budget that includes upfront costs, monthly bills, furniture and a small emergency buffer.
+- [25 Questions to Ask a Potential Roommate Before Moving In](https://renterhere.com/questions-to-ask-roommate): A practical conversation checklist covering rent, bills, cleaning, guests, pets, privacy and conflict resolution.
+- [Rental Application Checklist: Documents to Prepare Before You Apply](https://renterhere.com/rental-application-checklist): Get organized with identity, income, references and rental-history documents while protecting personal information.
+- [Rental & Roommate FAQs](https://renterhere.com/rental-faq): Answers to common US rental questions about rooms for rent, roommates, deposits, rental applications, tours and avoiding scams.
+- [How to Find a Room for Rent in the USA: A Practical Search Guide](https://renterhere.com/room-for-rent-search-guide): A step-by-step way to narrow your location, compare room listings, contact hosts and avoid rushed decisions.
+- [Roommate Agreement Guide: What to Put in Writing](https://renterhere.com/roommate-agreement-guide): A plain-language checklist for rent shares, bills, chores, guests, quiet hours, deposits and move-out plans.
+- [What’s Your 20? Meaning, Origin & How Americans Use It](https://renterhere.com/whats-your-20-meaning): What does “What’s your 20?” mean? Learn this American radio phrase, its 10-20 origin, real-life examples and how to answer it naturally.
 
 - [Travel Nurse Housing: Find a Furnished Room Near Your Assignment](https://renterhere.com/travel-nurse-housing-guide): Compare furnished rooms, commute times, utilities, lease dates and rental safety before a U.S. travel assignment.
 - [Renting With No Credit History or a Low Credit Score](https://renterhere.com/renting-with-no-credit-history): Prepare a rental application, understand tenant screening and review rights related to consumer reports.
@@ -39,5 +39,5 @@ Key facts:
 - [X (Twitter)](https://x.com/renterhere)
 
 ## Policies
-- [Privacy Policy](https://renterhere.com/privacy.html)
-- [Terms of Service](https://renterhere.com/terms.html)
+- [Privacy Policy](https://renterhere.com/privacy)
+- [Terms of Service](https://renterhere.com/terms)
