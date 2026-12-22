@@ -55,7 +55,7 @@
       if(current==="listing.html" || current==="listings.html") active="index.html";
       Array.prototype.forEach.call(nav.querySelectorAll("a[href]"),function(a){
         var target=(a.getAttribute("href").split("?")[0].split("#")[0] || "").toLowerCase();
-        target=target.replace(/^\\/+/, "");
+        target=target.replace(/^\/+/, "");
         if(!target) target="index.html";
         else if(target.indexOf(".")===-1) target += ".html";
         if(target===active){
