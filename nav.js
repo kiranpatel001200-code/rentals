@@ -3,7 +3,9 @@
 
   /* One shared RenterHere site shell for every normal page. */
   function renderSharedShell(){
-    var current=(location.pathname.split("/").pop() || "index.html").toLowerCase();
+    var current=(location.pathname.split("/").pop() || "index").toLowerCase();
+    if(current==="index") current="index.html";
+    else if(current.indexOf(".")===-1) current += ".html";
     var headerHTML='<header class="top"><div class="wrap">'+
       '<a class="brand" href="index.html" aria-label="RenterHere home"><img class="brand-mark" src="renterhere-mark.svg" width="46" height="46" alt=""><span><b><span class="brand-main">Renter</span><span class="brand-accent">Here</span></b><small>Find • Rent • Live Better</small></span></a>'+
       '<button type="button" class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>'+
@@ -53,6 +55,9 @@
       if(current==="listing.html" || current==="listings.html") active="index.html";
       Array.prototype.forEach.call(nav.querySelectorAll("a[href]"),function(a){
         var target=(a.getAttribute("href").split("?")[0].split("#")[0] || "").toLowerCase();
+        target=target.replace(/^\\/+/, "");
+        if(!target) target="index.html";
+        else if(target.indexOf(".")===-1) target += ".html";
         if(target===active){
           a.classList.add("on");
           a.setAttribute("aria-current","page");
