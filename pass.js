@@ -358,7 +358,7 @@ function buildPay(d, onDone, role){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
         script.dataset.rhComponents="buttons-standard-card";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons&enable-funding=card&currency=USD&intent=capture&locale=en_US";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
