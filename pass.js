@@ -426,34 +426,51 @@ function buildPay(d, onDone, role){
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
 
       cardFields=null;
-      var standardButtons=window.paypal.Buttons({
-        fundingSource:window.paypal.FUNDING.CARD,
+      /* Let PayPal select all funding methods eligible for this renter.
+         Forcing CARD alone can fail for India-based merchants/buyers. */
+      var checkoutCallbacks={
         style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
         createOrder:createOrder,
         onApprove:capture,
-        onCancel:async function(data){paymentBusy=false;note("Payment canceled. You can try again.");await reportPaymentFailure("cancel","Buyer canceled the hosted card checkout.",data&&data.orderID);},
+        onCancel:async function(data){paymentBusy=false;note("Payment canceled. You can try again.");await reportPaymentFailure("cancel","Buyer canceled the PayPal checkout.",data&&data.orderID);},
         onError:async function(error){
-          console.error("Renter Premium hosted card checkout error:",error);
+          console.error("Renter Premium PayPal checkout error:",error);
           paymentBusy=false;
-          if(!errorShown) note("PayPal could not complete the card payment. Please check the details and try again.","err");
-          await reportPaymentFailure("card-checkout",error&&error.message?error.message:"PayPal reported a hosted card checkout error.");
+          if(!errorShown) note("PayPal could not complete this payment. Please check your PayPal account or choose another available payment method.","err");
+          await reportPaymentFailure("paypal-checkout",error&&error.message?error.message:"PayPal reported a checkout error.");
           errorShown=false;
         }
-      });
-      if(!standardButtons || !standardButtons.isEligible()){
-        console.warn("PayPal card checkout is not eligible for this merchant or buyer.");
+      };
+      var checkoutButtons=window.paypal.Buttons(checkoutCallbacks);
+      if(!checkoutButtons || !checkoutButtons.isEligible()){
+        console.warn("PayPal standard checkout is not eligible for this merchant or renter.");
         modal._payButton.classList.add("hide");
-        note("Card payments are temporarily unavailable. Please try again later or contact support@renterhere.com.","err");
-        await reportPaymentFailure("eligibility","PayPal did not mark hosted card checkout as eligible for this buyer and merchant.");
+        note("PayPal checkout is not currently available for this account or location. Please contact support@renterhere.com.","err");
+        await reportPaymentFailure("eligibility","PayPal did not mark standard wallet/card checkout as eligible for this buyer and merchant.");
         paymentAttemptId=null;
         return;
       }
-      await standardButtons.render("#renterPassStandardCardButton");
+      var walletFallback=false;
+      try{
+        await checkoutButtons.render("#renterPassStandardCardButton");
+      }catch(renderError){
+        console.warn("Renter Premium combined PayPal checkout failed; trying wallet fallback:",renderError);
+        modal.querySelector("#renterPassStandardCardButton").replaceChildren();
+        var walletButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
+          fundingSource:window.paypal.FUNDING.PAYPAL,
+          style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
+        }));
+        if(!walletButtons || !walletButtons.isEligible()) throw renderError;
+        await walletButtons.render("#renterPassStandardCardButton");
+        walletFallback=true;
+      }
       modal.querySelector("#renterPassStandardCardFields").classList.remove("hide");
       modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
       modal._payButton.classList.add("hide");
       paymentUiReady=true;
-      note("Select \u201cDebit or Credit Card\u201d and enter your card details in PayPal's secure form. Your payment completes there.");
+      note(walletFallback
+        ? "Card checkout is temporarily unavailable. You can still pay securely with your PayPal account."
+        : "Choose PayPal or Debit/Credit Card. PayPal securely shows the methods available for your account and location.");
     }catch(error){
       console.error("Renter Premium card checkout initialization:",error);
       note(error.message || "Could not load secure card checkout. Please try again.","err");
