@@ -442,25 +442,32 @@ function buildPay(d, onDone, role){
         }
       };
       var checkoutButtons=window.paypal.Buttons(checkoutCallbacks);
-      if(!checkoutButtons || !checkoutButtons.isEligible()){
-        console.warn("PayPal standard checkout is not eligible for this merchant or renter.");
-        modal._payButton.classList.add("hide");
-        note("PayPal checkout is not currently available for this account or location. Please contact support@renterhere.com.","err");
-        await reportPaymentFailure("eligibility","PayPal did not mark standard wallet/card checkout as eligible for this buyer and merchant.");
-        paymentAttemptId=null;
-        return;
-      }
       var walletFallback=false;
-      try{
-        await checkoutButtons.render("#renterPassStandardCardButton");
-      }catch(renderError){
-        console.warn("Renter Premium combined PayPal checkout failed; trying wallet fallback:",renderError);
+      var combinedError=null;
+      if(checkoutButtons && checkoutButtons.isEligible()){
+        try{
+          await checkoutButtons.render("#renterPassStandardCardButton");
+        }catch(renderError){
+          combinedError=renderError;
+          console.warn("Renter Premium combined PayPal checkout failed; trying PayPal Wallet fallback:",renderError);
+        }
+      }else{
+        combinedError=new Error("PayPal combined wallet/card checkout is not eligible for this buyer and merchant.");
+        console.warn(combinedError.message);
+      }
+      if(combinedError){
+        /* A card funding option can be unavailable while PayPal Wallet is still eligible.
+           Do not stop the renter checkout before checking the wallet independently. */
         modal.querySelector("#renterPassStandardCardButton").replaceChildren();
         var walletButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
           fundingSource:window.paypal.FUNDING.PAYPAL,
           style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
         }));
-        if(!walletButtons || !walletButtons.isEligible()) throw renderError;
+        if(!walletButtons || !walletButtons.isEligible()){
+          await reportPaymentFailure("eligibility","Neither combined PayPal checkout nor standalone PayPal Wallet is eligible for this buyer and merchant. Original error: "+String(combinedError.message||combinedError));
+          paymentAttemptId=null;
+          throw new Error("PayPal checkout is not currently available for this account or location. Please contact support@renterhere.com.");
+        }
         await walletButtons.render("#renterPassStandardCardButton");
         walletFallback=true;
       }
