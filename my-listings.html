@@ -229,7 +229,10 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
           <div id="listingPremiumBillingAddress"></div>
           <button type="button" id="listingPremiumCardPay" class="rh-lp-card-pay" disabled aria-busy="false">Get Live</button>
         </div>
-        <div id="listingPremiumCardButton"></div>
+        <div id="listingPremiumCardButton">
+          <div id="listingPremiumDirectCardButton" style="width:100%;margin:0 0 10px;overflow:visible"></div>
+          <div id="listingPremiumWalletButton" style="width:100%;overflow:visible"></div>
+        </div>
         <p id="listingPremiumCardMessage" class="rh-lp-note"></p>
       </section>
     </div>
@@ -706,32 +709,47 @@ async function renderListingPremiumButtons(){
   /* Let PayPal choose every funding source eligible for this buyer and merchant.
      Forcing FUNDING.CARD alone can leave India-based buyers with no usable checkout
      when PayPal's hosted card iframe cannot complete its initialization handshake. */
-  var checkoutButtons=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
+  var cardAvailable=false, walletAvailable=false, renderErrors=[];
+  var cardButtons=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
+    fundingSource:window.paypal.FUNDING.CARD,
     style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}
   }));
-  try{
-    if(!checkoutButtons || !checkoutButtons.isEligible()) throw new Error("PayPal did not mark standard checkout as eligible.");
-    await checkoutButtons.render("#listingPremiumCardButton");
-    $("listingPremiumCardMessage").textContent="Choose PayPal or Debit/Credit Card. PayPal securely displays the payment methods available for your account and location.";
-  }catch(cardOrWalletError){
-    /* Safe fallback: keep PayPal wallet available even if the card button's iframe fails. */
-    $("listingPremiumCardButton").replaceChildren();
-    var walletButtons=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
-      fundingSource:window.paypal.FUNDING.PAYPAL,
-      style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
-    }));
-    if(!walletButtons || !walletButtons.isEligible()) throw cardOrWalletError;
-    await walletButtons.render("#listingPremiumCardButton");
-    $("listingPremiumCardMessage").textContent="Card checkout is temporarily unavailable. You can still pay securely with your PayPal account. Please contact support@renterhere.com if you need card-payment assistance.";
-    console.warn("Listing Premium card checkout did not initialize; PayPal wallet fallback is active:",cardOrWalletError);
+  if(cardButtons && cardButtons.isEligible()){
+    try{
+      await cardButtons.render("#listingPremiumDirectCardButton");
+      cardAvailable=true;
+    }catch(cardRenderError){
+      renderErrors.push("Card: "+String(cardRenderError&&cardRenderError.message||cardRenderError));
+      console.warn("Listing Premium direct card button could not render:",cardRenderError);
+    }
   }
+  var walletButtons=window.paypal.Buttons(Object.assign(listingPremiumCallbacks(),{
+    fundingSource:window.paypal.FUNDING.PAYPAL,
+    style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
+  }));
+  if(walletButtons && walletButtons.isEligible()){
+    try{
+      await walletButtons.render("#listingPremiumWalletButton");
+      walletAvailable=true;
+    }catch(walletRenderError){
+      renderErrors.push("PayPal Wallet: "+String(walletRenderError&&walletRenderError.message||walletRenderError));
+      console.warn("Listing Premium PayPal Wallet button could not render:",walletRenderError);
+    }
+  }
+  if(!cardAvailable && !walletAvailable){
+    throw new Error("PayPal does not currently offer card or wallet checkout for this buyer and merchant. Please contact support@renterhere.com.");
+  }
+  $("listingPremiumCardMessage").textContent=cardAvailable && walletAvailable
+    ? "Choose Debit/Credit Card for direct card checkout, or PayPal to pay with your wallet."
+    : (cardAvailable ? "Direct Debit/Credit Card checkout is available for this buyer." : "Card checkout is not eligible here. You can still pay with your PayPal account.");
+  if(renderErrors.length) console.warn("Listing Premium payment button render warnings:",renderErrors);
   listingPremiumRendered=true;
 }
 function listingPremiumLoadSdk(extra){
   return new Promise(function(resolve,reject){
     var old=document.querySelector('script[data-rh-listing-premium-paypal="1"]');if(old)old.remove();
     var s=document.createElement("script");s.dataset.rhListingPremiumPaypal="1";
-    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons&currency=USD&intent=capture&locale=en_US"+(extra||"");
+    var params="client-id="+encodeURIComponent(listingPremiumConfig.client_id)+"&components=buttons,funding-eligibility&currency=USD&intent=capture&locale=en_US"+(extra||"");
     s.src="https://www.paypal.com/sdk/js?"+params;s.async=true;
     s.onload=function(){window.paypal&&window.paypal.Buttons?resolve():reject(new Error("PayPal buttons did not initialize."));};
     s.onerror=function(){reject(new Error("Could not load PayPal. Check your connection, turn off any ad blocker for this site, and try again."));};
