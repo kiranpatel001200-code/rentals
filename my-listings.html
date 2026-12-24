@@ -278,7 +278,7 @@ var $ = function(id){ return document.getElementById(id); };
 function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 var uid = null;
 var listingPremiumConfig = null, listingPremiumCurrentId = null, listingPremiumSdkPromise = null, listingPremiumRendered = false, listingPremiumEditAfter = false, activePremiumIds = new Set();
-var listingPremiumCardFields = null, listingPremiumCardBusy = false, listingPremiumBillingUI = null, listingPremiumAttemptId = null;
+var listingPremiumCardFields = null, listingPremiumCardBusy = false, listingPremiumBillingUI = null, listingPremiumAttemptId = null, listingPremiumActiveOrderId = null;
 var STATUS = {
   pending: ["In review", "pend", "Our team is looking at it. Only you can see it for now."],
   approved: ["Live", "live", "Everyone can find it in Rentals."],
@@ -545,6 +545,7 @@ function closeListingPremium(){
   $("listingPremiumPaymentModal").classList.add("hide");
   document.body.style.overflow="";
   listingPremiumCurrentId=null;
+  listingPremiumActiveOrderId=null;
   listingPremiumRendered=false;
   listingPremiumEditAfter=false;
   listingPremiumCardFields=null;
@@ -578,6 +579,7 @@ async function listingPremiumCreateOrder(){
       var m=r.data&&r.data.error||r.error&&r.error.message||"Could not create the PayPal order.";
       throw new Error(m);
     }
+    listingPremiumActiveOrderId=r.data.id;
     listingPremiumNote("");
     return r.data.id;
   }catch(error){
@@ -588,6 +590,7 @@ async function listingPremiumCreateOrder(){
 }
 async function listingPremiumCapture(data,actions){
   var orderID=data&&data.orderID;
+  if(orderID) listingPremiumActiveOrderId=orderID;
   try{
     if(!orderID) throw new Error("PayPal did not return an order ID.");
     listingPremiumSetCardButton(true,"Verifying payment...");
@@ -633,6 +636,7 @@ async function listingPremiumCapture(data,actions){
     listingPremiumHideProcessing();
     listingPremiumCardBusy=false;
     listingPremiumAttemptId=null;
+    listingPremiumActiveOrderId=null;
     listingPremiumSetCardButton(true,"\u2713 Payment successful");
     listingPremiumNote("Payment successful! This listing has Premium and editing access until "+expiry+".","ok");
     if(window.renterHerePaymentToast){
@@ -663,22 +667,31 @@ function listingPremiumCallbacks(){
     createOrder:listingPremiumCreateOrder,
     onApprove:listingPremiumCapture,
     onCancel:async function(data){
+      var cancelledOrderID=(data&&data.orderID)||listingPremiumActiveOrderId;
       listingPremiumNote("Payment canceled. Closing the pending order...");
-      try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:data&&data.orderID}});}catch(e){}
-      await listingPremiumReportFailure("cancel","Buyer canceled the hosted card checkout.",data&&data.orderID);
+      if(cancelledOrderID){
+        try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID}});}catch(e){}
+      }
+      await listingPremiumReportFailure("cancel","Buyer canceled the hosted checkout.",cancelledOrderID);
+      listingPremiumActiveOrderId=null;
       listingPremiumNote("Payment canceled. You can try again whenever you are ready.");
     },
     onError:async function(error){
       console.error("Listing Premium PayPal checkout error:",error);
       listingPremiumHideProcessing();
       var detail=error&&error.message?String(error.message):"";
+      var failedOrderID=listingPremiumActiveOrderId;
       var message=/INSTRUMENT_DECLINED/i.test(detail)
         ?"Your card was declined. Please try a different debit or credit card."
         :(/network|timeout|connection/i.test(detail)
           ?"The connection to PayPal was interrupted. Please check your connection and try again."
           :"PayPal could not complete this card payment. Please check your card details, try another card, or contact your card issuer.");
       listingPremiumNote(message,"err");
-      await listingPremiumReportFailure("card-checkout",detail||message);
+      if(failedOrderID){
+        try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:failedOrderID}});}catch(e){}
+      }
+      await listingPremiumReportFailure("card-checkout",detail||message,failedOrderID);
+      listingPremiumActiveOrderId=null;
     }
   };
 }
