@@ -7,6 +7,9 @@ on:
     paths:
       - "workers/listing-social-preview.js"
       - "wrangler.toml"
+      - "sitemap.xml"
+      - "*.html"
+      - "scripts/generate-sitemap.mjs"
       - ".github/workflows/deploy-listing-social-preview.yml"
   workflow_dispatch:
 
@@ -30,3 +33,35 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config wrangler.toml
+
+      - name: Notify IndexNow about sitemap URLs
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const xml = readFileSync("sitemap.xml", "utf8");
+          const urls = [...xml.matchAll(/<loc>(.*?)<\\/loc>/g)]
+            .map(match => match[1].replace(/&amp;/g, "&").trim())
+            .filter(url => {
+              try {
+                const parsed = new URL(url);
+                return parsed.protocol === "https:" && parsed.hostname === "renterhere.com";
+              } catch { return false; }
+            });
+          const uniqueUrls = [...new Set(urls)];
+          if (!uniqueUrls.length) throw new Error("No valid RenterHere URLs found in sitemap.xml");
+          const response = await fetch("https://api.indexnow.org/IndexNow", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+              host: "renterhere.com",
+              key: "2974a71d2299060bcf53ff47f1f8d7c1ed4d339acd26adfc",
+              keyLocation: "https://renterhere.com/2974a71d2299060bcf53ff47f1f8d7c1ed4d339acd26adfc.txt",
+              urlList: uniqueUrls
+            })
+          });
+          if (![200, 202].includes(response.status)) {
+            throw new Error(`IndexNow returned HTTP ${response.status}: ${await response.text()}`);
+          }
+          console.log(`IndexNow accepted ${uniqueUrls.length} RenterHere URLs (HTTP ${response.status}).`);
+          NODE
