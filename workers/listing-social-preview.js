@@ -322,6 +322,14 @@ export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
 
+    // IndexNow ownership verification key. This is intentionally public.
+    if (requestUrl.pathname === "/2974a71d2299060bcf53ff47f1f8d7c1ed4d339acd26adfc.txt") {
+      return new Response("2974a71d2299060bcf53ff47f1f8d7c1ed4d339acd26adfc", {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" }
+      });
+    }
+
     // Redirect legacy .html URLs to the clean public URL, preserving query strings.
     // The root remains / rather than /index.
     if (/\.html$/i.test(requestUrl.pathname)) {
