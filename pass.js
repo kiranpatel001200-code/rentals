@@ -207,7 +207,7 @@ function buildPay(d, onDone, role){
   d.appendChild(continueButton);
   d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
   var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
-  var cardFields = null, paymentBusy = false, paid = false, errorShown = false, watchdog = null, billingAddressUi = null;
+  var cardFields = null, paymentBusy = false, paid = false, errorShown = false, watchdog = null, billingAddressUi = null, activeOrderID = null;
   var paymentAttemptId = null;
 
   async function reportPaymentFailure(stage, reason, orderID){
@@ -382,6 +382,7 @@ function buildPay(d, onDone, role){
     try{
       var result=await passCall({action:"create"});
       if(!result || !result.id) throw new Error("Could not create the PayPal order.");
+      activeOrderID=result.id;
       note("");
       return result.id;
     }catch(error){
@@ -391,16 +392,31 @@ function buildPay(d, onDone, role){
       throw error;
     }
   }
-  async function capture(data){
+  async function capture(data, actions){
+    var orderID=data && data.orderID;
+    if(orderID) activeOrderID=orderID;
     try{
-      var orderID=data && data.orderID;
       if(!orderID) throw new Error("PayPal did not return a payment order ID.");
       clearWatchdog(); setPayState("loading");
       note("Verifying your payment and activating Renter Premium...");
       var result=await passCall({action:"capture",orderID:orderID});
-      if(!result || result.ok!==true) throw new Error("Payment verification is still pending. Please contact support.");
+      if(result && result.restart===true){
+        clearWatchdog(); paymentBusy=false; errorShown=true; setPayState("ready");
+        note(result.error||"PayPal could not approve this card. Please choose another payment method.","err");
+        await reportPaymentFailure("capture",result.error||"PayPal declined the selected card.",orderID);
+        if(actions && typeof actions.restart==="function") return actions.restart();
+        return null;
+      }
+      if(result && result.pending===true){
+        clearWatchdog(); paymentBusy=false; errorShown=true; setPayState("off");
+        note(result.error||"PayPal is still processing this payment. Do not submit another payment. Contact support if this continues.","err");
+        await reportPaymentFailure("capture",result.error||"Payment pending confirmation.",orderID);
+        return null;
+      }
+      if(result && result.requires_action===true) throw new Error(result.error||"Your bank requires an additional security check. Complete the PayPal verification, then try again.");
+      if(!result || result.ok!==true) throw new Error(result && result.error ? result.error : "Payment verification is still pending. Please contact support.");
       var expiry=result.expires_at ? " until " + passDate(result.expires_at) : "";
-      paid = true; paymentBusy = false; paymentAttemptId=null;
+      paid = true; paymentBusy = false; paymentAttemptId=null; activeOrderID=null;
       setPayState("paid");
       note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
       if(window.renterHerePaymentToast){
@@ -432,12 +448,18 @@ function buildPay(d, onDone, role){
         style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
         createOrder:createOrder,
         onApprove:capture,
-        onCancel:async function(data){paymentBusy=false;note("Payment canceled. You can try again.");await reportPaymentFailure("cancel","Buyer canceled the PayPal checkout.",data&&data.orderID);},
+        onCancel:async function(data){
+          var cancelledOrderID=(data&&data.orderID)||activeOrderID;
+          paymentBusy=false; note("Payment canceled. You can try again.");
+          await reportPaymentFailure("cancel","Buyer canceled the PayPal checkout.",cancelledOrderID);
+          activeOrderID=null;
+        },
         onError:async function(error){
           console.error("Renter Premium PayPal checkout error:",error);
           paymentBusy=false;
           if(!errorShown) note("PayPal could not complete this payment. Please check your PayPal account or choose another available payment method.","err");
-          await reportPaymentFailure("paypal-checkout",error&&error.message?error.message:"PayPal reported a checkout error.");
+          await reportPaymentFailure("paypal-checkout",error&&error.message?error.message:"PayPal reported a checkout error.",activeOrderID);
+          activeOrderID=null;
           errorShown=false;
         }
       };
