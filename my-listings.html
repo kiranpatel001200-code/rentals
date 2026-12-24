@@ -700,8 +700,17 @@ function listingPremiumCallbacks(){
 }
 async function renderListingPremiumButtons(){
   if(!window.paypal||typeof window.paypal.Buttons!=="function") throw new Error("PayPal checkout is not ready.");
-  $("listingPremiumCardButton").replaceChildren();
-  $("listingPremiumCardButton").classList.remove("hide");
+  var paymentButtonRoot=$("listingPremiumCardButton");
+  paymentButtonRoot.replaceChildren();
+  paymentButtonRoot.classList.remove("hide");
+  var directCardSlot=document.createElement("div");
+  directCardSlot.id="listingPremiumDirectCardButton";
+  directCardSlot.style.cssText="width:100%;margin:0 0 10px;overflow:visible";
+  var walletSlot=document.createElement("div");
+  walletSlot.id="listingPremiumWalletButton";
+  walletSlot.style.cssText="width:100%;overflow:visible";
+  paymentButtonRoot.appendChild(directCardSlot);
+  paymentButtonRoot.appendChild(walletSlot);
   $("listingPremiumCardMessage").textContent="Loading available secure payment methods...";
   listingPremiumCardFields=null;
   listingPremiumCardBusy=false;
