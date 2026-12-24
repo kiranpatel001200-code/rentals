@@ -90,6 +90,8 @@ function ensurePassCheckoutStyles(){
     ".rh-checkout-safe,.rh-checkout-foot{margin:8px 0;color:#5a6e6b;font-size:.78rem;line-height:1.45}",
     ".rh-card-panel{margin-top:14px;padding:16px;border:1px solid #d6e8e3;border-radius:14px;background:#fbfefd}",
     ".rh-standard-card-slot{width:100%;min-width:0;min-height:56px;overflow:visible}",
+    ".rh-standard-card-source{width:100%;min-width:0;margin:0 0 10px;overflow:visible}",
+    ".rh-standard-card-source:last-child{margin-bottom:0}",
     ".rh-standard-card-slot iframe{width:100%!important;max-width:100%!important}",
     ".rh-card-panel h3{margin:0 0 8px;color:#0a2e36;font-size:1rem}",
     ".rh-card-panel label{display:block;margin:10px 0 5px;color:#25423e;font-size:.83rem;font-weight:650}",
@@ -311,6 +313,12 @@ function buildPay(d, onDone, role){
     standardFields.id="renterPassStandardCardFields";
     var standardSlot=passEl("div","rh-standard-card-slot");
     standardSlot.id="renterPassStandardCardButton";
+    var renterCardFundingSlot=passEl("div","rh-standard-card-source");
+    renterCardFundingSlot.id="renterPassCardFundingButton";
+    var renterWalletFundingSlot=passEl("div","rh-standard-card-source");
+    renterWalletFundingSlot.id="renterPassWalletFundingButton";
+    standardSlot.appendChild(renterCardFundingSlot);
+    standardSlot.appendChild(renterWalletFundingSlot);
     standardFields.appendChild(standardSlot);
     card.appendChild(standardFields);
 
@@ -350,15 +358,15 @@ function buildPay(d, onDone, role){
         else if(window.paypal && typeof window.paypal.Buttons==="function"){ resolve(); }
         else { sdkPromise=null; reject(new Error("PayPal checkout could not be loaded. Please retry.")); }
       }
-      if(script && script.dataset.rhComponents!=="buttons-standard-card"){
+      if(script && script.dataset.rhComponents!=="buttons-funding-eligibility"){
         script.remove();
         script=null;
       }
       if(!script){
         script=document.createElement("script");
         script.dataset.rhRenterPaypal="1";
-        script.dataset.rhComponents="buttons-standard-card";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons&currency=USD&intent=capture&locale=en_US";
+        script.dataset.rhComponents="buttons-funding-eligibility";
+        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,funding-eligibility&currency=USD&intent=capture&locale=en_US";
         if(config.environment!=="live") params+="&buyer-country=US";
         script.src="https://www.paypal.com/sdk/js?"+params;
         script.async=true;
@@ -463,43 +471,46 @@ function buildPay(d, onDone, role){
           errorShown=false;
         }
       };
-      var checkoutButtons=window.paypal.Buttons(checkoutCallbacks);
-      var walletFallback=false;
-      var combinedError=null;
-      if(checkoutButtons && checkoutButtons.isEligible()){
+      var cardAvailable=false, walletAvailable=false, renderErrors=[];
+      var cardButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
+        fundingSource:window.paypal.FUNDING.CARD,
+        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}
+      }));
+      if(cardButtons && cardButtons.isEligible()){
         try{
-          await checkoutButtons.render("#renterPassStandardCardButton");
-        }catch(renderError){
-          combinedError=renderError;
-          console.warn("Renter Premium combined PayPal checkout failed; trying PayPal Wallet fallback:",renderError);
+          await cardButtons.render("#renterPassCardFundingButton");
+          cardAvailable=true;
+        }catch(cardRenderError){
+          renderErrors.push("Card: "+String(cardRenderError&&cardRenderError.message||cardRenderError));
+          console.warn("Renter Premium standalone card button could not render:",cardRenderError);
         }
-      }else{
-        combinedError=new Error("PayPal combined wallet/card checkout is not eligible for this buyer and merchant.");
-        console.warn(combinedError.message);
       }
-      if(combinedError){
-        /* A card funding option can be unavailable while PayPal Wallet is still eligible.
-           Do not stop the renter checkout before checking the wallet independently. */
-        modal.querySelector("#renterPassStandardCardButton").replaceChildren();
-        var walletButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
-          fundingSource:window.paypal.FUNDING.PAYPAL,
-          style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
-        }));
-        if(!walletButtons || !walletButtons.isEligible()){
-          await reportPaymentFailure("eligibility","Neither combined PayPal checkout nor standalone PayPal Wallet is eligible for this buyer and merchant. Original error: "+String(combinedError.message||combinedError));
-          paymentAttemptId=null;
-          throw new Error("PayPal checkout is not currently available for this account or location. Please contact support@renterhere.com.");
+      var walletButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
+        fundingSource:window.paypal.FUNDING.PAYPAL,
+        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
+      }));
+      if(walletButtons && walletButtons.isEligible()){
+        try{
+          await walletButtons.render("#renterPassWalletFundingButton");
+          walletAvailable=true;
+        }catch(walletRenderError){
+          renderErrors.push("PayPal Wallet: "+String(walletRenderError&&walletRenderError.message||walletRenderError));
+          console.warn("Renter Premium PayPal Wallet button could not render:",walletRenderError);
         }
-        await walletButtons.render("#renterPassStandardCardButton");
-        walletFallback=true;
+      }
+      if(!cardAvailable && !walletAvailable){
+        await reportPaymentFailure("eligibility","Neither standalone PayPal Card nor PayPal Wallet is eligible or renderable. "+renderErrors.join(" | "));
+        paymentAttemptId=null;
+        throw new Error("PayPal does not currently offer card or wallet checkout for this buyer and merchant. Please contact support@renterhere.com.");
       }
       modal.querySelector("#renterPassStandardCardFields").classList.remove("hide");
       modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
       modal._payButton.classList.add("hide");
       paymentUiReady=true;
-      note(walletFallback
-        ? "Card checkout is temporarily unavailable. You can still pay securely with your PayPal account."
-        : "Choose PayPal or Debit/Credit Card. PayPal securely shows the methods available for your account and location.");
+      var availabilityMessage=cardAvailable && walletAvailable
+        ? "Choose Debit/Credit Card for direct card checkout, or PayPal to pay with your wallet."
+        : (cardAvailable ? "Direct Debit/Credit Card checkout is available for this buyer." : "Card checkout is not eligible here. You can still pay with your PayPal account.");
+      note(availabilityMessage + (renderErrors.length ? " Some payment methods could not be displayed." : ""));
     }catch(error){
       console.error("Renter Premium card checkout initialization:",error);
       note(error.message || "Could not load secure card checkout. Please try again.","err");
