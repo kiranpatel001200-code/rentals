@@ -221,7 +221,28 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 
 <script>if(window.crypto&&crypto.getRandomValues&&!crypto.randomUUID){crypto.randomUUID=function(){var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=[].map.call(b,function(x){return("0"+x.toString(16)).slice(-2)}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}}</script>
-<style>body main.wrap{margin-top:8px!important}</style></head>
+<style>body main.wrap{margin-top:8px!important}</style><style id="create-listing-desktop-layout-fix">
+/* Desktop-only layout correction. Keep the existing compact/mobile layout unchanged. */
+@media (min-width: 761px) {
+  nav#nav { background: transparent; min-height: 0; }
+  main.wrap {
+    width: calc(100% - 48px);
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #wizard { width: 100%; max-width: 100%; min-width: 0; }
+  #wizard .progress,
+  #wizard .stepl,
+  #wizard .step,
+  #wizard .wnav,
+  #wizard #msg { width: 100%; }
+  #wizard .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+</style></head>
 <body>
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T84MKMRT" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
