@@ -11,7 +11,6 @@
       '<button type="button" class="menu" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>'+
       '<nav id="nav" aria-label="Main navigation">'+
       '<a href="index.html">Home</a>'+
-      ''+
       '<a href="create-listing.html">List your property</a>'+
       '<a href="messages.html" id="navMsg">Messages</a>'+
       '<a href="account.html" class="pill">My account</a>'+
@@ -103,6 +102,36 @@
         ".ft-social-row a:focus-visible{outline:3px solid #ff9a45;outline-offset:3px}"+
         ".ft-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}"+
         "@media(max-width:760px){.ft-social-row{gap:10px;margin-top:16px;padding-top:16px}.ft-social-row a{width:44px;height:44px}}";
+
+      sharedStyle.textContent +=
+        "footer.site-footer{display:block!important;width:100%;box-sizing:border-box;margin:0;padding:48px 0 28px;background:#081f49;color:#d8e4f5;font:400 15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}"+
+        "footer.site-footer>.wrap{display:block!important;width:min(1100px,100%);max-width:1100px;margin:0 auto;padding:0 22px;box-sizing:border-box}"+
+        "footer.site-footer .ft-grid{display:grid!important;grid-template-columns:minmax(0,1.1fr) minmax(170px,.68fr) minmax(0,1.2fr);align-items:start;gap:34px;margin:0;padding:0}"+
+        "footer.site-footer .ft-grid>div{display:block;min-width:0;max-width:100%}"+
+        "footer.site-footer .ft-logo{display:inline-flex;align-items:center;gap:10px;margin:0 0 12px;color:#fff;font-size:1.55rem;font-weight:850;letter-spacing:-.04em;line-height:1.2}"+
+        "footer.site-footer .ft-grid>div:first-child p{max-width:34rem;margin:0;color:#bacbe2;line-height:1.7}"+
+        "footer.site-footer h3{display:block;margin:2px 0 14px;color:#ffb16b;font-size:.8rem;font-weight:800;letter-spacing:.12em;line-height:1.4;text-transform:uppercase}"+
+        "footer.site-footer .ft-grid a{display:block!important;width:fit-content;max-width:100%;margin:0!important;padding:5px 0!important;border:0!important;background:transparent!important;border-radius:0!important;color:#d8e4f5!important;font-size:.94rem;font-weight:550;line-height:1.45;text-decoration:none!important;white-space:normal;overflow-wrap:anywhere}"+
+        "footer.site-footer .ft-grid a:hover{color:#ffb16b!important;text-decoration:underline!important;text-underline-offset:3px}"+
+        "footer.site-footer .ft-grid ul{display:block;margin:0;padding:0;list-style:none}"+
+        "footer.site-footer .ft-grid li{position:relative;margin:0 0 9px;padding:0 0 0 20px;color:#bacbe2;font-size:.91rem;line-height:1.55;overflow-wrap:anywhere}"+
+        "footer.site-footer .ft-grid li:before{content:'✓';position:absolute;left:0;top:0;color:#ff9a45;font-weight:800}"+
+        "footer.site-footer .ft-note{display:block;margin:18px 0 0;padding:0;border:0;background:transparent;color:#bacbe2;font-size:.88rem;line-height:1.7}"+
+        "footer.site-footer .ft-note:first-of-type{margin-top:30px;padding-top:22px;border-top:1px solid rgba(216,228,245,.14)}"+
+        "footer.site-footer .ft-note b{color:#fff;font-weight:750}"+
+        "footer.site-footer .ft-legal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 20px;margin:26px 0 0;padding:20px 0 0;border-top:1px solid rgba(216,228,245,.14);text-align:center}"+
+        "footer.site-footer .ft-legal a{display:inline-flex!important;align-items:center;margin:0!important;padding:4px 0!important;color:#d8e4f5!important;font-size:.86rem;font-weight:600;line-height:1.4;text-decoration:none!important}"+
+        "footer.site-footer .ft-copy{margin:14px 0 0;color:#9eb2d0;font-size:.84rem;line-height:1.5;text-align:center}"+
+        "footer.site-footer .ft-social-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:18px auto 0;padding-top:18px;border-top:1px solid rgba(216,228,245,.14)}"+
+        "footer.site-footer .ft-social-label{margin-right:4px;color:#9eb2d0;font-size:.88rem;font-weight:650}"+
+        "footer.site-footer .ft-social-row a{display:inline-flex!important;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;margin:0!important;padding:0!important;border:1px solid rgba(216,228,245,.22)!important;border-radius:50%!important;background:rgba(255,255,255,.06)!important;color:#fff!important;text-decoration:none!important;transition:transform .16s,background .16s,border-color .16s}"+
+        "footer.site-footer .ft-social-row a:hover{background:#155fc0!important;border-color:#ff9a45!important;color:#fff!important;transform:translateY(-2px)}"+
+        "footer.site-footer .ft-social-row svg{display:block;width:20px;height:20px;fill:currentColor}"+
+        "footer.site-footer .ft-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}"+
+        "footer.site-footer a:focus-visible{outline:3px solid #ff9a45;outline-offset:3px}"+
+        "@media(max-width:900px){footer.site-footer .ft-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}footer.site-footer .ft-grid>div:first-child{grid-column:1/-1}}"+
+        "@media(max-width:640px){footer.site-footer{padding:38px 0 24px}footer.site-footer>.wrap{padding:0 18px}footer.site-footer .ft-grid{grid-template-columns:minmax(0,1fr);gap:22px}footer.site-footer .ft-grid>div:first-child{grid-column:auto}footer.site-footer .ft-grid>div:first-child p{max-width:36rem}footer.site-footer .ft-note{font-size:.84rem;margin-top:15px}footer.site-footer .ft-legal{justify-content:flex-start;gap:8px 16px;margin-top:22px;padding-top:18px;text-align:left}footer.site-footer .ft-social-row{justify-content:flex-start;gap:10px}}"+
+        "@media(max-width:360px){footer.site-footer>.wrap{padding:0 14px}footer.site-footer .ft-logo{font-size:1.4rem}footer.site-footer .ft-grid a{font-size:.92rem}}";
       document.head.appendChild(sharedStyle);
     }
   }
