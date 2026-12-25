@@ -699,6 +699,11 @@ async function loadEdit(id){
   $("street").value = l.street_address; $("city").value = l.city; $("hood").value = l.neighborhood || ""; $("state").value = String(l.state).trim(); $("zip").value = l.zip_code;
   $("rent").value = l.monthly_rent; $("deposit").value = l.security_deposit; $("beds").value = l.bedrooms; $("baths").value = l.bathrooms;
   $("sqft").value = l.square_feet || ""; $("avail").value = l.available_date; $("lease").value = l.lease_type; $("title").value = l.title; $("desc").value = l.description || "";
+  $("petPolicy").value = l.pet_policy || (l.pets_allowed ? "allowed" : "ask");
+  $("petDetails").value = l.pet_details || "";
+  var savedPetTypes = Array.isArray(l.pet_types) ? l.pet_types : [];
+  document.querySelectorAll("#petTypes input").forEach(function(i){ i.checked = savedPetTypes.indexOf(i.value) !== -1; });
+  syncPetPolicyFields();
   document.querySelectorAll("#ams input").forEach(function(i){
     var a = AMEN.filter(function(x){ return x[0] === i.value; })[0];
     i.checked = a[3] ? !!l[a[0]] : (l.amenities || []).indexOf(a[0]) !== -1;
