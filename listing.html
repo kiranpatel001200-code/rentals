@@ -174,6 +174,13 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 }
 .ft-legal{margin:18px 0 0;text-align:center}
 .ft-legal a{display:inline;margin:0 8px}
+.pet-policy-detail{margin:16px 0 20px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#f8fcfb;min-width:0}
+.pet-policy-detail h3{margin:0 0 8px;color:var(--navy)}
+.pet-policy-status{margin:0;color:var(--ink);font-weight:700}
+.pet-policy-types{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pet-policy-type{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:.9rem}
+.pet-policy-details{margin:10px 0 0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.pet-policy-detail{padding:13px}.pet-policy-types{gap:6px}.pet-policy-type{font-size:.86rem;padding:6px 9px}}
 .owner-profile{display:flex;align-items:center;gap:12px;margin:14px 0 18px;padding:12px;background:#f4faf8;border:1px solid var(--line);border-radius:14px}
 .owner-avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#e3f3ef;border:1px solid var(--line);flex:0 0 auto}
 .owner-avatar-fallback{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e3f3ef;color:var(--blue);font-size:1.15rem;font-weight:800;flex:0 0 auto}
@@ -272,6 +279,12 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <div id="kv"></div>
 <h3>Description</h3><p id="descr" style="margin:0"></p>
 <h3>Amenities</h3><div id="amlist"></div>
+<section id="petPolicySection" class="pet-policy-detail hide" aria-labelledby="petPolicyTitle">
+  <h3 id="petPolicyTitle">🐾 Pet Policy</h3>
+  <p id="petPolicyStatus" class="pet-policy-status"></p>
+  <div id="petPolicyTypes" class="pet-policy-types"></div>
+  <p id="petPolicyDetails" class="pet-policy-details"></p>
+</section>
 <h3>Contact</h3><div id="contact"></div>
 <h3>Rent safely</h3>
 <ul class="tips"><li>See the home in person before you pay anything.</li><li>Never wire money, send gift cards or pay with crypto.</li><li>Read the lease before you sign it.</li><li>Be careful if the rent looks too good to be true.</li></ul>
@@ -352,13 +365,13 @@ function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.clas
 var STATUS = { pending: "In review", approved: "Live", rejected: "Rejected", inactive: "Paused", draft: "Draft" };
 var AM = {
   parking:["\uD83C\uDD7F\uFE0F","Parking"], laundry:["\uD83E\uDDFA","Washer & dryer"], air_conditioning:["\u2744\uFE0F","Air conditioning"], heating:["\uD83D\uDD25","Heating"],
-  pets_allowed:["\uD83D\uDC3E","Pets allowed"], furnished:["\uD83D\uDECB\uFE0F","Furnished"], utilities_included:["\uD83D\uDCA1","Utilities included"], smoking_allowed:["\uD83D\uDEAC","Smoking allowed"],
+  furnished:["\uD83D\uDECB\uFE0F","Furnished"], utilities_included:["\uD83D\uDCA1","Utilities included"], smoking_allowed:["\uD83D\uDEAC","Smoking allowed"],
   dishwasher:["\uD83C\uDF7D\uFE0F","Dishwasher"], wifi:["\uD83D\uDCF6","Wi-Fi included"], balcony:["\uD83C\uDF07","Balcony or patio"], yard:["\uD83C\uDF3F","Yard"],
   gym:["\uD83C\uDFCB\uFE0F","Gym"], pool:["\uD83C\uDFCA","Pool"], elevator:["\uD83D\uDED7","Elevator"], garage:["\uD83D\uDE97","Garage"],
   ev_charging:["\uD83D\uDD0C","EV charging"], storage:["\uD83D\uDCE6","Storage"], hardwood_floors:["\uD83E\uDEB5","Hardwood floors"], fireplace:["\uD83E\uDEB5","Fireplace"],
   walk_in_closet:["\uD83D\uDC57","Walk-in closet"], stainless_appliances:["\u2728","Stainless appliances"], wheelchair_accessible:["\u267F","Wheelchair accessible"], security:["\uD83D\uDD12","Security or doorman"]
 };
-var BOOLS = ["parking","laundry","air_conditioning","heating","pets_allowed","furnished","utilities_included","smoking_allowed"];
+var BOOLS = ["parking","laundry","air_conditioning","heating","furnished","utilities_included","smoking_allowed"];
 var LEASE = { yearly: "12 months", monthly: "Month to month", short_term: "Short term" };
 
 function ago(d){
@@ -742,6 +755,21 @@ async function init(){
     if(!AM[k]) return;
     var c = el("span", "chip"); c.appendChild(el("i", "", AM[k][0])); c.appendChild(document.createTextNode(AM[k][1])); $("amlist").appendChild(c);
   });
+
+  var petPolicy = l.pet_policy || (l.pets_allowed ? "allowed" : "ask");
+  if(petPolicy !== "ask"){
+    var petSection = $("petPolicySection");
+    var petLabels = {allowed:"Pets are welcome at this property.",restricted:"Pets may be accepted with restrictions.",not_allowed:"Pets are not allowed at this property."};
+    $("petPolicyStatus").textContent = petLabels[petPolicy] || "";
+    var petTypeLabels = {dogs:"Dogs",cats:"Cats",small_animals:"Small animals",birds:"Birds",other:"Other pets"};
+    (l.pet_types || []).forEach(function(kind){
+      var label = petTypeLabels[kind];
+      if(label){ petSection.querySelector("#petPolicyTypes").appendChild(el("span","pet-policy-type",label)); }
+    });
+    if(l.pet_details){ $("petPolicyDetails").textContent = l.pet_details; }
+    if(petPolicy === "restricted" && !(l.pet_types || []).length && !l.pet_details){ $("petPolicyStatus").textContent = "Pets may be accepted with restrictions. Contact the landlord for details."; }
+    petSection.classList.remove("hide");
+  }
 
   var box = $("contact");
   if(mine){
