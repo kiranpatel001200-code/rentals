@@ -111,6 +111,14 @@ legend{font:800 1.1rem system-ui,sans-serif;color:var(--navy);padding:0 6px}
 .am i{font-size:1.3rem}
 .am input:checked + span{border-color:var(--blue);background:#e9f6f3;font-weight:600}
 .am input:focus-visible + span{outline:3px solid #f5b301;outline-offset:2px}
+.pet-policy-panel{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:15px;background:#f8fcfb}
+.pet-policy-panel h3{margin:0 0 5px;color:var(--navy);font:800 1.05rem system-ui,sans-serif}
+.pet-policy-panel .pet-intro{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.pet-type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px}
+.pet-type-grid label{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:500}
+.pet-type-grid input{width:auto;margin:0}
+.pet-policy-panel [hidden]{display:none!important}
+@media(max-width:420px){.pet-policy-panel{padding:14px}.pet-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pet-type-grid label{padding:9px;font-size:.92rem}}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .sum{margin:0 0 14px}
 .sum .r{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -305,6 +313,31 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <h2>What does it offer?</h2>
 <p class="sub">Select everything that applies. Renters filter by these.</p>
 <div class="ams" id="ams"></div>
+<div class="pet-policy-panel" aria-labelledby="petPolicyHeading">
+  <h3 id="petPolicyHeading">🐾 Pet Policy</h3>
+  <p class="pet-intro">Let renters know whether pets are welcome and any rules they should know before contacting you.</p>
+  <label for="petPolicy">Pet policy</label>
+  <select id="petPolicy">
+    <option value="ask">Contact landlord about pets</option>
+    <option value="allowed">Pets allowed</option>
+    <option value="restricted">Pets allowed with restrictions</option>
+    <option value="not_allowed">No pets allowed</option>
+  </select>
+  <div id="petTypesWrap" style="margin-top:12px">
+    <label>Pet types <small>(select all that apply)</small></label>
+    <div class="pet-type-grid" id="petTypes">
+      <label><input type="checkbox" value="dogs"> Dogs</label>
+      <label><input type="checkbox" value="cats"> Cats</label>
+      <label><input type="checkbox" value="small_animals"> Small animals</label>
+      <label><input type="checkbox" value="birds"> Birds</label>
+      <label><input type="checkbox" value="other"> Other</label>
+    </div>
+  </div>
+  <div id="petDetailsWrap">
+    <label for="petDetails">Additional pet details <small>(optional)</small></label>
+    <textarea id="petDetails" maxlength="500" rows="3" placeholder="For example: size or breed limits, pet deposit, or monthly pet rent."></textarea>
+  </div>
+</div>
 </section>
 
 <section class="step hide" data-step="5">
@@ -391,7 +424,7 @@ var TYPES = [
 /* col = existing true/false column, otherwise stored in the amenities list */
 var AMEN = [
   ["parking","\uD83C\uDD7F\uFE0F","Parking",1],["laundry","\uD83E\uDDFA","Washer & dryer",1],["air_conditioning","\u2744\uFE0F","Air conditioning",1],["heating","\uD83D\uDD25","Heating",1],
-  ["pets_allowed","\uD83D\uDC3E","Pets allowed",1],["furnished","\uD83D\uDECB\uFE0F","Furnished",1],["utilities_included","\uD83D\uDCA1","Utilities included",1],["smoking_allowed","\uD83D\uDEAC","Smoking allowed",1],
+  ["furnished","\uD83D\uDECB\uFE0F","Furnished",1],["utilities_included","\uD83D\uDCA1","Utilities included",1],["smoking_allowed","\uD83D\uDEAC","Smoking allowed",1],
   ["dishwasher","\uD83C\uDF7D\uFE0F","Dishwasher",0],["wifi","\uD83D\uDCF6","Wi-Fi included",0],["balcony","\uD83C\uDF07","Balcony or patio",0],["yard","\uD83C\uDF3F","Yard",0],
   ["gym","\uD83C\uDFCB\uFE0F","Gym",0],["pool","\uD83C\uDFCA","Pool",0],["elevator","\uD83D\uDED7","Elevator",0],["garage","\uD83D\uDE97","Garage",0],
   ["ev_charging","\uD83D\uDD0C","EV charging",0],["storage","\uD83D\uDCE6","Storage",0],["hardwood_floors","\uD83E\uDEB5","Hardwood floors",0],["fireplace","\uD83E\uDEB5","Fireplace",0],
@@ -479,6 +512,18 @@ function valid(n){
   return true;
 }
 function chosen(){ return Array.prototype.slice.call(document.querySelectorAll("#ams input:checked")).map(function(i){ return i.value; }); }
+function chosenPetTypes(){ return Array.prototype.slice.call(document.querySelectorAll("#petTypes input:checked")).map(function(i){ return i.value; }); }
+function syncPetPolicyFields(){
+  var policy = $("petPolicy").value;
+  $("petTypesWrap").hidden = policy === "not_allowed" || policy === "ask";
+  $("petDetailsWrap").hidden = policy === "not_allowed";
+  if(policy === "not_allowed" || policy === "ask"){
+    document.querySelectorAll("#petTypes input").forEach(function(i){ i.checked = false; });
+  }
+}
+$("petPolicy").addEventListener("change", syncPetPolicyFields);
+syncPetPolicyFields();
+function petPolicyLabel(value){ return ({allowed:"Pets allowed",restricted:"Pets allowed with restrictions",not_allowed:"No pets allowed",ask:"Contact landlord about pets"})[value] || "Contact landlord about pets"; }
 function renderSummary(){
   var d = $("sum"); d.textContent = "";
   function row(k, v){ var a = el("div", "r"); a.appendChild(el("dt", "", k)); a.appendChild(el("dd", "", v)); d.appendChild(a); }
@@ -489,6 +534,12 @@ function renderSummary(){
   row("Title", $("title").value.trim());
   var names = AMEN.filter(function(a){ return chosen().indexOf(a[0]) !== -1; }).map(function(a){ return a[2]; });
   row("Amenities", names.length ? names.join(", ") : "None selected");
+  var petNames = {dogs:"Dogs",cats:"Cats",small_animals:"Small animals",birds:"Birds",other:"Other"};
+  var petSummary = petPolicyLabel($("petPolicy").value);
+  var petKinds = chosenPetTypes().map(function(k){ return petNames[k] || k; });
+  if(petKinds.length) petSummary += " · " + petKinds.join(", ");
+  if($("petDetails").value.trim()) petSummary += " · " + $("petDetails").value.trim();
+  row("Pet Policy", petSummary);
   row("Photos", $("photos").files.length + " selected");
   $("contactNote").textContent = "Renters who unlock your contact see: " + (me.full_name || "your name") + ", " + me.email + (me.phone ? ", " + me.phone : "") + ". This comes from your account. You can change it in My account.";
 }
@@ -566,7 +617,10 @@ $("publish").onclick = async function(){
     square_feet: $("sqft").value ? parseInt($("sqft").value, 10) : null,
     property_type: type, lease_type: $("lease").value, available_date: $("avail").value,
     street_address: $("street").value.trim(), city: $("city").value.trim(), neighborhood: $("hood").value.trim() || null, state: $("state").value, zip_code: $("zip").value.trim(),
-    amenities: AMEN.filter(function(a){ return !a[3] && picked.indexOf(a[0]) !== -1; }).map(function(a){ return a[0]; })
+    amenities: AMEN.filter(function(a){ return !a[3] && picked.indexOf(a[0]) !== -1; }).map(function(a){ return a[0]; }),
+    pet_policy: $("petPolicy").value,
+    pet_types: chosenPetTypes(),
+    pet_details: $("petDetails").value.trim() || null
   };
   AMEN.forEach(function(a){ if(a[3]){ f[a[0]] = picked.indexOf(a[0]) !== -1; } });
 
