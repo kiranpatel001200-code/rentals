@@ -29,3 +29,96 @@ body main .rentroom a.btn{display:inline-flex;align-items:center;justify-content
 body main .rentroom a.guide{color:#0f4596;font-weight:700}
 body main .block a.more{color:#0f4596!important}
 @media(max-width:640px){body main .rentroom .cta{flex-direction:column;align-items:stretch;text-align:center}body main .plinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}body main .plinks a{font-size:.82rem;line-height:1.35;padding:12px}}
+
+
+/* RenterHere homepage: photo-led hero and a single-field rental search. */
+body .hero3{
+  position:relative;
+  isolation:isolate;
+  background:
+    linear-gradient(90deg,rgba(5,27,66,.84) 0%,rgba(7,43,93,.72) 52%,rgba(6,32,75,.76) 100%),
+    url("https://images.unsplash.com/photo-1774836435838-2a6e7ef30206?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=75&w=2000") center 54%/cover no-repeat !important;
+  padding:66px 0 50px;
+}
+body .hero3::before{
+  background:linear-gradient(180deg,rgba(4,25,61,.12),rgba(4,25,61,.2));
+  opacity:1;
+}
+body .hero3 .street{display:none!important}
+body .hero3 .search{
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  max-width:760px;
+  margin:26px auto 0;
+  padding:10px;
+  border:1px solid rgba(255,255,255,.65);
+  border-radius:18px;
+  background:#fff;
+  box-shadow:0 18px 44px rgba(3,18,48,.30);
+}
+body .hero3 .search input{
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  min-height:54px;
+  padding:0 16px;
+  border:1px solid #d5dfef;
+  border-radius:12px;
+  background:#fff;
+  color:#172b4d;
+  font-size:1rem;
+}
+body .hero3 .search button{
+  flex:0 0 auto;
+  min-height:54px;
+  margin:0;
+  padding:0 28px;
+  border:0;
+  border-radius:12px;
+  background:linear-gradient(135deg,#ff8a25,#f15d13);
+  color:#fff;
+  font-weight:800;
+  white-space:nowrap;
+  box-shadow:0 6px 16px rgba(243,106,22,.22);
+}
+body .hero3 .search button:hover{filter:brightness(1.06)}
+body .hero3 .chips a{
+  background:rgba(5,29,72,.18);
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+}
+body .hero3 .trust{margin-top:24px}
+@media(max-width:680px){
+  body .hero3{
+    padding:42px 0 36px;
+    background-position:center center !important;
+  }
+  body .hero3 h1{
+    max-width:18ch;
+    margin-inline:auto;
+    font-size:clamp(2rem,8.8vw,2.75rem);
+    line-height:1.09;
+  }
+  body .hero3 .lead{max-width:34em;font-size:.98rem;line-height:1.55}
+  body .hero3 .search{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:9px;
+    margin-top:22px;
+    padding:9px;
+    border-radius:16px;
+  }
+  body .hero3 .search input,
+  body .hero3 .search button{width:100%;min-height:50px}
+  body .hero3 .search button{padding:0 18px}
+  body .hero3 .chips{justify-content:center;gap:8px}
+  body .hero3 .chips a{padding:7px 11px;font-size:.82rem}
+  body .hero3 .trust{flex-direction:column;align-items:center;gap:7px;margin-top:20px;font-size:.92rem}
+}
+@media(max-width:380px){
+  body .hero3{padding-top:34px}
+  body .hero3 h1{font-size:2rem}
+  body .hero3 .pop{font-size:.82rem}
+  body .hero3 .chips a{padding:6px 9px;font-size:.78rem}
+}
