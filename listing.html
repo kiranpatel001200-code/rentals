@@ -757,9 +757,9 @@ async function init(){
   });
 
   var petPolicy = l.pet_policy || (l.pets_allowed ? "allowed" : "ask");
-  if(petPolicy !== "ask"){
+  {
     var petSection = $("petPolicySection");
-    var petLabels = {allowed:"Pets are welcome at this property.",restricted:"Pets may be accepted with restrictions.",not_allowed:"Pets are not allowed at this property."};
+    var petLabels = {allowed:"Pets are welcome at this property.",restricted:"Pets may be accepted with restrictions.",not_allowed:"Pets are not allowed at this property.",ask:"Please contact the landlord to confirm whether pets are permitted."};
     $("petPolicyStatus").textContent = petLabels[petPolicy] || "";
     var petTypeLabels = {dogs:"Dogs",cats:"Cats",small_animals:"Small animals",birds:"Birds",other:"Other pets"};
     (l.pet_types || []).forEach(function(kind){
