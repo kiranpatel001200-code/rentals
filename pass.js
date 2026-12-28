@@ -88,6 +88,11 @@ function ensurePassCheckoutStyles(){
     ".rh-checkout-total>strong{white-space:nowrap;color:#0a2e36;font-size:1.25rem}",
     ".rh-checkout-total>strong small{font-size:.7rem}",
     ".rh-checkout-safe,.rh-checkout-foot{margin:8px 0;color:#5a6e6b;font-size:.78rem;line-height:1.45}",
+    ".rh-checkout-loading{display:flex;align-items:center;gap:12px;margin:10px 0;padding:13px;border:1px solid #cde4dc;border-radius:12px;background:#f3faf7;color:#1a2e2c}",
+    ".rh-checkout-loading.hide{display:none!important}",
+    ".rh-checkout-loading .rh-checkout-spinner{width:23px;height:23px;flex:none;border:3px solid #cfe3dc;border-top-color:#0b7a6e;border-radius:50%;animation:rhPassSpin .8s linear infinite}",
+    ".rh-checkout-loading strong{display:block;font-size:.88rem}",
+    ".rh-checkout-loading small{display:block;margin-top:2px;color:#5a6e6b;font-size:.76rem;line-height:1.4}",
     ".rh-card-panel{margin-top:14px;padding:16px;border:1px solid #d6e8e3;border-radius:14px;background:#fbfefd}",
     ".rh-standard-card-slot{width:100%;min-width:0;min-height:56px;overflow:visible}",
     ".rh-standard-card-source{width:100%;min-width:0;margin:0 0 10px;overflow:visible}",
@@ -283,6 +288,18 @@ function buildPay(d, onDone, role){
     terms.appendChild(document.createTextNode(". This is a one-time payment with no automatic renewal."));
     dialog.appendChild(terms);
 
+    var loading=passEl("div","rh-checkout-loading hide");
+    loading.id="renterPassCheckoutLoading";
+    loading.setAttribute("role","status");
+    loading.setAttribute("aria-live","polite");
+    loading.setAttribute("aria-busy","true");
+    loading.appendChild(passEl("span","rh-checkout-spinner"));
+    var loadingCopy=passEl("span","");
+    loadingCopy.appendChild(passEl("strong","","Loading secure and safe checkout…"));
+    loadingCopy.appendChild(passEl("small","","PayPal is securely preparing your card payment options. Please wait."));
+    loading.appendChild(loadingCopy);
+    dialog.appendChild(loading);
+
     var card=passEl("section","rh-card-panel");
     card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
     var advancedFields=passEl("div","hide");
@@ -444,7 +461,9 @@ function buildPay(d, onDone, role){
   async function initialise(){
     if(paymentUiReady || paymentLoading) return;
     paymentLoading=true;
-    note("Loading secure card form...");
+    var checkoutLoader=modal && modal.querySelector("#renterPassCheckoutLoading");
+    if(checkoutLoader) checkoutLoader.classList.remove("hide");
+    note("Loading secure and safe checkout...");
     try{
       if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
       await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
@@ -517,6 +536,7 @@ function buildPay(d, onDone, role){
       await reportPaymentFailure("sdk-load",error.message);
       paymentAttemptId=null;
     }finally{
+      if(checkoutLoader) checkoutLoader.classList.add("hide");
       paymentLoading=false;
     }
   }
