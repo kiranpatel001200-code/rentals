@@ -334,13 +334,65 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "This listing already has active Premium priority." }, 409);
       }
 
-      // Supersede an abandoned checkout for this listing before creating a fresh order.
-      const { error: cancelOldError } = await admin.from("listing_premium_orders")
-        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      // Never supersede a pending order until PayPal confirms it is not approved or captured.
+      // This prevents a second checkout from racing an earlier card capture.
+      let tokenForCreate: string | null = null;
+      const { data: previousOrder, error: previousOrderError } = await admin
+        .from("listing_premium_orders")
+        .select("id,paypal_order_id,paypal_environment")
         .eq("listing_id", listingId)
         .eq("user_id", user.id)
-        .eq("status", "pending");
-      if (cancelOldError) throw new Error("Could not close the previous pending checkout.");
+        .eq("status", "pending")
+        .maybeSingle();
+      if (previousOrderError) throw new Error("Could not verify your previous checkout.");
+      if (previousOrder) {
+        if (previousOrder.paypal_environment && previousOrder.paypal_environment !== PAYPAL_ENVIRONMENT) {
+          return respond({
+            error: "A previous checkout used a different PayPal environment and needs review. Please contact support@renterhere.com before trying again.",
+          }, 409);
+        }
+        try {
+          tokenForCreate = await paypalToken();
+          const previousPayPalOrder = await paypalApi(
+            "/v2/checkout/orders/" + encodeURIComponent(previousOrder.paypal_order_id),
+            tokenForCreate,
+          );
+          const previousUnits = Array.isArray(previousPayPalOrder.purchase_units) ? previousPayPalOrder.purchase_units : [];
+          const previousCaptures = previousUnits.flatMap((unit: any) =>
+            Array.isArray(unit?.payments?.captures) ? unit.payments.captures : []
+          );
+          if (previousPayPalOrder.status === "COMPLETED" || previousCaptures.some((capture: any) => capture.status === "COMPLETED")) {
+            await sendPaymentFailureAlert(
+              admin, user, "Landlord Listing Premium — " + String(listing.title ?? "Listing"),
+              PRICE, "capture",
+              "A previous PayPal order reports a completed payment, but its local order is still pending. Do not create another charge until this order is reconciled.",
+              previousOrder.paypal_order_id, crypto.randomUUID(),
+            );
+            return respond({
+              error: "A previous payment may already have completed. Please do not pay again. Contact support@renterhere.com with your previous order reference.",
+              code: "PREVIOUS_PAYMENT_NEEDS_REVIEW",
+            }, 409);
+          }
+          if (!["CREATED", "SAVED", "VOIDED"].includes(String(previousPayPalOrder.status))) {
+            return respond({
+              error: "Your previous PayPal checkout is still active or needs verification. Please do not start another payment. Contact support@renterhere.com before retrying.",
+              code: "PREVIOUS_CHECKOUT_ACTIVE",
+            }, 409);
+          }
+        } catch (previousCheckError) {
+          console.error("Could not verify previous Listing Premium PayPal order:", (previousCheckError as Error)?.message ?? "Unknown error");
+          return respond({
+            error: "We could not safely verify your previous PayPal checkout. No new payment was started. Please contact support@renterhere.com before retrying.",
+            code: "PREVIOUS_CHECKOUT_UNVERIFIED",
+          }, 409);
+        }
+        const { error: cancelOldError } = await admin.from("listing_premium_orders")
+          .update({ status: "cancelled", updated_at: new Date().toISOString() })
+          .eq("id", previousOrder.id)
+          .eq("user_id", user.id)
+          .eq("status", "pending");
+        if (cancelOldError) throw new Error("Could not close the verified previous checkout.");
+      }
 
       const { data: activeOrder, error: activeError } = await admin
         .from("listing_premium_orders")
@@ -355,7 +407,7 @@ Deno.serve(async (req: Request) => {
       if (activeError) throw new Error("Could not check this listing's Premium status.");
       if (activeOrder) return respond({ error: "Listing Premium is already active for this property." }, 409);
 
-      const token = await paypalToken();
+      const token = tokenForCreate ?? await paypalToken();
       // No payment_source here on purpose: the order must stay open to whichever method the buyer
       // picks in the PayPal button (card checkout), so it is not locked to a PayPal wallet login.
       const order = await paypalApi("/v2/checkout/orders", token, "POST", {
@@ -481,6 +533,12 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (listingError) throw new Error("Could not recheck listing ownership.");
       if (!listing || listing.deleted_at) return respond({ error: "This listing is no longer available for upgrade." }, 409);
+      if (!["approved", "inactive"].includes(String(listing.status))) {
+        return respond({
+          error: "This listing is not eligible for Premium right now. Only approved or paused listings can be upgraded. No payment was taken.",
+          code: "LISTING_NOT_ELIGIBLE",
+        }, 409);
+      }
 
       const token = await paypalToken();
       let order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId), token);
