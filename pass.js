@@ -459,7 +459,7 @@ function buildPay(d, onDone, role){
         onCancel:async function(data){
           var cancelledOrderID=(data&&data.orderID)||activeOrderID;
           paymentBusy=false; note("Payment canceled. You can try again.");
-          await reportPaymentFailure("cancel","Buyer canceled the PayPal checkout.",cancelledOrderID);
+          // Intentional user cancellation is not a payment failure alert.
           activeOrderID=null;
         },
         onError:async function(error){
