@@ -27,16 +27,13 @@ const isLive = PAYPAL_ENVIRONMENT === "live";
 const PAYPAL_BASE = isLive ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 
 function paypalCredentials() {
-  if (PAYPAL_ENVIRONMENT === "live") {
-    return {
-      clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
-      secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
-    };
+  // Production checkout is Live-only. Do not fall back to legacy/Sandbox credentials.
+  if (PAYPAL_ENVIRONMENT !== "live") {
+    throw new Error("RenterHere payments are Live-only. Set PAYPAL_ENV=live to enable checkout.");
   }
   return {
-    // Backward-compatible fallback keeps the currently working Sandbox pair online.
-    clientId: (Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim(),
-    secret: (Deno.env.get("PAYPAL_SANDBOX_SECRET") ?? Deno.env.get("PAYPAL_SECRET") ?? "").trim(),
+    clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
+    secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
   };
 }
 
@@ -267,7 +264,7 @@ Deno.serve(async (req: Request) => {
         try { await paypalToken(); }
         catch (_e) {
           ready = false;
-          console.error("PayPal rejected the saved credentials. PAYPAL_ENV is treated as '" + (PAYPAL_ENVIRONMENT) + "'. Check that PAYPAL_CLIENT_ID and PAYPAL_SECRET are from the same (Live or Sandbox) app as PAYPAL_ENV.");
+          console.error("PayPal rejected the saved credentials. PAYPAL_ENV is treated as '" + (PAYPAL_ENVIRONMENT) + "'. Check that PAYPAL_LIVE_CLIENT_ID and PAYPAL_LIVE_SECRET belong to the PayPal Live app.");
         }
       }
       return respond({
@@ -311,6 +308,7 @@ Deno.serve(async (req: Request) => {
       const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility", "recording", "activation"].includes(String(body.stage))
         ? String(body.stage) : "checkout";
       const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
+      if (stage === "cancel") return respond({ ok: true, emailed: false, ignored: "user_cancelled" });
       const emailed = await sendPaymentFailureAlert(
         admin, user, "Landlord Listing Premium — " + String(ownedListing.title ?? "Listing").slice(0, 80),
         PRICE, stage, reason, orderId || null, attemptId,
@@ -369,6 +367,8 @@ Deno.serve(async (req: Request) => {
           description: "RenterHere Listing Premium - " + TERM_DAYS + " days",
           amount: { currency_code: "USD", value: PRICE },
         }],
+        // Digital service: do not ask the buyer for a shipping address.
+        application_context: { shipping_preference: "NO_SHIPPING" },
       });
       if (!order.id) throw new Error("PayPal did not return a valid order.");
 
@@ -381,6 +381,7 @@ Deno.serve(async (req: Request) => {
         status: "pending",
         term_days: TERM_DAYS,
         account_role: profile.role,
+        paypal_environment: PAYPAL_ENVIRONMENT,
       });
       if (saveError) throw new Error("The payment order could not be saved. Contact support before retrying.");
       return respond({ id: order.id });
@@ -389,15 +390,64 @@ Deno.serve(async (req: Request) => {
     if (action === "cancel") {
       const orderId = String(body.orderID ?? "");
       if (!/^[A-Z0-9-]{8,40}$/i.test(orderId)) return respond({ error: "Invalid PayPal order." }, 400);
+
+      // Verify the server-owned order and PayPal's latest state before marking it cancelled.
+      // A browser/network error must never overwrite a completed payment.
+      const { data: localOrder, error: lookupError } = await admin
+        .from("listing_premium_orders")
+        .select("id,status")
+        .eq("paypal_order_id", orderId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (lookupError) throw new Error("Could not verify the checkout record.");
+      if (!localOrder) return respond({ error: "This PayPal order was not created for your account." }, 404);
+      if (localOrder.status === "completed") {
+        return respond({ ok: true, cancelled: false, already_completed: true });
+      }
+
+      const token = await paypalToken();
+      const paypalOrder = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId), token);
+      const units = Array.isArray(paypalOrder.purchase_units) ? paypalOrder.purchase_units : [];
+      const captures = units.flatMap((unit: any) =>
+        Array.isArray(unit?.payments?.captures) ? unit.payments.captures : []
+      );
+      if (paypalOrder.status === "COMPLETED" || captures.some((capture: any) => capture.status === "COMPLETED")) {
+        // Restore an old locally-cancelled row only after PayPal confirms a completed capture,
+        // so the normal capture handler can safely record it and activate Premium.
+        if (localOrder.status === "cancelled") {
+          const { error: restoreError } = await admin.from("listing_premium_orders")
+            .update({ status: "pending", updated_at: new Date().toISOString() })
+            .eq("id", localOrder.id)
+            .eq("user_id", user.id)
+            .eq("status", "cancelled");
+          if (restoreError) throw new Error("PayPal completed this payment, but the order could not be restored for activation. Contact support.");
+        }
+        return respond({ ok: true, cancelled: false, already_completed: true });
+      }
+      if (paypalOrder.status === "PENDING" || captures.some((capture: any) => capture.status === "PENDING")) {
+        return respond({ ok: true, cancelled: false, pending: true, paypal_status: paypalOrder.status ?? "PENDING" });
+      }
+      // APPROVED is not safe to mark cancelled: a capture request may be in flight
+      // at the same time as this browser callback. Leave it pending for reconciliation.
+      if (!["CREATED", "SAVED", "VOIDED"].includes(String(paypalOrder.status))) {
+        return respond({
+          ok: true, cancelled: false, verification_required: true,
+          paypal_status: String(paypalOrder.status ?? "UNKNOWN"),
+        });
+      }
+      if (localOrder.status !== "pending") {
+        return respond({ ok: true, cancelled: false, status: localOrder.status, paypal_status: paypalOrder.status });
+      }
+
       const { data: cancelled, error: cancelError } = await admin.from("listing_premium_orders")
         .update({ status: "cancelled", updated_at: new Date().toISOString() })
-        .eq("paypal_order_id", orderId)
+        .eq("id", localOrder.id)
         .eq("user_id", user.id)
         .eq("status", "pending")
         .select("id")
         .maybeSingle();
       if (cancelError) throw new Error("Could not update the canceled checkout.");
-      return respond({ ok: true, cancelled: Boolean(cancelled) });
+      return respond({ ok: true, cancelled: Boolean(cancelled), paypal_status: paypalOrder.status });
     }
 
     if (action === "capture") {
