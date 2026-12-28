@@ -53,10 +53,14 @@ async function paypalToken(): Promise<string> {
   return d.access_token as string;
 }
 
-async function paypalApi(path: string, token: string, method = "GET", body?: unknown) {
+async function paypalApi(path: string, token: string, method = "GET", body?: unknown, requestId?: string) {
   const r = await fetch(PAYPAL_BASE + path, {
     method,
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      ...(requestId ? { "PayPal-Request-Id": requestId } : {}),
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const d = await r.json().catch(() => ({}));
@@ -580,7 +584,13 @@ Deno.serve(async (req: Request) => {
           return respond({ ok: false, error: "PayPal has not approved this payment yet. No successful charge has been confirmed. Please try again.", code: "ORDER_NOT_APPROVED" });
         }
         try {
-          order = await paypalApi("/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture", token, "POST", {});
+          order = await paypalApi(
+            "/v2/checkout/orders/" + encodeURIComponent(orderId) + "/capture",
+            token,
+            "POST",
+            {},
+            "rh-listing-" + orderId,
+          );
         } catch (captureError) {
           const issue = String((captureError as any)?.paypalIssue ?? "");
           const debugId = String((captureError as any)?.paypalDebugId ?? "");
