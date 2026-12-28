@@ -29,21 +29,16 @@ const PAYPAL_ENVIRONMENT: PayPalEnvironment =
 const BASE = PAYPAL_ENVIRONMENT === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 
 function paypalCredentials() {
-  if (PAYPAL_ENVIRONMENT === "live") {
-    return {
-      clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
-      secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
-    };
+  // Production checkout is Live-only. Do not fall back to legacy/Sandbox credentials.
+  if (PAYPAL_ENVIRONMENT !== "live") {
+    throw new Error("RenterHere payments are Live-only. Set PAYPAL_ENV=live to enable checkout.");
   }
   return {
-    // Backward-compatible fallback keeps the currently working Sandbox pair online.
-    clientId: (Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? Deno.env.get("PAYPAL_CLIENT_ID") ?? "").trim(),
-    secret: (Deno.env.get("PAYPAL_SANDBOX_SECRET") ?? Deno.env.get("PAYPAL_SECRET") ?? "").trim(),
+    clientId: (Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "").trim(),
+    secret: (Deno.env.get("PAYPAL_LIVE_SECRET") ?? "").trim(),
   };
 }
 // If a payment is recorded but the pass could not be saved, the same order may be retried for this long.
-const SELF_HEAL_MS = 15 * 60 * 1000;
-
 async function paypalToken(): Promise<string> {
   const { clientId: id, secret } = paypalCredentials();
   if (!id || !secret) throw new Error("PayPal is not configured for the selected environment yet.");
@@ -226,8 +221,15 @@ Deno.serve(async (req) => {
 
     // Authenticated quote used by the renter popup so its displayed price matches checkout.
     if (body.action === "config") {
-      const credentials = paypalCredentials();
-      return json({ price: PRICE, days: DAYS, client_id: credentials.clientId, environment: PAYPAL_ENVIRONMENT });
+      try {
+        const credentials = paypalCredentials();
+        // Validate the selected Live app before offering the buyer a card checkout.
+        await paypalToken();
+        return json({ price: PRICE, days: DAYS, client_id: credentials.clientId, environment: PAYPAL_ENVIRONMENT });
+      } catch (error) {
+        console.error("Renter Contact Pass PayPal configuration check failed:", (error as Error)?.message ?? "Unknown PayPal configuration error");
+        return json({ error: "RenterHere payment checkout is temporarily unavailable. Please contact support before trying again." }, 503);
+      }
     }
 
     // Gate 1: the email must be verified. Gate 2: no payment while a pass is still active.
@@ -268,9 +270,10 @@ Deno.serve(async (req) => {
       const attemptId = /^[a-f0-9-]{36}$/i.test(attemptIdRaw) ? attemptIdRaw : crypto.randomUUID();
       const orderId = String(body.orderID ?? "").slice(0, 40);
       if (orderId && !/^[A-Z0-9-]{8,40}$/i.test(orderId)) return json({ error: "Invalid order reference." }, 400);
-      const stage = ["create", "card-checkout", "capture", "cancel", "sdk-load", "eligibility", "recording", "activation"].includes(String(body.stage))
+      const stage = ["create", "card-checkout", "paypal-checkout", "capture", "cancel", "sdk-load", "eligibility", "recording", "activation"].includes(String(body.stage))
         ? String(body.stage) : "checkout";
       const reason = String(body.reason ?? "The buyer's checkout did not complete.").slice(0, 450);
+      if (stage === "cancel") return json({ ok: true, emailed: false, ignored: "user_cancelled" });
       const emailed = await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(PRICE), stage, reason, orderId || null, attemptId);
       return json({ ok: true, emailed });
     }
@@ -302,18 +305,24 @@ Deno.serve(async (req) => {
         if (used.user_id !== user.id) return json({ error: "This payment was already used." }, 409);
         const { data: cp } = await admin.from("contact_passes").select("expires_at").eq("user_id", user.id).maybeSingle();
         const paidAt = new Date(used.created_at).getTime();
-        const passRunning = cp?.expires_at && new Date(cp.expires_at).getTime() > Date.now();
-        // The money was taken and recorded, but saving the pass failed a moment ago: finish the job.
-        if (!passRunning && Date.now() - paidAt < SELF_HEAL_MS) {
+        // A null expiry is an admin-granted non-expiring pass; do not overwrite it.
+        const passRunning = Boolean(cp && (cp.expires_at == null || new Date(cp.expires_at).getTime() > Date.now()));
+        if (!passRunning) {
+          // Recover a captured payment even after a long DB/network outage. Reuse the
+          // original payment timestamp so repeated retries never extend the 7-month term.
           const g = await grantPass(paidAt);
           if (g.error) {
             await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(used.amount ?? PRICE), "activation", "The captured payment was already recorded, but retrying Contact Pass activation still failed: " + g.error.message, orderId, crypto.randomUUID());
             return json({ error: `Payment received but the pass could not be saved. Please contact support with PayPal order ID ${orderId}.` }, 500);
           }
+          if (new Date(g.exp).getTime() <= Date.now()) {
+            await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(used.amount ?? PRICE), "activation", "The payment record exists, but its original seven-month Contact Pass period has already ended. Please review the order manually.", orderId, crypto.randomUUID());
+            return json({ error: `This payment was already processed and its seven-month access period has ended. Please contact support@renterhere.com with PayPal order ID ${orderId}.` }, 409);
+          }
           await sendPaymentSuccessAlert(user, "Renter Contact Pass", String(used.amount ?? PRICE), orderId, String(used.paypal_capture_id ?? "Unknown capture"), g.exp, String(used.payment_method ?? "unknown"));
           return json({ ok: true, expires_at: g.exp });
         }
-        // Retry the same confirmed order safely: Resend uses the order ID as an idempotency key.
+        // The same order is idempotent. Do not grant or extend a second time.
         await sendPaymentSuccessAlert(user, "Renter Contact Pass", String(used.amount ?? PRICE), orderId, String(used.paypal_capture_id ?? "Unknown capture"), cp?.expires_at ?? null, String(used.payment_method ?? "unknown"));
         return json({ ok: true, expires_at: cp?.expires_at ?? null });
       }
@@ -339,7 +348,45 @@ Deno.serve(async (req) => {
           headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json", "PayPal-Request-Id": `rh-pass-${orderId}` },
         });
         done = await r.json().catch(() => ({}));
-        if (!r.ok || done.status !== "COMPLETED") return json({ error: "The payment was not completed." }, 402);
+        if (!r.ok || done.status !== "COMPLETED") {
+          const issue = String(done?.details?.[0]?.issue ?? "");
+          const debugId = String(done?.debug_id ?? "");
+          if (issue === "INSTRUMENT_DECLINED") {
+            console.warn("Renter Contact Pass PayPal funding was declined; allowing buyer to restart checkout.", {
+              orderId, issue, debugId: debugId || null,
+            });
+            return json({
+              ok: false,
+              restart: true,
+              issue,
+              error: "PayPal could not approve this card. Please choose another debit or credit card, or use PayPal Wallet.",
+            });
+          }
+          if (issue === "PAYER_ACTION_REQUIRED" || done.status === "PAYER_ACTION_REQUIRED") {
+            console.warn("Renter Contact Pass needs additional payer authentication.", {
+              orderId, issue: issue || "PAYER_ACTION_REQUIRED", debugId: debugId || null,
+            });
+            return json({
+              ok: false,
+              requires_action: true,
+              issue: issue || "PAYER_ACTION_REQUIRED",
+              error: "Your bank requires an additional security check. Complete the PayPal verification, then try again.",
+            });
+          }
+          if (done.status === "PENDING") {
+            console.info("Renter Contact Pass capture is pending.", { orderId });
+            return json({
+              ok: false,
+              pending: true,
+              error: "PayPal is still processing this payment. Do not submit another payment. Please check again or contact support@renterhere.com.",
+            });
+          }
+          console.error("Renter Contact Pass capture did not complete.", {
+            orderId, httpStatus: r.status, paypalStatus: done.status ?? null,
+            issue: issue || null, debugId: debugId || null,
+          });
+          return json({ error: "The payment was not completed. Please try another payment method or contact support." }, 402);
+        }
       }
       const unit = done?.purchase_units?.[0];
       const cap = unit?.payments?.captures?.find((c: { status?: string }) => c.status === "COMPLETED");
@@ -381,7 +428,12 @@ Deno.serve(async (req) => {
         await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(cap.amount.value), "recording", "PayPal captured the payment, but the payment audit record could not be saved: " + pe.message, orderId, crypto.randomUUID());
       }
 
-      const g = await grantPass(Date.now());
+      // PayPal's capture timestamp makes retries deterministic if the audit-row insert
+      // succeeded on a later retry or the browser lost the first capture response.
+      const capturedAt = Number.isFinite(Date.parse(String(cap.create_time ?? "")))
+        ? Date.parse(String(cap.create_time))
+        : Date.now();
+      const g = await grantPass(capturedAt);
       if (g.error) {
         console.error("contact_passes upsert failed", orderId, cap.id, g.error.message);
         await sendPaymentFailureAlert(admin, user, "Renter Contact Pass", String(cap.amount.value), "activation", "PayPal captured the payment, but Contact Pass activation failed: " + g.error.message, orderId, crypto.randomUUID());
