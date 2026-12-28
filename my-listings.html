@@ -671,9 +671,25 @@ function listingPremiumCallbacks(){
     onApprove:listingPremiumCapture,
     onCancel:async function(data){
       var cancelledOrderID=(data&&data.orderID)||listingPremiumActiveOrderId;
-      listingPremiumNote("Payment canceled. Closing the pending order...");
+      listingPremiumNote("Verifying the final payment status...");
       if(cancelledOrderID){
-        try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID}});}catch(e){}
+        try{
+          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID}});
+          if(cancelCheck.error||!cancelCheck.data||cancelCheck.data.ok!==true) throw new Error(cancelCheck.data&&cancelCheck.data.error||cancelCheck.error&&cancelCheck.error.message||"Could not verify the PayPal order.");
+          if(cancelCheck.data.already_completed){
+            await listingPremiumCapture({orderID:cancelledOrderID},null);
+            return;
+          }
+          if(cancelCheck.data.pending||cancelCheck.data.verification_required){
+            listingPremiumNote("PayPal has not confirmed the final status yet. Please do not pay again. Contact support@renterhere.com before retrying.","err");
+            await listingPremiumReportFailure("capture","Cancellation callback received, but PayPal order status needs verification: "+String(cancelCheck.data.paypal_status||"pending"),cancelledOrderID);
+            return;
+          }
+        }catch(e){
+          listingPremiumNote("We could not verify whether PayPal completed this payment. Please do not retry until support checks the order.","err");
+          await listingPremiumReportFailure("capture","Could not verify PayPal status after the checkout was closed: "+String(e&&e.message||e),cancelledOrderID);
+          return;
+        }
       }
       // Intentional user cancellation is recorded as cancelled, not emailed as a payment failure.
       listingPremiumActiveOrderId=null;
@@ -689,10 +705,28 @@ function listingPremiumCallbacks(){
         :(/network|timeout|connection/i.test(detail)
           ?"The connection to PayPal was interrupted. Please check your connection and try again."
           :"PayPal could not complete this card payment. Please check your card details, try another card, or contact your card issuer.");
-      listingPremiumNote(message,"err");
       if(failedOrderID){
-        try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:failedOrderID}});}catch(e){}
+        try{
+          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:failedOrderID}});
+          if(cancelCheck.error||!cancelCheck.data||cancelCheck.data.ok!==true) throw new Error(cancelCheck.data&&cancelCheck.data.error||cancelCheck.error&&cancelCheck.error.message||"Could not verify the PayPal order.");
+          if(cancelCheck.data.already_completed){
+            await listingPremiumCapture({orderID:failedOrderID},null);
+            return;
+          }
+          if(cancelCheck.data.pending||cancelCheck.data.verification_required){
+            listingPremiumNote("PayPal has not confirmed the final payment status. Please do not submit another payment yet.","err");
+            await listingPremiumReportFailure("capture","Checkout error occurred but PayPal still reports "+String(cancelCheck.data.paypal_status||"a pending status")+".",failedOrderID);
+            listingPremiumActiveOrderId=null;
+            return;
+          }
+        }catch(cancelError){
+          listingPremiumNote("We could not verify the final payment status. Please do not pay again until support checks this order.","err");
+          await listingPremiumReportFailure("capture","Could not verify PayPal order status after checkout error: "+String(cancelError&&cancelError.message||cancelError),failedOrderID);
+          listingPremiumActiveOrderId=null;
+          return;
+        }
       }
+      listingPremiumNote(message,"err");
       await listingPremiumReportFailure("card-checkout",detail||message,failedOrderID);
       listingPremiumActiveOrderId=null;
     }
