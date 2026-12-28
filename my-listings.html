@@ -236,6 +236,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
         <p id="listingPremiumCardMessage" class="rh-lp-note"></p>
       </section>
     </div>
+    <div id="listingPremiumCheckoutLoading" class="rh-lp-processing hide" role="status" aria-live="polite" aria-busy="true"><span class="rh-lp-spinner" aria-hidden="true"></span><span><strong>Loading secure and safe checkout…</strong><small>PayPal is securely preparing your card payment options. Please wait.</small></span></div>
     <div id="listingPremiumProcessing" class="rh-lp-processing hide" role="status" aria-live="polite" aria-busy="true"><span class="rh-lp-spinner" aria-hidden="true"></span><span><strong>Processing your payment</strong><small id="listingPremiumProcessingMessage">PayPal approved your card. We are confirming the payment and activating Premium. Please do not close this window.</small></span></div>
     <p class="rh-lp-terms">By paying you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>. One-time purchase for this listing only, valid for 7 months.</p>
     <p id="listingPremiumNote" class="rh-lp-note" role="status" aria-live="polite">Loading secure card checkout...</p>
@@ -544,6 +545,8 @@ function listingPremiumHideProcessing(){
 }
 function closeListingPremium(){
   listingPremiumHideProcessing();
+  var checkoutLoader=$("listingPremiumCheckoutLoading");
+  if(checkoutLoader) checkoutLoader.classList.add("hide");
   $("listingPremiumModal").classList.add("hide");
   $("listingPremiumPaymentModal").classList.add("hide");
   document.body.style.overflow="";
@@ -800,8 +803,10 @@ function listingPremiumLoadSdk(extra){
   });
 }
 async function initializeListingPremiumCheckout(){
+  var checkoutLoader=$("listingPremiumCheckoutLoading");
+  if(checkoutLoader) checkoutLoader.classList.remove("hide");
   try{
-    listingPremiumNote("Loading secure card checkout...");
+    listingPremiumNote("Loading secure and safe checkout...");
     if(!listingPremiumConfig){
       var q=await sb.functions.invoke("paypal-listing-premium",{body:{action:"config"}});
       if(q.error||!q.data) throw new Error(q.data&&q.data.error||q.error&&q.error.message||"Could not load Listing Premium settings.");
@@ -821,7 +826,14 @@ async function initializeListingPremiumCheckout(){
     }
     await listingPremiumSdkPromise;
     if(!listingPremiumRendered){ await renderListingPremiumButtons(); listingPremiumNote(""); }
-  }catch(e){listingPremiumSdkPromise=null;listingPremiumNote(e.message||"Could not initialize payment checkout.","err");await listingPremiumReportFailure("sdk-load",e.message);listingPremiumAttemptId=null;}
+    if(checkoutLoader) checkoutLoader.classList.add("hide");
+  }catch(e){
+    if(checkoutLoader) checkoutLoader.classList.add("hide");
+    listingPremiumSdkPromise=null;
+    listingPremiumNote(e.message||"Could not initialize payment checkout.","err");
+    await listingPremiumReportFailure("sdk-load",e.message);
+    listingPremiumAttemptId=null;
+  }
 }
 function openListingPremium(id,title,options){
   listingPremiumCurrentId=id;
