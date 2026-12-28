@@ -365,36 +365,38 @@ function buildPay(d, onDone, role){
       sdkPromise=Promise.resolve(); return sdkPromise;
     }
     sdkPromise=new Promise(function(resolve,reject){
-      var script=document.querySelector('script[data-rh-renter-paypal="1"]');
+      var staleScript=document.querySelector('script[data-rh-renter-paypal="1"]');
+      // A script that previously timed out or errored will not fire its old load/error event again.
+      // Remove it so a buyer retry starts a fresh PayPal SDK request.
+      if(staleScript) staleScript.remove();
+
+      var script=document.createElement("script");
       var settled=false, timeoutId;
       function finish(error){
         if(settled) return;
         settled=true;
         if(timeoutId) clearTimeout(timeoutId);
-        if(error){ sdkPromise=null; reject(error); }
-        else if(window.paypal && typeof window.paypal.Buttons==="function"){ resolve(); }
-        else { sdkPromise=null; reject(new Error("PayPal checkout could not be loaded. Please retry.")); }
+        if(error){
+          script.remove();
+          sdkPromise=null;
+          reject(error);
+        }else if(window.paypal && typeof window.paypal.Buttons==="function"){
+          resolve();
+        }else{
+          script.remove();
+          sdkPromise=null;
+          reject(new Error("PayPal checkout could not be loaded. Please retry."));
+        }
       }
-      if(script && script.dataset.rhComponents!=="buttons-funding-eligibility"){
-        script.remove();
-        script=null;
-      }
-      if(!script){
-        script=document.createElement("script");
-        script.dataset.rhRenterPaypal="1";
-        script.dataset.rhComponents="buttons-funding-eligibility";
-        var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,funding-eligibility&currency=USD&intent=capture&locale=en_US";
-        if(config.environment!=="live") params+="&buyer-country=US";
-        script.src="https://www.paypal.com/sdk/js?"+params;
-        script.async=true;
-        script.onload=function(){ finish(); };
-        script.onerror=function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); };
-        document.head.appendChild(script);
-      }else{
-        script.addEventListener("load",function(){ finish(); },{once:true});
-        script.addEventListener("error",function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); },{once:true});
-        if(window.paypal && typeof window.paypal.Buttons==="function") finish();
-      }
+      script.dataset.rhRenterPaypal="1";
+      script.dataset.rhComponents="buttons-funding-eligibility";
+      var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,funding-eligibility&currency=USD&intent=capture&locale=en_US";
+      // Live checkout must not send the Sandbox-only buyer-country parameter.
+      script.src="https://www.paypal.com/sdk/js?"+params;
+      script.async=true;
+      script.onload=function(){ finish(); };
+      script.onerror=function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); };
+      document.head.appendChild(script);
       timeoutId=setTimeout(function(){
         finish(new Error("PayPal is taking too long to respond. Check your connection and try again."));
       },20000);
@@ -465,8 +467,10 @@ function buildPay(d, onDone, role){
     if(checkoutLoader) checkoutLoader.classList.remove("hide");
     note("Loading secure and safe checkout...");
     try{
-      if(!PASS.clientId) throw new Error("PayPal checkout is not configured for this account yet.");
-      await loadSdk({client_id:PASS.clientId,environment:PASS.environment||"sandbox"});
+      if(!PASS.clientId || PASS.environment!=="live") {
+        throw new Error("Live PayPal checkout is not ready for this account yet. Please contact support@renterhere.com.");
+      }
+      await loadSdk({client_id:PASS.clientId,environment:"live"});
 
       cardFields=null;
       /* Let PayPal select all funding methods eligible for this renter.
