@@ -675,7 +675,7 @@ function listingPremiumCallbacks(){
       if(cancelledOrderID){
         try{await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID}});}catch(e){}
       }
-      await listingPremiumReportFailure("cancel","Buyer canceled the hosted checkout.",cancelledOrderID);
+      // Intentional user cancellation is recorded as cancelled, not emailed as a payment failure.
       listingPremiumActiveOrderId=null;
       listingPremiumNote("Payment canceled. You can try again whenever you are ready.");
     },
