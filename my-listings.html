@@ -576,14 +576,25 @@ async function listingPremiumReportFailure(stage,reason,orderID){
     }});
   }catch(error){console.warn("RenterHere payment alert could not be queued:",error);}
 }
+async function listingPremiumFunctionError(result,fallback){
+  if(result&&result.data&&result.data.error) return String(result.data.error);
+  var context=result&&result.error&&result.error.context;
+  if(context&&typeof context.clone==="function"){
+    try{
+      var responseBody=await context.clone().json();
+      if(responseBody&&responseBody.error) return String(responseBody.error);
+      if(responseBody&&responseBody.message) return String(responseBody.message);
+    }catch(_e){}
+  }
+  return result&&result.error&&result.error.message?String(result.error.message):fallback;
+}
 async function listingPremiumCreateOrder(){
   listingPremiumAttemptId=crypto.randomUUID();
   listingPremiumNote("Preparing your secure card payment...");
   try{
     var r=await sb.functions.invoke("paypal-listing-premium",{body:{action:"create",listing_id:listingPremiumCurrentId}});
     if(r.error||!r.data||!r.data.id){
-      var m=r.data&&r.data.error||r.error&&r.error.message||"Could not create the PayPal order.";
-      throw new Error(m);
+      throw new Error(await listingPremiumFunctionError(r,"Could not create the PayPal order."));
     }
     listingPremiumActiveOrderId=r.data.id;
     listingPremiumNote("");
