@@ -64,6 +64,16 @@ function passBox(onDone){
       if(quote && quote.environment){ PASS.environment = quote.environment; }
     }catch(e){
       d.appendChild(passEl("p", "passnote", e.message || "Could not load the Premium price. Please refresh and try again."));
+      try{
+        await passCall({action:"report-failure",attempt_id:crypto.randomUUID(),stage:"sdk-load",reason:String(e&&e.message||e).slice(0,450)});
+      }catch(reportError){ console.warn("RenterHere config failure alert could not be queued:",reportError); }
+      return;
+    }
+    if(!quote || quote.ready!==true || !quote.client_id || quote.environment!=="live"){
+      d.appendChild(passEl("p","passnote","Live PayPal checkout is not ready. Please contact support@renterhere.com before trying again."));
+      try{
+        await passCall({action:"report-failure",attempt_id:crypto.randomUUID(),stage:"sdk-load",reason:"The payment config response was not ready for Live checkout."});
+      }catch(reportError){ console.warn("RenterHere config readiness alert could not be queued:",reportError); }
       return;
     }
     buildPay(d, onDone, role);
@@ -215,13 +225,21 @@ function buildPay(d, onDone, role){
   d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
   var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
   var cardFields = null, paymentBusy = false, paid = false, errorShown = false, watchdog = null, billingAddressUi = null, activeOrderID = null;
-  var paymentAttemptId = null;
+  var paymentAttemptId = null, paymentFailureReported = false;
 
   async function reportPaymentFailure(stage, reason, orderID){
+    if(paymentFailureReported) return;
     if(!paymentAttemptId) paymentAttemptId=crypto.randomUUID();
+    paymentFailureReported=true;
     try{
-      await passCall({action:"report-failure",attempt_id:paymentAttemptId,orderID:orderID||null,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)});
-    }catch(error){ console.warn("RenterHere payment alert could not be queued:",error); }
+      var result=await passCall({action:"report-failure",attempt_id:paymentAttemptId,orderID:orderID||null,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)});
+      if(!result || result.emailed!==true) console.warn("RenterHere payment alert was not accepted by Resend:",result);
+      return result;
+    }catch(error){
+      paymentFailureReported=false;
+      console.warn("RenterHere payment alert could not be queued:",error);
+      return null;
+    }
   }
   function note(message, kind){
     var el = modal && modal.querySelector("#renterPassCheckoutMessage");
@@ -241,7 +259,8 @@ function buildPay(d, onDone, role){
     clearWatchdog();
     watchdog = setTimeout(function(){
       watchdog = null; paymentBusy = false; errorShown = true; setPayState("ready");
-      note("PayPal is taking longer than usual. If your bank asked you to verify the payment, complete that step. Otherwise check your card details and try again. If you were charged but Premium is not active, contact support@renterhere.com.","err");
+      note("PayPal is taking longer than usual. Do not submit another payment until the final status is checked. If you were charged but Premium is not active, contact support@renterhere.com.","err");
+      reportPaymentFailure("capture","Checkout confirmation timed out in the browser; the final PayPal payment status needs review.",activeOrderID);
     }, 180000);
   }
   function closeModal(){
@@ -405,9 +424,10 @@ function buildPay(d, onDone, role){
   }
   async function createOrder(){
     paymentAttemptId=crypto.randomUUID();
+    paymentFailureReported=false;
     note("Preparing your secure card payment...");
     try{
-      var result=await passCall({action:"create"});
+      var result=await passCall({action:"create",attempt_id:paymentAttemptId});
       if(!result || !result.id) throw new Error("Could not create the PayPal order.");
       activeOrderID=result.id;
       note("");
@@ -426,11 +446,12 @@ function buildPay(d, onDone, role){
       if(!orderID) throw new Error("PayPal did not return a payment order ID.");
       clearWatchdog(); setPayState("loading");
       note("Verifying your payment and activating Renter Premium...");
-      var result=await passCall({action:"capture",orderID:orderID});
+      var result=await passCall({action:"capture",orderID:orderID,attempt_id:paymentAttemptId});
       if(result && result.restart===true){
         clearWatchdog(); paymentBusy=false; errorShown=true; setPayState("ready");
         note(result.error||"PayPal could not approve this card. Please choose another payment method.","err");
-        await reportPaymentFailure("capture",result.error||"PayPal declined the selected card.",orderID);
+        if(result.alerted===true) paymentFailureReported=true;
+        else await reportPaymentFailure("capture",result.error||"PayPal declined the selected card.",orderID);
         if(actions && typeof actions.restart==="function") return actions.restart();
         return null;
       }
@@ -569,6 +590,7 @@ function buildPay(d, onDone, role){
       console.error("Renter Premium card submission:",error);
       clearWatchdog(); paymentBusy=false; setPayState("ready");
       note("Please check your card details and try again.","err");
+      await reportPaymentFailure("card-checkout",error&&error.message?error.message:"Card form submission failed.",activeOrderID);
     }
   }
 }
