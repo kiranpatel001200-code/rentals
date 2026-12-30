@@ -262,7 +262,6 @@ const CITY_TOP_50_SLUGS = [
   "tampa-fl",
   "aurora-co"
 ];
-;
 
 function cityFaqs(kind, city) {
   const place = city.city + ", " + city.state;
