@@ -150,7 +150,8 @@ function imageForListing(listing) {
 const CITY_PAGE_TEMPLATE_SOURCE =
   "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20261219d";
 
-// Large U.S. metro rental markets selected using 2025 metro population estimates.
+// City markets selected from U.S. Census Bureau Vintage 2025 incorporated-place population estimates (July 1, 2025).
+// Three earlier city routes are retained as legacy pages; only the ranked top 50 appear in city navigation.
 // Local notes are practical renter checklists, not claims about live inventory.
 const CITY_RENTAL_MARKETS = [
   { city:"New York",state:"NY",slug:"new-york-ny",areas:["Astoria","Harlem","Washington Heights","Bushwick","Crown Heights","Jackson Heights"],roomNote:"Compare the exact subway or bus route to work and ask how many people share the kitchen and bathroom. Confirm room locks, guest rules, cleaning expectations and how shared bills are divided.",houseNote:"Check whether the home is within the five boroughs or a nearby community. Confirm the exact commute, parking, heating, and who handles snow or outdoor maintenance." },
@@ -177,8 +178,91 @@ const CITY_RENTAL_MARKETS = [
   { city:"Baltimore",state:"MD",slug:"baltimore-md",areas:["Canton","Federal Hill","Hampden","Charles Village","Mount Vernon","Locust Point"],roomNote:"Check the address and your regular route carefully, then ask about heating, locks, stairs and shared entryways. Confirm how utilities are divided and whether laundry is available to everyone.",houseNote:"Inspect roof, windows, heating, basement and stairs. Confirm parking, shared entry details where relevant, and get a clear written understanding of maintenance and utility responsibilities." },
   { city:"St. Louis",state:"MO",slug:"st-louis-mo",areas:["Central West End","Soulard","Tower Grove South","The Hill","Dogtown","Shaw"],roomNote:"Map your daily route and ask whether parking is available if you drive. Clarify heating, laundry, storage and how electricity, internet and other shared bills are divided.",houseNote:"Check roof, basement, drainage, heating and driveway access. Ask who maintains yard areas, clears snow and arranges repairs, and confirm included appliances." },
   { city:"San Antonio",state:"TX",slug:"san-antonio-tx",areas:["Downtown","Southtown","Stone Oak","Medical Center","Alamo Heights","Leon Valley"],roomNote:"Check travel time to work, classes and services, and ask about parking. Clarify air-conditioning, electricity, laundry and the household's expectations for shared areas.",houseNote:"Review cooling, roof, shade and outdoor maintenance. Ask about irrigation or pool care if included, and confirm utilities, parking and repair responsibilities." },
-  { city:"Austin",state:"TX",slug:"austin-tx",areas:["Hyde Park","North Loop","East Austin","South Austin","Mueller","West Campus"],roomNote:"Compare the route to work or campus and ask whether parking is included. Confirm air-conditioning, utility sharing, internet, laundry and any quiet-hour or guest rules.",houseNote:"Check cooling, roof, parking and outdoor upkeep. Ask about water use, landscaping, appliance condition and who handles regular repairs before comparing rent." }
+  { city:"Austin",state:"TX",slug:"austin-tx",areas:["Hyde Park","North Loop","East Austin","South Austin","Mueller","West Campus"],roomNote:"Compare the route to work or campus and ask whether parking is included. Confirm air-conditioning, utility sharing, internet, laundry and any quiet-hour or guest rules.",houseNote:"Check cooling, roof, parking and outdoor upkeep. Ask about water use, landscaping, appliance condition and who handles regular repairs before comparing rent." },
+  {"city":"Fort Worth","state":"TX","slug":"fort-worth-tx","areas":["Downtown","Near Southside","Cultural District","TCU-Westcliff","Alliance","Ridglea"],"roomNote":"Check the distance to your workplace or campus and whether the route needs a car. Ask about summer cooling costs, parking, laundry, shared utilities and how many residents use common spaces.","houseNote":"Compare garage or driveway access, air-conditioning, yard care and commute times from the actual address. Confirm which outdoor spaces and appliances are included and who handles routine maintenance."},
+  {"city":"Jacksonville","state":"FL","slug":"jacksonville-fl","areas":["Riverside-Avondale","San Marco","Southside","Arlington","Mandarin","Jacksonville Beaches"],"roomNote":"Jacksonville is spread out, so compare the actual drive or transit route to work before choosing a room. Clarify parking, cooling, utility sharing, laundry and the household severe-weather plan.","houseNote":"Check the exact location relative to bridges and your regular commute. Ask about roof condition, drainage, air-conditioning, storm preparation, yard care and responsibility for pest control."},
+  {"city":"San Jose","state":"CA","slug":"san-jose-ca","areas":["Downtown","Japantown","Willow Glen","North San Jose","Almaden Valley","Evergreen"],"roomNote":"Compare the commute to major work and campus locations at your usual travel time. Ask whether parking, internet, laundry and utilities are included, and confirm the room and bathroom sharing arrangements.","houseNote":"Review parking, heating and cooling, water use and any outdoor maintenance. Confirm which appliances and storage areas are included and compare the full monthly cost, not only the listed rent."},
+  {"city":"Columbus","state":"OH","slug":"columbus-oh","areas":["Short North","German Village","Clintonville","University District","Grandview Heights","Franklinton"],"roomNote":"Check how close the room is to work, campus or transit, and ask about heating costs, laundry and parking. Confirm guest expectations, shared kitchen arrangements and the exact lease dates.","houseNote":"Inspect heating, windows, basement condition and appliances. Ask who handles snow removal, lawn care, parking and maintenance, and confirm whether any basement or outdoor spaces are included."},
+  {"city":"Indianapolis","state":"IN","slug":"indianapolis-in","areas":["Downtown","Broad Ripple","Fountain Square","Irvington","Meridian-Kessler","Speedway"],"roomNote":"Compare the address with your work route and transit options. Ask about winter heating, parking, laundry, room locks and how utility bills are divided among residents.","houseNote":"Check heating and cooling, roof, basement and driveway condition. Confirm snow removal, lawn care, parking and repair responsibilities in the written lease."},
+  {"city":"Nashville","state":"TN","slug":"nashville-tn","areas":["The Gulch","East Nashville","Germantown","Midtown","Sylvan Park","Donelson"],"roomNote":"Compare commute times to your workplace or campus, including event and peak-traffic periods. Ask about parking, cooling, guest rules, quiet hours and how shared utilities are calculated.","houseNote":"Check the route from the exact address and confirm parking. Review cooling, roof and drainage, outdoor maintenance and any shared driveways or access areas before signing."},
+  {"city":"Oklahoma City","state":"OK","slug":"oklahoma-city-ok","areas":["Midtown","Paseo Arts District","Plaza District","Bricktown","Nichols Hills","The Village"],"roomNote":"Check driving distance and transit availability for your daily destinations. Ask about storm shelter access or severe-weather procedures, cooling, parking, laundry and shared-bill arrangements.","houseNote":"Inspect the roof, windows, drainage and cooling system. Ask about storm-safety arrangements, yard care, fencing, parking and who is responsible for seasonal maintenance."},
+  {"city":"El Paso","state":"TX","slug":"el-paso-tx","areas":["Downtown","Kern Place","West Side","East Side","Mission Valley","Upper Valley"],"roomNote":"Compare the actual commute across the city and check whether a car is needed. Ask how air-conditioning and water are billed, and confirm parking, laundry and furnished items.","houseNote":"Review air-conditioning, shade, roof and water use. Confirm irrigation and landscaping responsibilities, parking and the full utility arrangement before agreeing to the rent."},
+  {"city":"Las Vegas","state":"NV","slug":"las-vegas-nv","areas":["Summerlin","Henderson","Spring Valley","Centennial Hills","Downtown","Silverado Ranch"],"roomNote":"Ask how cooling costs are handled during hot months and whether electricity is included or divided. Confirm parking, laundry, furnishings and the commute to your work location.","houseNote":"Check the cooling system, roof, windows and recent service records. Confirm water charges, pool or yard maintenance if applicable, parking and the full monthly cost."},
+  {"city":"Louisville","state":"KY","slug":"louisville-ky","areas":["The Highlands","NuLu","Old Louisville","Clifton","St. Matthews","Germantown"],"roomNote":"Compare the route to work, school and transit. Ask about heating, window condition, laundry, parking, guest rules and how shared utility costs are split.","houseNote":"Review heating and cooling, roof, basement and drainage. Ask who handles lawn care, snow removal, parking and maintenance, and make sure the included spaces are written into the lease."},
+  {"city":"Portland","state":"OR","slug":"portland-or","areas":["Pearl District","Alberta Arts District","Sellwood-Moreland","Hawthorne","St. Johns","Nob Hill"],"roomNote":"Check the walk or ride to transit and the commute at your usual hours. Ask about heating, moisture control, bike storage, laundry and how shared utilities are divided.","houseNote":"Inspect the roof, windows, drainage and signs of moisture. Confirm heating, parking, yard care and who maintains shared paths or outdoor spaces."},
+  {"city":"Memphis","state":"TN","slug":"memphis-tn","areas":["Midtown","Cooper-Young","Downtown","East Memphis","Cordova","Germantown"],"roomNote":"Compare the address and daily route to your workplace or school. Ask about cooling, utility sharing, parking, locks, laundry and the number of people using shared rooms.","houseNote":"Check roof, drainage, cooling and foundation or basement condition. Confirm yard care, pest-control responsibilities, parking and who responds to maintenance requests."},
+  {"city":"Milwaukee","state":"WI","slug":"milwaukee-wi","areas":["East Side","Bay View","Walker's Point","Historic Third Ward","Riverwest","Wauwatosa"],"roomNote":"Ask about winter heating costs, windows, laundry and snow clearing around entrances. Check the walk to transit and how many people share the kitchen and bathroom.","houseNote":"Inspect insulation, heating, windows, basement and roof. Confirm snow removal, parking, outdoor maintenance and the utilities included in the lease."},
+  {"city":"Albuquerque","state":"NM","slug":"albuquerque-nm","areas":["Nob Hill","Downtown","Uptown","North Valley","Westside","Northeast Heights"],"roomNote":"Check the route to work and whether transit or a car fits your schedule. Ask about heating and cooling, water use, parking, laundry and shared utility arrangements.","houseNote":"Review heating and cooling, roof, windows and water fixtures. Confirm irrigation or landscaping responsibilities, parking and who handles maintenance or repairs."},
+  {"city":"Fresno","state":"CA","slug":"fresno-ca","areas":["Tower District","Downtown","Fig Garden","Woodward Park","Sunnyside","Bullard"],"roomNote":"Compare the commute and parking from the exact address. Ask how air-conditioning and electricity are shared, whether laundry and internet are included, and what household rules apply.","houseNote":"Check air-conditioning, roof, shade and water use. Confirm yard or irrigation maintenance, parking, appliance condition and the total cost of utilities."},
+  {"city":"Tucson","state":"AZ","slug":"tucson-az","areas":["Downtown","Sam Hughes","Catalina Foothills","Oro Valley","Midtown","Rita Ranch"],"roomNote":"Ask how cooling costs are handled in the hottest months and whether water or internet is included. Confirm parking, furnishings, laundry and the exact commute to work or campus.","houseNote":"Inspect cooling equipment, roof, shade, windows and water fixtures. Ask who maintains landscaping or irrigation and confirm utility costs and parking in writing."},
+  {"city":"Sacramento","state":"CA","slug":"sacramento-ca","areas":["Midtown","East Sacramento","Land Park","Natomas","Oak Park","Curtis Park"],"roomNote":"Check the route to work and transit options at your usual hours. Ask about summer cooling, parking, laundry, shared utilities and whether the room has secure storage.","houseNote":"Review cooling, roof, windows and drainage. Confirm parking, yard care, irrigation and who handles routine maintenance or repairs."},
+  {"city":"Kansas City","state":"MO","slug":"kansas-city-mo","areas":["Crossroads Arts District","River Market","Westport","Brookside","Waldo","Northland"],"roomNote":"Check which side of the metro the home is on and estimate your actual commute. Ask about heating, cooling, parking, laundry and how shared bills and household rules work.","houseNote":"Inspect roof, basement, heating and cooling. Confirm snow removal, lawn care, driveway access and responsibility for repairs before signing."},
+  {"city":"Mesa","state":"AZ","slug":"mesa-az","areas":["Downtown Mesa","Dobson Ranch","Eastmark","Red Mountain","Alta Mesa","Fiesta District"],"roomNote":"Ask about air-conditioning settings and electricity costs during hot weather. Confirm parking, laundry, furnishings and whether internet or other utilities are shared.","houseNote":"Check cooling equipment, roof, shade and water use. Ask who handles irrigation, landscaping or pool care if present, and confirm all recurring charges."},
+  {"city":"Raleigh","state":"NC","slug":"raleigh-nc","areas":["Downtown","North Hills","Five Points","Brier Creek","Southeast Raleigh","Mordecai"],"roomNote":"Compare your route to work or campus and check access to the transit you will actually use. Ask about cooling, parking, guest rules, laundry and shared-bill arrangements.","houseNote":"Review roof, drainage, cooling and outdoor spaces. Confirm lawn care, parking, appliances and who handles repairs or seasonal maintenance."},
+  {"city":"Colorado Springs","state":"CO","slug":"colorado-springs-co","areas":["Downtown","Old Colorado City","Broadmoor","Briargate","Rockrimmon","Powers"],"roomNote":"Check the commute and winter access to the home. Ask about heating, insulation, snow removal, parking, storage and whether utilities are included or split.","houseNote":"Inspect heating, insulation, roof and windows. Confirm snow removal, driveway access, yard care and maintenance responsibilities for winter conditions."},
+  {"city":"Omaha","state":"NE","slug":"omaha-ne","areas":["Downtown","Old Market","Dundee","Benson","Aksarben","Millard"],"roomNote":"Compare your regular commute and transit access, then ask about heating, cooling, laundry and parking. Confirm household expectations and how utilities are shared.","houseNote":"Check heating, cooling, basement, roof and windows. Ask who clears snow, maintains the yard and handles repairs, and confirm parking and included appliances."},
+  {"city":"Virginia Beach","state":"VA","slug":"virginia-beach-va","areas":["Town Center","Oceanfront","Great Neck","Kempsville","Sandbridge","Princess Anne"],"roomNote":"Compare the address with your commute and ask about parking, cooling, moisture control and laundry. Clarify utility sharing, household rules and severe-weather arrangements.","houseNote":"Inspect roof, drainage, windows and cooling. Ask about flood or storm preparation, yard care, parking and which maintenance items are the landlord's responsibility."},
+  {"city":"Long Beach","state":"CA","slug":"long-beach-ca","areas":["Downtown","Belmont Shore","Bixby Knolls","Alamitos Beach","East Village","California Heights"],"roomNote":"Check the actual walk or ride to transit and the route to work. Ask about parking, ventilation, laundry, shared utilities and whether the bathroom and kitchen are shared.","houseNote":"Review roof, windows, parking and any shared access areas. Confirm what outdoor or storage spaces are included and who manages maintenance and utilities."},
+  {"city":"Oakland","state":"CA","slug":"oakland-ca","areas":["Uptown","Temescal","Rockridge","Jack London Square","Grand Lake","Fruitvale"],"roomNote":"Check the route and walk to transit at your actual travel time. Ask about room security, shared entry, heating, laundry, parking and how utilities are divided.","houseNote":"Inspect windows, roof, heating, moisture and any shared building access. Confirm parking, storage, outdoor maintenance and the written repair process."},
+  {"city":"Bakersfield","state":"CA","slug":"bakersfield-ca","areas":["Downtown","Westchester","Seven Oaks","Rosedale","Oleander-Sunset","Stockdale"],"roomNote":"Ask how air-conditioning and electricity are handled during hot weather. Confirm parking, laundry, furnishings and the full monthly share of utilities.","houseNote":"Check cooling, roof, shade and water use. Confirm yard and irrigation responsibilities, parking and whether appliances and outdoor areas are included."},
+  {"city":"Tulsa","state":"OK","slug":"tulsa-ok","areas":["Downtown","Brookside","Cherry Street","Kendall-Whittier","Midtown","South Tulsa"],"roomNote":"Compare the route to work or campus and check parking or transit. Ask about cooling, heating, laundry, shared utility costs and severe-weather procedures.","houseNote":"Inspect roof, drainage, cooling and heating systems. Ask about storm safety, lawn care, parking and who is responsible for maintenance."},
+  {"city":"Aurora","state":"CO","slug":"aurora-co","areas":["Aurora City Center","Southlands","Tallyn's Reach","Aurora Highlands","Del Mar Parkway","Hoffman Heights"],"roomNote":"Check the actual commute to work, transit and nearby services. Ask about heating, cooling, parking, laundry and how utility costs are split among residents.","houseNote":"Review heating, roof, windows and driveway access. Confirm snow removal, yard care, utilities and which repairs or maintenance tasks are handled by the landlord."}
 ];
+
+// Census Vintage 2025 top 50 incorporated-place markets, ranked by July 1, 2025 population.
+const CITY_TOP_50_SLUGS = [
+  "new-york-ny",
+  "los-angeles-ca",
+  "chicago-il",
+  "houston-tx",
+  "phoenix-az",
+  "philadelphia-pa",
+  "san-antonio-tx",
+  "san-diego-ca",
+  "dallas-tx",
+  "fort-worth-tx",
+  "jacksonville-fl",
+  "austin-tx",
+  "san-jose-ca",
+  "charlotte-nc",
+  "columbus-oh",
+  "indianapolis-in",
+  "san-francisco-ca",
+  "seattle-wa",
+  "denver-co",
+  "nashville-tn",
+  "oklahoma-city-ok",
+  "washington-dc",
+  "el-paso-tx",
+  "las-vegas-nv",
+  "boston-ma",
+  "detroit-mi",
+  "louisville-ky",
+  "portland-or",
+  "memphis-tn",
+  "baltimore-md",
+  "milwaukee-wi",
+  "albuquerque-nm",
+  "fresno-ca",
+  "tucson-az",
+  "sacramento-ca",
+  "atlanta-ga",
+  "kansas-city-mo",
+  "mesa-az",
+  "raleigh-nc",
+  "colorado-springs-co",
+  "miami-fl",
+  "omaha-ne",
+  "virginia-beach-va",
+  "long-beach-ca",
+  "oakland-ca",
+  "minneapolis-mn",
+  "bakersfield-ca",
+  "tulsa-ok",
+  "tampa-fl",
+  "aurora-co"
+];
+;
 
 function cityFaqs(kind, city) {
   const place = city.city + ", " + city.state;
@@ -229,7 +313,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
     '<article class="rh-faq-item"><h3>' + escapeHtml(item[0]) + "</h3><p>" + escapeHtml(item[1]) + "</p></article>"
   ).join("");
   const areaHtml = city.areas.map(area => "<li>" + escapeHtml(area) + "</li>").join("");
-  const cityLinksHtml = CITY_RENTAL_MARKETS.map(item => {
+  const cityLinksHtml = CITY_TOP_50_SLUGS.map(slug => CITY_RENTAL_MARKETS.find(item => item.slug === slug)).filter(Boolean).map(item => {
     const cityUrl = "/" + kind + "/" + item.slug;
     const cityName = escapeHtml(item.city + ", " + item.state);
     const icon = isRoom ? "▣" : "⌂";
