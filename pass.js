@@ -503,7 +503,13 @@ function buildPay(d, onDone, role){
         onCancel:async function(data){
           var cancelledOrderID=(data&&data.orderID)||activeOrderID;
           paymentBusy=false; note("Payment canceled. You can try again.");
-          // Intentional user cancellation is not a payment failure alert.
+          // A PayPal guest-card iframe may fail to add a card without firing onError.
+          // Record the checkout exit as an incomplete attempt, not as a confirmed card decline.
+          await reportPaymentFailure(
+            "paypal-checkout",
+            "Buyer closed the PayPal checkout before a completed payment was confirmed. Check the final PayPal order status before any retry.",
+            cancelledOrderID
+          );
           activeOrderID=null;
         },
         onError:async function(error){
