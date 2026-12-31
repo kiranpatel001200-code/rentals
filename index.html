@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="location-search.css?v=2">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://abppfpgazlngdhrejrog.supabase.co" crossorigin>
 
-  <meta name="description" content="Find rooms, apartments and houses for rent across the USA, or list your spare room free. Message landlords directly on RenterHere.">
+  <meta name="description" content="Find rooms, apartments and homes for rent across the United States. Browse for free, connect directly with landlords, or create a free basic rental listing on RenterHere.">
   <link rel="canonical" href="https://renterhere.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RenterHere">
@@ -63,8 +63,8 @@
 <section class="hero3"><div class="wrap">
 <div class="hl">
 <p class="eyebrow">Rentals across the USA</p>
-<h1>Rooms and apartments for rent, <span>direct from landlords.</span></h1>
-<p class="lead">Search by city or ZIP, compare real listing details and message landlords directly. Free to browse.</p>
+<h1>Find your next place — <span>or list your rental for free.</span></h1>
+<p class="lead">Browse rooms, apartments and homes across the U.S. for free. Compare real listing details and connect directly with landlords. Property owners can create a basic listing with no upfront listing charge.</p>
 <form class="search" action="listings.html" method="get">
 <input name="city" placeholder="City, ZIP code or address" aria-label="City, ZIP code or address">
 
@@ -75,9 +75,24 @@
 <p class="pop">Popular cities</p>
 <div class="chips"><a href="listings.html?q=New+York%2C+NY">New York</a><a href="listings.html?q=Los+Angeles%2C+CA">Los Angeles</a><a href="listings.html?q=Chicago%2C+IL">Chicago</a><a href="listings.html?q=Houston%2C+TX">Houston</a><a href="listings.html?q=Seattle%2C+WA">Seattle</a><a href="listings.html?q=Austin%2C+TX">Austin</a><a href="listings.html?q=Miami%2C+FL">Miami</a><a href="listings.html?q=Denver%2C+CO">Denver</a></div>
 </div>
-<ul class="trust"><li>Free to browse</li><li>Message landlords directly</li><li>Free basic listing</li></ul>
+<ul class="trust"><li>Free to browse</li><li>Direct landlord messaging</li><li>Free basic listing</li><li>Email-verified accounts</li></ul>
 
 </div></section>
+
+<section class="block rh-home-listings" id="available-rentals">
+  <div class="wrap">
+    <p class="eyebrow dark">Real rentals. Real details.</p>
+    <h2>Recently added <span>rentals</span></h2>
+    <p class="sub">Explore current public listings shared by property owners. Availability and selection vary by location.</p>
+    <div class="rh-listing-grid" id="rhFeaturedGrid" aria-live="polite">
+      <p class="rh-listing-status">Loading available rentals…</p>
+    </div>
+    <div class="rh-featured-footer">
+      <a class="btn" href="/listings">Browse all rentals</a>
+      <span>Have a room, apartment or home to rent? <a href="/create-listing">Create a free basic listing</a>.</span>
+    </div>
+  </div>
+</section>
 
 <section class="block"><div class="wrap">
 <p class="eyebrow dark">Browse by type</p>
@@ -87,10 +102,10 @@
 </div></section>
 
 <section class="block rentroom"><div class="wrap">
-<h2>Rent out your room <span>in the USA</span></h2>
-<p class="sub">Homeowners, landlords and roommates can post a room for rent for free. Reach students, interns, traveling nurses and working professionals looking for a furnished or unfurnished room.</p>
+<h2>Have a room to rent? <span>Reach renters in your area.</span></h2>
+<p class="sub">Create a free basic listing for your room, apartment or house. Add your real photos, monthly rent, availability and house rules so students, traveling nurses, relocating professionals and local renters can understand what you offer.</p>
 <div class="steps"><div><h3>Add your room</h3><p>Enter the city, ZIP code, monthly rent and available date. Put your house rules in the description.</p></div><div><h3>Upload real photos</h3><p>Show the bedroom, bathroom, kitchen and shared spaces.</p></div><div><h3>Get messages</h3><p>Renters contact you directly. You choose who to meet.</p></div></div>
-<p class="cta"><a class="btn" href="create-listing.html">List your room free</a><a class="guide" href="how-to-rent-out-a-room">Read the room rental guide</a></p>
+<p class="cta"><a class="btn" href="/create-listing">Create your free listing</a><a class="guide" href="/how-to-rent-out-a-room">Read the room rental guide</a></p>
 </div></section>
 
 <section class="block alt"><div class="wrap">
@@ -179,7 +194,7 @@
 <div>
 <h3>Explore</h3>
 <a href="index.html">Home</a>
-<a href="reviews.html">Reviews</a>
+<a href="reviews.html">Share feedback</a>
 <a href="create-listing.html">List your property</a>
 <a href="my-listings.html">My listings</a>
 <a href="messages.html">Messages</a>
@@ -208,6 +223,85 @@
 </div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* Show only current, public, photo-backed listings. Never use sample or placeholder properties. */
+(function(){
+  var grid = document.getElementById("rhFeaturedGrid");
+  if (!grid || !window.supabase || !window.supabase.createClient) return;
+  var client = window.supabase.createClient(
+    "https://abppfpgazlngdhrejrog.supabase.co",
+    "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5"
+  );
+  function addText(parent, tag, cls, value){
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.textContent = value;
+    parent.appendChild(node);
+    return node;
+  }
+  function showEmpty(){
+    grid.textContent = "";
+    addText(grid, "p", "rh-listing-status", "We're adding rentals in more communities. Have a room or home to rent? Create a free basic listing and help renters discover it.");
+    var link = document.createElement("a");
+    link.className = "btn";
+    link.href = "/create-listing";
+    link.textContent = "List your rental free";
+    grid.appendChild(link);
+  }
+  client.from("listings")
+    .select("id,title,monthly_rent,bedrooms,bathrooms,city,state,property_type,created_at,listing_images(url,is_primary,display_order)")
+    .eq("status", "approved")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(12)
+    .then(function(result){
+      if (result.error) { showEmpty(); return; }
+      var rows = (result.data || []).filter(function(item){
+        return item.city && item.state &&
+          item.city.trim().toUpperCase() !== item.state.trim().toUpperCase() &&
+          Array.isArray(item.listing_images) && item.listing_images.length > 0;
+      });
+      rows.sort(function(a,b){
+        var ai = (a.listing_images || []).some(function(x){return x.is_primary;}) ? 1 : 0;
+        var bi = (b.listing_images || []).some(function(x){return x.is_primary;}) ? 1 : 0;
+        return bi-ai;
+      });
+      rows = rows.slice(0,6);
+      if (!rows.length) { showEmpty(); return; }
+      grid.textContent = "";
+      rows.forEach(function(item){
+        var card = document.createElement("a");
+        card.className = "rh-listing-card";
+        card.href = "/listing?id=" + encodeURIComponent(item.id);
+        var photos = item.listing_images.slice().sort(function(a,b){
+          return Number(!!b.is_primary)-Number(!!a.is_primary) ||
+            (Number(a.display_order)||0)-(Number(b.display_order)||0);
+        });
+        var photo = document.createElement("img");
+        photo.className = "rh-listing-photo";
+        photo.src = photos[0].url;
+        photo.alt = item.title || "Rental property";
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        card.appendChild(photo);
+        var body = document.createElement("div");
+        body.className = "rh-listing-body";
+        var rent = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(item.monthly_rent)||0);
+        addText(body,"div","rh-listing-rent",rent + "/mo");
+        addText(body,"h3","rh-listing-title",item.title || "Rental available");
+        var beds = Number(item.bedrooms) === 0 ? "Studio" :
+          (item.bedrooms == null ? "" : item.bedrooms + " bed");
+        var baths = item.bathrooms == null ? "" : item.bathrooms + " bath";
+        addText(body,"p","rh-listing-details",[beds,baths].filter(Boolean).join(" · "));
+        addText(body,"p","rh-listing-location",item.city + ", " + item.state);
+        addText(body,"span","rh-listing-link","View rental →");
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+    })
+    .catch(showEmpty);
+})();
+</script>
 <script>
 (function(){
   try{
