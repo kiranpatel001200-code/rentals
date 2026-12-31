@@ -62,7 +62,7 @@
 
     var place=[listing.neighborhood,listing.city,listing.state].filter(Boolean).join(", ");
     if(place) body.appendChild(el("p","rh-listing-meta",place));
-    body.appendChild(el("p","rh-listing-foot","View photos and rental details →"));
+    body.appendChild(el("p","rh-listing-foot","Check Availability →"));
     link.appendChild(body);
     return link;
   }
