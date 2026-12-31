@@ -571,17 +571,27 @@ var listingPremiumFailureReportPromise=null;
 async function listingPremiumReportFailure(stage,reason,orderID){
   if(listingPremiumFailureReportPromise) return listingPremiumFailureReportPromise;
   if(!listingPremiumAttemptId) listingPremiumAttemptId=crypto.randomUUID();
-  listingPremiumFailureReportPromise=(async function(){
+  var reportPromise=(async function(){
     try{
       var result=await sb.functions.invoke("paypal-listing-premium",{body:{
         action:"report-failure",listing_id:listingPremiumCurrentId,orderID:orderID||null,
         attempt_id:listingPremiumAttemptId,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)
       }});
-      if(result.error||!result.data||result.data.emailed!==true) console.warn("RenterHere payment alert was not accepted by Resend:",result);
-      return result.data||null;
-    }catch(error){console.warn("RenterHere payment alert could not be queued:",error);return null;}
+      if(result.error||!result.data||result.data.emailed!==true){
+        console.warn("RenterHere payment alert was not accepted by Resend:",result);
+        return null;
+      }
+      return result.data;
+    }catch(error){
+      console.warn("RenterHere payment alert could not be queued:",error);
+      return null;
+    }
   })();
-  return listingPremiumFailureReportPromise;
+  listingPremiumFailureReportPromise=reportPromise;
+  var reportResult=await reportPromise;
+  // Keep only accepted reports deduplicated. A failed call can be retried in this checkout session.
+  if(!reportResult||reportResult.emailed!==true) listingPremiumFailureReportPromise=null;
+  return reportResult;
 }
 async function listingPremiumFunctionError(result,fallback){
   if(result&&result.data&&result.data.error) return String(result.data.error);
