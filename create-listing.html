@@ -242,7 +242,60 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
     gap: 16px;
   }
 }
-</style></head>
+</style>
+<style id="create-listing-mobile-polish">
+/* Mobile-first listing start screen and wizard refinements. Desktop styles remain unchanged. */
+@media (max-width:760px) {
+  .banner { padding:24px 0 54px; }
+  .banner h1 { font-size:clamp(1.7rem,6vw,2.15rem); line-height:1.12; }
+  .banner p { max-width:34rem; font-size:.96rem; line-height:1.5; }
+  main.wrap { width:100%; max-width:100%; margin:0 auto!important; padding:0 16px 30px; }
+  #start { width:100%; min-width:0; margin-top:-28px; position:relative; }
+  #start .plus {
+    width:100%; min-width:0; padding:26px 18px 24px; border:1px solid #c8e0da;
+    border-radius:18px; background:#fff; box-shadow:0 12px 32px rgba(10,46,54,.13);
+    text-align:center; touch-action:manipulation;
+  }
+  #start .plus .pl { width:60px; height:60px; line-height:56px; font-size:2.5rem; margin-bottom:10px; }
+  #start .plus b { font-size:1.28rem; line-height:1.25; letter-spacing:-.02em; }
+  #start .plus small { max-width:25rem; margin:7px auto 0; font-size:.92rem; line-height:1.45; }
+  .startlinks { margin:13px 0 0; }
+  #wizard { width:100%; min-width:0; margin-top:0; }
+  #wizard .progress { height:7px; margin-bottom:9px; }
+  #wizard .stepl { font-size:.88rem; margin-bottom:10px; }
+  #wizard .step {
+    width:100%; min-width:0; padding:21px 17px; border-radius:17px;
+    box-shadow:0 7px 22px rgba(10,46,54,.08);
+  }
+  #wizard .step h2 { font-size:1.2rem; line-height:1.25; margin-bottom:7px; }
+  #wizard .step .sub { font-size:.93rem; line-height:1.5; }
+  #wizard label { margin-top:14px; }
+  #wizard input:not([type="checkbox"]):not([type="radio"]),
+  #wizard select, #wizard textarea {
+    width:100%; min-width:0; min-height:48px; padding:12px 13px;
+    border-radius:11px; font-size:16px; line-height:1.35;
+  }
+  #wizard .row { grid-template-columns:minmax(0,1fr); gap:0; }
+  #wizard .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  #wizard .tile { min-width:0; min-height:112px; padding:14px 11px; border-radius:13px; }
+  #wizard .tile i { font-size:1.8rem; }
+  #wizard .tile b { font-size:.96rem; line-height:1.25; }
+  #wizard .tile small { display:block; margin-top:4px; font-size:.82rem; line-height:1.35; }
+  #wizard .wnav { gap:10px; margin-top:16px; }
+  #wizard .wnav button { min-height:46px; flex:1 1 0; padding:11px 12px; border-radius:11px; font-size:.95rem; }
+  #wizard #next, #wizard #publish { margin-left:0; }
+  #msg { margin:12px 0 22px; font-size:.92rem; line-height:1.45; }
+}
+@media (max-width:400px) {
+  main.wrap { padding-left:13px; padding-right:13px; }
+  #wizard .step { padding:18px 14px; }
+  #wizard .tiles { gap:8px; }
+  #wizard .tile { padding:12px 9px; }
+  #wizard .wnav { gap:8px; }
+  #wizard .wnav button { padding-left:8px; padding-right:8px; }
+}
+</style>
+</head>
 <body>
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T84MKMRT" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -294,9 +347,9 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 <section class="step hide" data-step="2">
 <h2>Where is it?</h2>
-<p class="sub">Enter the full street address with the house number. Renters see it on your listing, so please double-check it.</p>
+<p class="sub">Enter the property street or road name. A street number is helpful when available, but it is not required.</p>
 <label for="street">Street address</label>
-<input id="street" autocomplete="street-address" placeholder="123 Main St">
+<input id="street" autocomplete="street-address" placeholder="123 Main St, Sunset Blvd, or County Road 12">
 <div class="row">
 <div><label for="city">City</label><input id="city" list="citylist" autocomplete="off"></div>
 <div><label for="state">State</label><select id="state"></select></div>
@@ -514,8 +567,8 @@ function valid(n){
   if(n === 1 && !type){ say("Choose the kind of place.", "err"); return false; }
   if(n === 2){
     var st = $("street").value.trim(), ct = $("city").value.trim();
-    if(!/\d/.test(st) || st.length < 5){ say("Enter the full street address with the house number, like 123 Main St.", "err"); return false; }
-    if(ct.length < 3 || !/^[A-Za-z .'\-]+$/.test(ct)){ say("Enter the city name, like San Jose.", "err"); return false; }
+    if(st.length < 5 || !/[A-Za-z]/.test(st)){ say("Enter the property street or road name, like 123 Main St, Sunset Blvd, or County Road 12.", "err"); return false; }
+    if(ct.length < 3 || !/^(?=.*[A-Za-z])[A-Za-z0-9 .'\-]+$/.test(ct)){ say("Enter the city name, like San Jose or 29 Palms.", "err"); return false; }
     if(!/^\d{5}(-\d{4})?$/.test($("zip").value.trim())){ say("Enter a valid 5-digit ZIP code (like 78701).", "err"); return false; }
   }
   if(n === 3){
