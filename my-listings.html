@@ -697,7 +697,7 @@ function listingPremiumCallbacks(){
       listingPremiumNote("Verifying the final payment status...");
       if(cancelledOrderID){
         try{
-          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID}});
+          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:cancelledOrderID,attempt_id:listingPremiumAttemptId}});
           if(cancelCheck.error||!cancelCheck.data||cancelCheck.data.ok!==true) throw new Error(cancelCheck.data&&cancelCheck.data.error||cancelCheck.error&&cancelCheck.error.message||"Could not verify the PayPal order.");
           if(cancelCheck.data.already_completed){
             await listingPremiumCapture({orderID:cancelledOrderID},null);
@@ -714,7 +714,14 @@ function listingPremiumCallbacks(){
           return;
         }
       }
-      // Intentional user cancellation is recorded as cancelled, not emailed as a payment failure.
+      // Notify the owner even when PayPal's embedded card iframe fails silently and
+      // the buyer closes the popup. This is a neutral incomplete-checkout alert,
+      // not a claim that the card was declined or that money was captured.
+      await listingPremiumReportFailure(
+        "cancel",
+        "PayPal confirmed the checkout ended without a completed or pending capture.",
+        cancelledOrderID
+      );
       listingPremiumActiveOrderId=null;
       listingPremiumNote("Payment canceled. You can try again whenever you are ready.");
     },
@@ -730,7 +737,7 @@ function listingPremiumCallbacks(){
           :"PayPal could not complete this card payment. Please check your card details, try another card, or contact your card issuer.");
       if(failedOrderID){
         try{
-          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:failedOrderID}});
+          var cancelCheck=await sb.functions.invoke("paypal-listing-premium",{body:{action:"cancel",orderID:failedOrderID,attempt_id:listingPremiumAttemptId}});
           if(cancelCheck.error||!cancelCheck.data||cancelCheck.data.ok!==true) throw new Error(cancelCheck.data&&cancelCheck.data.error||cancelCheck.error&&cancelCheck.error.message||"Could not verify the PayPal order.");
           if(cancelCheck.data.already_completed){
             await listingPremiumCapture({orderID:failedOrderID},null);
