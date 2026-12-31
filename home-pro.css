@@ -142,3 +142,10 @@ body .hero3 .trust{margin-top:24px}
 .rh-featured-footer span a{color:#0b367d;font-weight:800;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:820px){.rh-listing-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:560px){.rh-listing-grid{grid-template-columns:minmax(0,1fr)}.rh-listing-body{padding:14px 15px 16px}.rh-featured-footer{align-items:stretch;flex-direction:column}.rh-featured-footer .btn{text-align:center}}
+
+/* Make the landlord action visible in the first screen without competing with rental search. */
+body .hero3 .hero-owner-cta{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:16px 0 12px;font-size:.94rem}
+body .hero3 .hero-owner-cta span{color:#f3f6fc;font-weight:650}
+body .hero3 .hero-owner-cta a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 17px;border-radius:999px;background:#fff;color:#0b367d!important;font-weight:850;text-decoration:none!important;box-shadow:0 5px 16px rgba(3,18,48,.18)}
+body .hero3 .hero-owner-cta a:hover{background:#fff4ea}
+@media(max-width:560px){body .hero3 .hero-owner-cta{flex-direction:column;gap:8px}.hero-owner-cta a{width:100%}}
