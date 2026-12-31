@@ -34,3 +34,6 @@ header.top{border-bottom:1px solid rgba(196,211,234,.75);box-shadow:0 5px 22px r
  .brand{width:168px;height:36px;flex-basis:168px}
 }
 @media(prefers-reduced-motion:reduce){.rh-page-spinner{animation-duration:1.8s}}
+
+/* Room-rental hub search: a direct, accessible room-only search path. */
+.rh-room-search{max-width:780px;margin:24px 0 0;padding:18px 20px;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:rgba(255,255,255,.1)}.rh-room-search label{display:block;margin:0 0 9px;color:#fff;font-size:.94rem;font-weight:800}.rh-room-search-row{display:flex;gap:9px}.rh-room-search input[type=search]{flex:1;min-width:0;min-height:48px;padding:0 14px;border:1px solid #dce5f2;border-radius:10px;background:#fff;color:#172b4d;font:inherit}.rh-room-search button{min-height:48px;padding:0 20px;border:0;border-radius:10px;background:#f36a16;color:#fff;font:inherit;font-weight:800;cursor:pointer}.rh-room-search p{margin:9px 0 0;color:rgba(255,255,255,.82);font-size:.84rem}.rh-faq-section .rh-faq-item{border-top:1px solid var(--rh-line)}.rh-faq-section .rh-faq-item:first-of-type{border-top:0}.rh-faq-section .rh-faq-item h3{margin:0 0 6px;color:var(--rh-ink);font-size:1rem}.rh-faq-section .rh-faq-item p{margin:0;color:#52647e}@media(max-width:560px){.rh-room-search{padding:15px}.rh-room-search-row{flex-direction:column}.rh-room-search button{width:100%}}
