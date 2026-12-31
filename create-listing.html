@@ -426,6 +426,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="places.js"></script>
+<script src="contact-guard.js"></script>
 <script src="role-switch.js"></script>
 <script>
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
@@ -518,6 +519,19 @@ function valid(n){
     if(!/^\d{5}(-\d{4})?$/.test($("zip").value.trim())){ say("Enter a valid 5-digit ZIP code (like 78701).", "err"); return false; }
   }
   if(n === 3){
+    var contactFields = [
+      ["title", "title"],
+      ["desc", "description"],
+      ["hood", "neighborhood"],
+      ["petDetails", "pet details"]
+    ];
+    for(var ci = 0; ci < contactFields.length; ci++){
+      var contactField = contactFields[ci];
+      if(hasContactInfo($(contactField[0]).value)){
+        say("Remove phone numbers, emails and links from the " + contactField[1] + ". Renters contact you through RenterHere.", "err");
+        return false;
+      }
+    }
     if(!($("rent").value > 0)){ say("Enter the monthly rent.", "err"); return false; }
     if(!$("avail").value){ say("Choose the available-from date.", "err"); return false; }
     if($("title").value.trim().length < 5){ say("The title must be at least 5 characters.", "err"); return false; }
