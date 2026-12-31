@@ -71,7 +71,7 @@
 
 <button type="submit">Search rentals</button>
 </form>
-<p class="pop">Have a spare room? <a href="create-listing.html" style="color:inherit;font-weight:800;text-decoration:underline">List your room for free</a></p>
+<p class="pop hero-owner-cta"><span>Own a room, apartment or rental?</span> <a href="/create-listing">Create your free basic listing →</a></p>
 <p class="pop">Popular cities</p>
 <div class="chips"><a href="listings.html?q=New+York%2C+NY">New York</a><a href="listings.html?q=Los+Angeles%2C+CA">Los Angeles</a><a href="listings.html?q=Chicago%2C+IL">Chicago</a><a href="listings.html?q=Houston%2C+TX">Houston</a><a href="listings.html?q=Seattle%2C+WA">Seattle</a><a href="listings.html?q=Austin%2C+TX">Austin</a><a href="listings.html?q=Miami%2C+FL">Miami</a><a href="listings.html?q=Denver%2C+CO">Denver</a></div>
 </div>
@@ -232,6 +232,32 @@
     "https://abppfpgazlngdhrejrog.supabase.co",
     "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5"
   );
+  function trackConversion(eventType){
+    try{
+      var sessionId = localStorage.getItem("rn_sid");
+      if(!sessionId && window.crypto && crypto.randomUUID){
+        sessionId = crypto.randomUUID();
+        localStorage.setItem("rn_sid", sessionId);
+      }
+      if(sessionId){
+        client.from("site_events").insert({
+          event_type: eventType,
+          path: location.pathname,
+          session_id: sessionId
+        }).then(function(){});
+      }
+    }catch(e){}
+  }
+  document.addEventListener("click", function(event){
+    var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    if(!link) return;
+    var path = (link.getAttribute("href") || "").split("?")[0];
+    if(path === "/create-listing" || path === "create-listing.html"){
+      trackConversion("landlord_cta_click");
+    }else if(link.classList.contains("rh-listing-card")){
+      trackConversion("featured_listing_click");
+    }
+  });
   function addText(parent, tag, cls, value){
     var node = document.createElement(tag);
     if (cls) node.className = cls;
