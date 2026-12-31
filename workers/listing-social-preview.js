@@ -289,7 +289,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
   const canonical = SITE_URL + pathname;
   const title = category + " in " + place + " | RenterHere";
   const description = isRoom
-    ? "Find rooms for rent in " + place + ". Compare private rooms and shared homes by monthly rent, photos, furnishings, utilities and lease details on RenterHere."
+    ? "Need a room for rent in " + place + "? Compare private rooms and shared homes by monthly rent, photos, furnishings, utilities and lease details on RenterHere."
     : "Browse houses for rent in " + place + ". Compare RenterHere home listings, photos, monthly rent, bedrooms, bathrooms and property details.";
   const allRentalsUrl = "/listings?q=" + encodeURIComponent(place);
   const crossKind = isRoom ? "houses-for-rent" : "rooms-for-rent";
@@ -374,7 +374,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
     HERO_KICKER: isRoom ? "Private rooms & shared homes" : "Entire homes for rent",
     H1: escapeHtml(category + " in " + place),
     INTRO: escapeHtml(isRoom
-      ? "Explore rooms for rent in " + place + ", including private rooms and shared-home options. Compare current RenterHere listings by monthly rent, photos, location, furnishings and household details. Confirm which spaces are shared, what utilities cost and how the lease works before arranging a viewing."
+      ? "Looking for a room for rent in " + place + "? Explore private rooms and shared-home options on RenterHere. Compare current listings by monthly rent, photos, location, furnishings and household details. Confirm which spaces are shared, what utilities cost and how the lease works before arranging a viewing."
       : "Explore houses for rent in " + place + ". Compare current RenterHere listings by advertised monthly rent, photos, bedrooms, bathrooms and location. Before you decide, review the lease, check which parts of the property are included and confirm who handles utilities, repairs and outdoor maintenance."),
     CATEGORY_PLURAL: plural,
     CITY_ALL_RENTALS_URL: allRentalsUrl,
