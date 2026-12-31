@@ -96,6 +96,11 @@
         var emptyLink=el("a","rh-outline","Browse all rentals in "+cfg.city);
         emptyLink.href="/listings?q="+encodeURIComponent(cfg.place);
         host.appendChild(emptyLink);
+        if(cfg.singular==="room"){
+          var ownerLink=el("a","rh-outline","Have a room in "+cfg.city+"? List it free");
+          ownerLink.href="/create-listing";
+          host.appendChild(ownerLink);
+        }
         return;
       }
 
