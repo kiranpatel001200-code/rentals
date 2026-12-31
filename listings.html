@@ -161,6 +161,14 @@ form button.ghostbtn{background:#fff;color:var(--blue);border:1px solid var(--bl
 }
 @media(prefers-reduced-motion:reduce){.loading-spinner{animation-duration:1.8s}}
 
+
+.rh-empty-state h2{margin:0 0 8px;color:var(--navy);font-size:1.3rem}
+.rh-empty-state>p{margin:0 0 12px;line-height:1.6}
+.rh-empty-owner{margin-top:18px;padding:17px;border:1px solid var(--line);border-radius:14px;background:#f8fcfb}
+.rh-empty-owner strong{display:block;color:var(--navy);margin-bottom:5px}
+.rh-empty-owner p{margin:0;color:var(--muted)}
+.rh-empty-owner .btn{display:inline-flex;margin-top:12px}
+@media(max-width:640px){.rh-empty-owner .btn{width:100%;justify-content:center}}
 </style>
 <link rel="stylesheet" href="polish.css">
 <meta name="theme-color" content="#0b367d">
@@ -386,9 +394,17 @@ function notFoundBox(text, p){
   d.appendChild(chips(POPULAR)); return d;
 }
 function emptyBox(label, st){
-  var d = el("div", "empty");
-  d.appendChild(el("p", "", "No rentals within " + RADIUS + " miles of " + label + " yet. New listings are added all the time."));
+  var d = el("div", "empty rh-empty-state");
+  d.appendChild(el("h2", "", "No rentals found near " + label + " — yet."));
+  d.appendChild(el("p", "", "We don't have an approved listing in this area right now. Try a nearby city or check back as local property owners add rentals."));
   if(st && BY_ABBR[st]){ d.appendChild(chips(BY_ABBR[st].c.slice(0, 6).map(function(c){ return c + ", " + st; }))); }
+  var owner = el("div", "rh-empty-owner");
+  owner.appendChild(el("strong", "", "Own a room, apartment or house in this area?"));
+  owner.appendChild(el("p", "", "Create a free basic listing and help local renters discover your property."));
+  var link = el("a", "btn", "List your rental free");
+  link.href = "/create-listing";
+  owner.appendChild(link);
+  d.appendChild(owner);
   return d;
 }
 function setTitle(t){ $("pageTitle").textContent = t; document.title = t + " | RenterHere"; }
