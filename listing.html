@@ -85,7 +85,10 @@ main.wrap{max-width:1000px;margin-top:-34px;padding-bottom:20px}
 .obar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:#fff7e0;border:1px solid #f1d98a;color:#6b4d00;border-radius:14px;padding:12px 16px;margin-bottom:14px}
 .obar a{color:var(--blue);font-weight:600;text-decoration:none;border:1px solid var(--blue);border-radius:10px;padding:5px 14px;background:#fff}
 #detail{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(10,46,54,.12)}
-#mainImg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#dfece8;display:block}
+#mainImg{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;touch-action:pan-y;border-radius:14px;background:#dfece8;display:block}
+#mainWrap{position:relative}
+#photoCount{position:absolute;right:12px;bottom:12px;z-index:1;padding:5px 9px;border-radius:7px;background:rgba(4,14,20,.78);color:#fff;font:700 .82rem/1.2 system-ui,sans-serif;pointer-events:none}
+#photoCount[hidden]{display:none}
 #noimg{aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:#dfece8;border-radius:14px;color:var(--muted)}
 #thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .th{margin:0;padding:0;width:72px;height:54px;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer}
@@ -263,7 +266,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <div id="ownerBar" class="obar hide"></div>
 <div id="missing" class="hide" style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px"><h2>Listing not found</h2><p class="sub">This listing is not available. It may have been removed or is not live yet.</p><a href="listings.html" style="color:var(--blue);font-weight:600">Browse rentals</a></div>
 <article id="detail" class="hide">
-<div><img id="mainImg" alt="" width="1200" height="900" decoding="async" fetchpriority="high"><div id="noimg" class="hide">No photos added</div><div id="thumbs"></div></div>
+<div><div id="mainWrap" style="position:relative"><img id="mainImg" alt="" width="1200" decoding="async" fetchpriority="high"><span id="photoCount" hidden>1 / 8</span></div><div id="noimg" class="hide">No photos added</div><div id="thumbs"></div></div>
 <div>
 <p class="price" id="price"></p>
 <h2 id="ttl"></h2>
@@ -660,6 +663,8 @@ async function init(){
     main.src = photo.url; main.alt = l.title + " - photo " + (galleryIndex + 1);
     galleryImage.src = photo.url; galleryImage.alt = l.title + " - photo " + (galleryIndex + 1);
     $("galleryCount").textContent = (galleryIndex + 1) + " of " + imgs.length;
+    $("photoCount").textContent = (galleryIndex + 1) + " / " + imgs.length;
+    $("photoCount").hidden = false;
     $("galleryPrev").hidden = imgs.length < 2;
     $("galleryNext").hidden = imgs.length < 2;
     thumbButtons.forEach(function(button, i){ button.classList.toggle("active", i === galleryIndex); });
@@ -679,10 +684,29 @@ async function init(){
     main.focus();
   }
   if(imgs.length){
-    main.width = 1200; main.height = 900; main.decoding = "async"; main.fetchPriority = "high";
+    main.width = 1200; main.removeAttribute("height"); main.decoding = "async"; main.fetchPriority = "high";
     main.setAttribute("role", "button"); main.setAttribute("tabindex", "0"); main.setAttribute("aria-label", "Open listing photos");
     showGalleryPhoto(0);
-    main.addEventListener("click", function(){ openGallery(galleryIndex); });
+    var mainTouchStartX = null, suppressMainClick = false;
+    main.addEventListener("touchstart", function(event){
+      suppressMainClick = false;
+      mainTouchStartX = event.changedTouches && event.changedTouches[0] ? event.changedTouches[0].clientX : null;
+    }, {passive:true});
+    main.addEventListener("touchend", function(event){
+      if(mainTouchStartX === null || !event.changedTouches || !event.changedTouches[0]) return;
+      var delta = event.changedTouches[0].clientX - mainTouchStartX;
+      mainTouchStartX = null;
+      if(Math.abs(delta) > 45){
+        suppressMainClick = true;
+        showGalleryPhoto(galleryIndex + (delta < 0 ? 1 : -1));
+        window.setTimeout(function(){ suppressMainClick = false; }, 750);
+      }
+    }, {passive:true});
+    main.addEventListener("touchcancel", function(){ mainTouchStartX = null; }, {passive:true});
+    main.addEventListener("click", function(){
+      if(suppressMainClick){ suppressMainClick = false; return; }
+      openGallery(galleryIndex);
+    });
     main.addEventListener("keydown", function(event){ if(event.key === "Enter" || event.key === " "){ event.preventDefault(); openGallery(galleryIndex); } });
     imgs.forEach(function(im, i){
       var b = el("button", "th"); b.type = "button"; b.setAttribute("aria-label", "Open photo " + (i + 1) + " of " + imgs.length);
@@ -707,7 +731,7 @@ async function init(){
       var delta = event.changedTouches[0].clientX - touchStartX;
       if(Math.abs(delta) > 45) showGalleryPhoto(galleryIndex + (delta < 0 ? 1 : -1));
     }, {passive:true});
-  } else { main.classList.add("hide"); $("noimg").classList.remove("hide"); }
+  } else { $("photoCount").hidden = true; main.classList.add("hide"); $("noimg").classList.remove("hide"); }
 
   document.title = l.title + " | RenterHere";
   await renderOwnerProfile(l.id);
