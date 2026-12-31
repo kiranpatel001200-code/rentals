@@ -148,7 +148,7 @@ function imageForListing(listing) {
 
 
 const CITY_PAGE_TEMPLATE_SOURCE =
-  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20261219d";
+  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20261231a";
 
 // City markets selected from U.S. Census Bureau Vintage 2025 incorporated-place population estimates (July 1, 2025).
 // Three earlier city routes are retained as legacy pages; only the ranked top 50 appear in city navigation.
@@ -289,7 +289,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
   const canonical = SITE_URL + pathname;
   const title = category + " in " + place + " | RenterHere";
   const description = isRoom
-    ? "Find private rooms and shared homes in " + place + ". Compare RenterHere room listings, photos, monthly rent, shared-space details and lease information."
+    ? "Find rooms for rent in " + place + ". Compare private rooms and shared homes by monthly rent, photos, furnishings, utilities and lease details on RenterHere."
     : "Browse houses for rent in " + place + ". Compare RenterHere home listings, photos, monthly rent, bedrooms, bathrooms and property details.";
   const allRentalsUrl = "/listings?q=" + encodeURIComponent(place);
   const crossKind = isRoom ? "houses-for-rent" : "rooms-for-rent";
@@ -374,12 +374,12 @@ function renderCityRentalPage(template, city, kind, pathname) {
     HERO_KICKER: isRoom ? "Private rooms & shared homes" : "Entire homes for rent",
     H1: escapeHtml(category + " in " + place),
     INTRO: escapeHtml(isRoom
-      ? "Find private rooms and shared-home options in " + place + ". Compare current RenterHere listings by advertised monthly rent, photos, location and household details. Before arranging a viewing, check whether the room is furnished, which spaces are shared, what utilities cost and how the lease is structured."
+      ? "Explore rooms for rent in " + place + ", including private rooms and shared-home options. Compare current RenterHere listings by monthly rent, photos, location, furnishings and household details. Confirm which spaces are shared, what utilities cost and how the lease works before arranging a viewing."
       : "Explore houses for rent in " + place + ". Compare current RenterHere listings by advertised monthly rent, photos, bedrooms, bathrooms and location. Before you decide, review the lease, check which parts of the property are included and confirm who handles utilities, repairs and outdoor maintenance."),
     CATEGORY_PLURAL: plural,
     CITY_ALL_RENTALS_URL: allRentalsUrl,
     CITY: escapeHtml(city.city),
-    SECTION_TITLE: escapeHtml((isRoom ? "Rooms" : "Houses") + " currently listed in " + city.city),
+    SECTION_TITLE: escapeHtml(isRoom ? "Room listings in " + city.city : "Houses currently listed in " + city.city),
     GUIDE_TITLE: escapeHtml(guideTitle),
     CITY_GUIDANCE: escapeHtml(cityGuidance),
     GENERAL_GUIDANCE: escapeHtml(generalGuidance),
@@ -393,6 +393,11 @@ function renderCityRentalPage(template, city, kind, pathname) {
     CROSS_COPY: escapeHtml(crossCopy),
     CROSS_URL: "/" + crossKind + "/" + city.slug,
     CROSS_LABEL: crossLabel + " in " + escapeHtml(city.city),
+    OWNER_CTA_TITLE: escapeHtml(isRoom ? "Have a room to rent in " + city.city + "?" : "Have a house to rent in " + city.city + "?"),
+    OWNER_CTA_COPY: escapeHtml(isRoom
+      ? "Create a free basic room listing with clear photos, monthly rent and availability. Give local renters a useful place to compare your room and contact you."
+      : "Create a free basic house listing with clear photos, monthly rent and availability. Give local renters a useful place to compare your property and contact you."),
+    OWNER_CTA_LABEL: escapeHtml(isRoom ? "List your room free" : "List your house free"),
     CITY_PAGE_CONFIG: pageConfig
   };
   Object.keys(replacements).forEach(key => {
