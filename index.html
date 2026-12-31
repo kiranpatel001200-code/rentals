@@ -347,7 +347,7 @@
         var baths = item.bathrooms == null ? "" : item.bathrooms + " bath";
         addText(body,"p","rh-listing-details",[beds,baths].filter(Boolean).join(" · "));
         addText(body,"p","rh-listing-location",item.city + ", " + item.state);
-        addText(body,"span","rh-listing-link","View rental →");
+        addText(body,"span","rh-listing-link","Check Availability →");
         card.appendChild(body);
         grid.appendChild(card);
       });
