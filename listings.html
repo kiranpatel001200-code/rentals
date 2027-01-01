@@ -58,7 +58,7 @@ form button{margin-top:0}
 .card{background:var(--white);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 20px rgba(10,46,54,.07)}
 .card .ph{width:100%;aspect-ratio:3/2;object-fit:cover;background:#dfece8;display:block}
 .card .body{padding:16px 18px 18px}
-.card-cta{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin-top:15px;padding:10px 14px;border:1px solid var(--blue);border-radius:10px;background:var(--blue);color:#fff;font-size:.94rem;font-weight:750;text-align:center;transition:background .16s,border-color .16s}
+.card-cta{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin-top:15px;padding:10px 14px;border:1px solid var(--blue);border-radius:10px;background:var(--blue);color:#fff;font:750 .94rem system-ui,sans-serif;text-align:center;cursor:pointer;transition:background .16s,border-color .16s}
 .card:hover .card-cta{background:#08675e;border-color:#08675e}
 .card h2{font:700 1.05rem/1.3 system-ui,sans-serif;color:var(--navy);margin:2px 0 4px}
 .price{font-weight:800;font-size:1.2rem;color:var(--blue)}
@@ -315,10 +315,17 @@ function ago(d){
 function money(n){ return "$" + Number(n).toLocaleString("en-US") + "/mo"; }
 function distText(d){ return d < 1 ? "Less than 1 mi away" : d.toFixed(1) + " mi away"; }
 function card(l){
-  var a = el("a", "card"); a.href = "/listing?id=" + encodeURIComponent(l.id); a.setAttribute("aria-label", "Check availability for rental: " + l.title);
+  var listingUrl = "/listing?id=" + encodeURIComponent(l.id);
+  var a = el("article", "card"); a.setAttribute("role", "link"); a.setAttribute("tabindex", "0"); a.setAttribute("aria-label", "View rental and check availability: " + l.title);
+  function openListing(){ setPageLoading(true); window.location.href = listingUrl; }
   a.addEventListener("click", function(event){
-    if(event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    setPageLoading(true);
+    if(event.target && event.target.closest && event.target.closest("button")) return;
+    openListing();
+  });
+  a.addEventListener("keydown", function(event){
+    if(event.target === a && (event.key === "Enter" || event.key === " ")){
+      event.preventDefault(); openListing();
+    }
   });
   var imgs = (l.listing_images || []).slice().sort(function(x, y){ return (y.is_primary - x.is_primary) || (x.display_order - y.display_order); });
   var img = el("img", "ph"); img.loading = "lazy"; img.decoding = "async"; img.width = 640; img.height = 426; img.alt = l.title; img.src = imgs.length ? imgs[0].url : PH; a.appendChild(img);
@@ -334,7 +341,10 @@ function card(l){
   if(l._d !== undefined){ b.appendChild(el("div", "meta", distText(l._d))); }
   var when = ago(l.created_at); if(when){ b.appendChild(el("div", "meta", when)); }
   if(sentIds[l.id]){ b.appendChild(el("div", "sentchip", "\u2713 Message sent")); }
-  b.appendChild(el("span", "card-cta", l.status === "approved" ? "Check Availability →" : "View Listing →"));
+  var availability = el("button", "card-cta", l.status === "approved" ? "Check Availability" : "View Listing");
+  availability.type = "button";
+  availability.addEventListener("click", function(event){ event.stopPropagation(); openListing(); });
+  b.appendChild(availability);
   a.appendChild(b); return a;
 }
 
