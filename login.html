@@ -177,7 +177,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <button type="button" id="cVerify">Verify &amp; Continue</button>
 </div>
 <button type="button" id="cResend">Send the email again</button>
-<button type="button" class="link" id="cBack">Back to log in</button>
+<button type="button" class="link" id="cBack">Back to options</button>
 </div>
 
 <form id="stForgot" class="hide" novalidate>
@@ -473,7 +473,6 @@ $("stSignup").onsubmit = async function(e){
   if(res.error){ say(friendly(res.error), "err"); return; }
   if(res.data.user && res.data.user.identities && res.data.user.identities.length === 0){
     openCheck("signup", email, false);
-    $("cText").textContent = "If a verification email was sent, enter its code below. If you already have an account, use Log in or Forgot password.";
     return;
   }
   if(res.data.session){ location.replace(NEXT); return; }
@@ -500,7 +499,7 @@ function openCheck(mode, email, notConfirmed){
   ];
   var ol = $("cSteps"); ol.textContent = "";
   steps.forEach(function(t){ var li = document.createElement("li"); li.textContent = t; ol.appendChild(li); });
-  $("cBack").classList.toggle("hide", signup && !notConfirmed);
+  $("cBack").classList.remove("hide");
   $("cCodeBox").classList.toggle("hide", !signup);
   $("cCode").value = "";
   $("cCode").disabled = false;
