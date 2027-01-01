@@ -24,25 +24,54 @@
   rhLoader.innerHTML='<img class="rh-loader-mark" src="/renterhere-mark.svg" width="62" height="62" alt="RenterHere"><span class="rh-loader-ring" aria-hidden="true"></span><span class="rh-loader-label">Getting everything ready…</span>';
   document.body.appendChild(rhLoader);
   var rhLoaderDone=false;
+  var rhLoaderRemovalTimer=null;
   function finishRhLoader(){
-    if(rhLoaderDone) return;
     rhLoaderDone=true;
     document.body.classList.remove("rh-loading");
     rhLoader.classList.add("rh-loader-hide");
-    window.setTimeout(function(){if(rhLoader.parentNode)rhLoader.parentNode.removeChild(rhLoader);},260);
+    if(rhLoaderRemovalTimer!==null) window.clearTimeout(rhLoaderRemovalTimer);
+    if(rhLoader.parentNode){
+      rhLoaderRemovalTimer=window.setTimeout(function(){
+        if(rhLoader.parentNode) rhLoader.parentNode.removeChild(rhLoader);
+        rhLoaderRemovalTimer=null;
+      },260);
+    }
   }
   if(document.readyState==="complete") window.setTimeout(finishRhLoader,0);
   else window.addEventListener("load",finishRhLoader,{once:true});
   window.setTimeout(finishRhLoader,15000);
+
+  /* Browser Back/Forward may restore this exact DOM from bfcache. Always clear
+     the old navigation overlay on pageshow, even when it was already finished. */
+  window.addEventListener("pageshow",function(){
+    finishRhLoader();
+  });
+
+  /* Same-document history navigation (for example listings filters) must also
+     never leave the global loader covering the restored page. */
+  window.addEventListener("popstate",function(){
+    finishRhLoader();
+  });
+
   document.addEventListener("click",function(ev){
     var a=ev.target&&ev.target.closest?ev.target.closest("a[href]"):null;
     if(!a||ev.defaultPrevented||ev.button!==0||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
     var u;try{u=new URL(a.href,location.href)}catch(e){return}
     if(u.origin!==location.origin||u.hash&&u.pathname===location.pathname&&u.search===location.search)return;
     if(a.href.indexOf("javascript:")===0)return;
+    var startUrl=location.href;
     document.body.classList.add("rh-loading");
+    rhLoaderDone=false;
     rhLoader.classList.remove("rh-loader-hide");
     if(!rhLoader.parentNode)document.body.appendChild(rhLoader);
+
+    /* A client-side handler may cancel the link after this capture listener.
+       If the URL did not change, remove the overlay instead of trapping the user. */
+    window.setTimeout(function(){
+      if(location.href===startUrl && document.visibilityState!=="hidden"){
+        finishRhLoader();
+      }
+    },1200);
   },true);
 
   /* One shared RenterHere site shell for every normal page. */
