@@ -356,6 +356,7 @@ function buildPay(d, onDone, role, savedPhone){
         status.textContent="Cashfree redirected the checkout. Return here after payment to verify the result.";
         return;
       }
+      busy=false;
       await verifyOrder(activeOrder);
       if(outcome && outcome.error && status.textContent.indexOf("still confirming")<0){
         await reportFailure("card-checkout",outcome.error.message||"Cashfree checkout reported a card error.",activeOrder);
