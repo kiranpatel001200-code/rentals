@@ -1,8 +1,7 @@
 /* randomUUID fallback for older iOS Safari (< 15.4) */
 if(window.crypto&&crypto.getRandomValues&&!crypto.randomUUID){crypto.randomUUID=function(){var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=[].map.call(b,function(x){return("0"+x.toString(16)).slice(-2)}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}}
-/* Contact Pass settings. Keep the price text in sync with the PASS_PRICE / PASS_DAYS secrets of the paypal-pass function.
-   Put your PayPal Client ID (it is public, it is safe here) in clientId. Leave it empty to keep payment switched off. */
-var PASS = { price: "$25.00", term: "one payment, valid for 7 months", clientId: "" };
+/* Contact Pass prices are supplied by the Cashfree server endpoint. */
+var PASS = { price: "$25.00", term: "one payment, valid for 7 months", environment: "sandbox" };
 
 function passEl(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
 function passDate(d){ return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }); }
@@ -18,12 +17,14 @@ function passStatusText(i){
   return "No active Contact Pass.";
 }
 async function passCall(body){
-  var r = await sb.functions.invoke("paypal-pass", { body: body });
+  body = Object.assign({ product: "pass" }, body || {});
+  var r = await sb.functions.invoke("cashfree-payments", { body: body });
   if(r.error){
     var m = "Something went wrong. Please try again.";
     try{ var j = await r.error.context.json(); if(j && j.error){ m = j.error; } }catch(e){}
     throw new Error(m);
   }
+  if(r.data && r.data.error) throw new Error(r.data.error);
   return r.data;
 }
 /* The payment box. A user who already has an active pass never sees a payment button,
@@ -33,7 +34,7 @@ function passBox(onDone){
   d.appendChild(passEl("p", "passfine", "Checking your Contact Pass..."));
   Promise.all([passInfo(), sb.auth.getSession()]).then(async function(r){
     var info = r[0], session = r[1].data.session; d.textContent = "";
-    var profileResult = session ? await sb.from("profiles").select("role").eq("id", session.user.id).maybeSingle() : null;
+    var profileResult = session ? await sb.from("profiles").select("role,phone").eq("id", session.user.id).maybeSingle() : null;
     var role = profileResult && profileResult.data ? profileResult.data.role : null;
     if(session && role === "landlord"){
       d.appendChild(passEl("p", "passfine", "The Contact Pass is for renter accounts. As a landlord, you get Listing Premium ($35 for 7 months) for each property. It unlocks the enquiries sent to that property."));
@@ -43,6 +44,32 @@ function passBox(onDone){
     if(session && role === "admin"){
       d.appendChild(passEl("p", "", "Admin accounts can review listing contacts without purchasing a renter pass."));
       return;
+    }
+    var returnParams = new URLSearchParams(location.search);
+    var returnedOrder = returnParams.get("cashfree_order_id");
+    if(returnedOrder && returnParams.get("cashfree_product") === "pass"){
+      d.appendChild(passEl("p","passfine","Verifying your Cashfree card payment..."));
+      try{
+        var returned = await passCall({action:"verify",order_id:returnedOrder});
+        if(returned && returned.ok){
+          history.replaceState(null,"",location.pathname);
+          d.textContent = "";
+          d.appendChild(passEl("p","passfine","Payment successful! Your Renter Premium Contact Pass is active until " + passDate(returned.expires_at) + "."));
+          if(window.renterHerePaymentToast) await window.renterHerePaymentToast("Payment successful","Your Renter Premium Contact Pass is active.");
+          if(onDone) onDone();
+          return;
+        }
+        if(returned && returned.pending){
+          d.textContent = "";
+          d.appendChild(passEl("p","passnote","Cashfree is still confirming this payment. Do not pay again. Refresh this page shortly to check the final status."));
+          return;
+        }
+        throw new Error("Cashfree has not confirmed this payment. Please contact support before trying again.");
+      }catch(returnError){
+        d.textContent = "";
+        d.appendChild(passEl("p","passnote",returnError.message || "We could not verify this payment yet. Please do not pay again."));
+        return;
+      }
     }
     if(info.active){
       var usageResult = await sb.rpc("my_contact_usage");
@@ -60,7 +87,6 @@ function passBox(onDone){
       var quote = await passCall({ action: "config" });
       if(quote && quote.price){ PASS.price = "$" + Number(quote.price).toFixed(2); }
       if(quote && quote.days){ PASS.term = Number(quote.days) === 210 ? "one payment, valid for 7 months" : "one payment, valid for " + Number(quote.days) + " days"; }
-      if(quote && quote.client_id){ PASS.clientId = quote.client_id; }
       if(quote && quote.environment){ PASS.environment = quote.environment; }
     }catch(e){
       d.appendChild(passEl("p", "passnote", e.message || "Could not load the Premium price. Please refresh and try again."));
@@ -69,10 +95,10 @@ function passBox(onDone){
       }catch(reportError){ console.warn("RenterHere config failure alert could not be queued:",reportError); }
       return;
     }
-    if(!quote || quote.ready!==true || !quote.client_id || quote.environment!=="live"){
-      d.appendChild(passEl("p","passnote","Live PayPal checkout is not ready. Please contact support@renterhere.com before trying again."));
+    if(!quote || quote.ready!==true || !quote.environment){
+      d.appendChild(passEl("p","passnote","Cashfree card checkout is not configured yet. Please contact support@renterhere.com."));
       try{
-        await passCall({action:"report-failure",attempt_id:crypto.randomUUID(),stage:"sdk-load",reason:"The payment config response was not ready for Live checkout."});
+        await passCall({action:"report-failure",attempt_id:crypto.randomUUID(),stage:"sdk-load",reason:"The Cashfree payment config is not ready."});
       }catch(reportError){ console.warn("RenterHere config readiness alert could not be queued:",reportError); }
       return;
     }
@@ -206,397 +232,142 @@ function passBillingAddressBlock(prefix){
   };
 }
 
-function buildPay(d, onDone, role){
+async function loadCashfreeSdk(){
+  if(window.Cashfree) return;
+  if(window.rhCashfreeSdkPromise) return window.rhCashfreeSdkPromise;
+  window.rhCashfreeSdkPromise = new Promise(function(resolve,reject){
+    var old=document.querySelector('script[data-rh-cashfree-sdk="1"]');
+    if(old) old.remove();
+    var script=document.createElement("script");
+    script.src="https://sdk.cashfree.com/js/v3/cashfree.js";
+    script.async=true;
+    script.dataset.rhCashfreeSdk="1";
+    script.onload=function(){ if(window.Cashfree) resolve(); else reject(new Error("Cashfree checkout could not be initialized.")); };
+    script.onerror=function(){ window.rhCashfreeSdkPromise=null; reject(new Error("Could not load Cashfree secure checkout. Check your connection and try again.")); };
+    document.head.appendChild(script);
+  });
+  return window.rhCashfreeSdkPromise;
+}
+
+function buildPay(d, onDone, role, savedPhone){
   ensurePassCheckoutStyles();
   var price = passEl("p", "pass-plan-price");
   price.appendChild(document.createTextNode(PASS.price + " USD "));
   price.appendChild(passEl("small", "", "/ 7 months"));
   d.appendChild(price);
-  d.appendChild(passEl("p", "pass-plan-intro", "One secure payment for " + PASS.term + ". No automatic renewal. Your Renter Premium access starts after PayPal confirms the payment."));
+  d.appendChild(passEl("p", "pass-plan-intro", "One secure Cashfree card payment for " + PASS.term + ". No automatic renewal. Your Renter Premium access starts after Cashfree confirms the payment."));
   var benefits = passEl("ul", "pass-plan-benefits");
   ["Unlock landlord phone numbers when provided","View landlord email and WhatsApp details when available","Get up to 3 distinct listing contact leads per pass period","Use the pass while searching across available rental listings","No automatic renewal — one-time payment"].forEach(function(item){ benefits.appendChild(passEl("li", "", item)); });
   d.appendChild(benefits);
   d.appendChild(passEl("p", "passfine", "Need more than 3 contact leads? Contact RenterHere about additional access."));
 
-  var continueButton = passEl("button", "main", "Get Verified");
-  continueButton.type = "button";
-  continueButton.style.cssText = "margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
-  d.appendChild(continueButton);
-  d.appendChild(passEl("p", "passfine", "Pay securely by Debit or Credit Card in the next popup."));
-  var modal = null, sdkPromise = null, paymentUiReady = false, paymentLoading = false;
-  var cardFields = null, paymentBusy = false, paid = false, errorShown = false, watchdog = null, billingAddressUi = null, activeOrderID = null;
-  var paymentAttemptId = null, paymentFailureReported = false;
+  var phoneLabel=passEl("label","","Mobile phone (include country code)");
+  phoneLabel.style.cssText="display:block;margin:14px 0 5px;font-weight:650";
+  var phone=passEl("input","pass-phone");
+  phone.type="tel";
+  phone.autocomplete="tel";
+  phone.inputMode="tel";
+  phone.placeholder="+1 555 123 4567";
+  phone.value=String(savedPhone||"");
+  phone.style.cssText="width:100%;min-height:44px;padding:10px 12px;border:1px solid #cbdcd7;border-radius:10px;font:inherit";
+  phoneLabel.appendChild(phone);
+  d.appendChild(phoneLabel);
+  d.appendChild(passEl("p","passfine","Card details are entered securely on Cashfree. RenterHere never receives or stores your card number or CVV."));
+  var pay=passEl("button","main","Get Verified · Pay "+PASS.price+" USD");
+  pay.type="button";
+  pay.style.cssText="margin-top:14px;min-height:48px;padding:12px 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700";
+  d.appendChild(pay);
+  var status=passEl("p","passfine","");
+  status.setAttribute("role","status");
+  status.setAttribute("aria-live","polite");
+  d.appendChild(status);
+  var checkButton=null;
+  var busy=false;
+  var activeOrder=null;
+  var attemptId=null;
 
-  async function reportPaymentFailure(stage, reason, orderID){
-    if(paymentFailureReported) return;
-    if(!paymentAttemptId) paymentAttemptId=crypto.randomUUID();
-    paymentFailureReported=true;
+  async function reportFailure(stage,reason,orderID){
     try{
-      var result=await passCall({action:"report-failure",attempt_id:paymentAttemptId,orderID:orderID||null,stage:stage,reason:String(reason||"Payment did not complete.").slice(0,450)});
-      if(!result || result.emailed!==true) console.warn("RenterHere payment alert was not accepted by Resend:",result);
-      return result;
-    }catch(error){
-      paymentFailureReported=false;
-      console.warn("RenterHere payment alert could not be queued:",error);
-      return null;
-    }
+      return await passCall({action:"report-failure",attempt_id:attemptId||crypto.randomUUID(),
+        order_id:orderID||null,stage:stage,reason:String(reason||"Cashfree checkout did not complete.").slice(0,450)});
+    }catch(error){ console.warn("RenterHere Cashfree payment alert could not be queued:",error); return null; }
   }
-  function note(message, kind){
-    var el = modal && modal.querySelector("#renterPassCheckoutMessage");
-    if(el){ el.textContent = message || ""; el.className = "note" + (kind ? " " + kind : ""); }
+  function showPending(orderID){
+    status.textContent="Cashfree is still confirming this payment. Do not pay again. Check the status again shortly.";
+    pay.disabled=false;
+    pay.textContent="Check payment status";
+    pay.onclick=function(){ verifyOrder(orderID); };
   }
-  function setPayState(state){
-    var b = modal && modal._payButton; if(!b) return;
-    b.classList.remove("is-loading","is-paid");
-    b.setAttribute("aria-busy", state === "loading" ? "true" : "false");
-    if(state === "loading"){ b.disabled = true; b.classList.add("is-loading"); b.textContent = "Processing payment..."; }
-    else if(state === "paid"){ b.disabled = true; b.classList.add("is-paid"); b.textContent = "\u2713 Payment successful"; }
-    else if(state === "ready"){ b.disabled = false; b.textContent = "Get Verified"; }
-    else { b.disabled = true; b.textContent = "Get Verified"; }
-  }
-  function clearWatchdog(){ if(watchdog){ clearTimeout(watchdog); watchdog = null; } }
-  function startWatchdog(){
-    clearWatchdog();
-    watchdog = setTimeout(function(){
-      watchdog = null; paymentBusy = false; errorShown = true; setPayState("ready");
-      note("PayPal is taking longer than usual. Do not submit another payment until the final status is checked. If you were charged but Premium is not active, contact support@renterhere.com.","err");
-      reportPaymentFailure("capture","Checkout confirmation timed out in the browser; the final PayPal payment status needs review.",activeOrderID);
-    }, 180000);
-  }
-  function closeModal(){
-    if(!modal) return;
-    clearWatchdog();
-    if(!paid){ paymentBusy = false; if(paymentUiReady && cardFields) setPayState("ready"); }
-    modal.classList.add("hide");
-    document.body.style.overflow = modal.dataset.previousOverflow || "";
-  }
-  function createModal(){
-    if(modal) return modal;
-    modal = passEl("div", "rh-checkout-overlay hide");
-    modal.id = "renterPassCheckoutModal";
-    modal.setAttribute("role","dialog");
-    modal.setAttribute("aria-modal","true");
-    modal.setAttribute("aria-labelledby","renterPassCheckoutTitle");
-    var dialog = passEl("div","rh-checkout-dialog");
-    var head = passEl("div","rh-checkout-head");
-    var heading = passEl("div","");
-    heading.appendChild(passEl("span","rh-checkout-kicker","RENTERHERE SECURE CHECKOUT"));
-    var title = passEl("h2","", "Complete your Renter Premium purchase");
-    title.id = "renterPassCheckoutTitle";
-    heading.appendChild(title);
-    var close = passEl("button","rh-checkout-close","×");
-    close.type = "button"; close.setAttribute("aria-label","Close checkout");
-    close.onclick = closeModal;
-    head.appendChild(heading); head.appendChild(close); dialog.appendChild(head);
-
-    var total = passEl("div","rh-checkout-total");
-    var totalText = passEl("div","");
-    totalText.appendChild(passEl("b","","Renter Premium"));
-    totalText.appendChild(passEl("span","","One-time payment · " + PASS.term + " · No automatic renewal"));
-    total.appendChild(totalText);
-    var amount = passEl("strong", "", PASS.price + " ");
-    amount.appendChild(passEl("small","","USD"));
-    total.appendChild(amount); dialog.appendChild(total);
-    dialog.appendChild(passEl("p","rh-checkout-safe","🔒 Card details are entered into secure PayPal-hosted fields. RenterHere does not receive or store your card number or CVV."));
-
-    var terms = passEl("p","pass-consent-copy");
-    terms.style.cssText = "margin:8px 0;padding:10px 12px;border:1px solid #d6e8e3;border-radius:10px;background:#f4faf8;color:#526966;font-size:13px;line-height:1.45";
-    terms.appendChild(document.createTextNode("By continuing with payment, you agree to the "));
-    var link=passEl("a","","Terms of Service"); link.href="terms.html"; link.target="_blank"; link.rel="noopener";
-    terms.appendChild(link);
-    terms.appendChild(document.createTextNode(". This is a one-time payment with no automatic renewal."));
-    dialog.appendChild(terms);
-
-    var loading=passEl("div","rh-checkout-loading hide");
-    loading.id="renterPassCheckoutLoading";
-    loading.setAttribute("role","status");
-    loading.setAttribute("aria-live","polite");
-    loading.setAttribute("aria-busy","true");
-    loading.appendChild(passEl("span","rh-checkout-spinner"));
-    var loadingCopy=passEl("span","");
-    loadingCopy.appendChild(passEl("strong","","Loading secure and safe checkout…"));
-    loadingCopy.appendChild(passEl("small","","PayPal is securely preparing your card payment options. Please wait."));
-    loading.appendChild(loadingCopy);
-    dialog.appendChild(loading);
-
-    var card=passEl("section","rh-card-panel");
-    card.appendChild(passEl("h3","","Pay with Debit or Credit Card"));
-    var advancedFields=passEl("div","hide");
-    advancedFields.id="renterPassAdvancedCardFields";
-    var nameLabel=passEl("label","","Cardholder name");
-    advancedFields.appendChild(nameLabel);
-    var nameSlot=passEl("div","rh-card-field"); nameSlot.id="renterPassCardNameField"; advancedFields.appendChild(nameSlot);
-
-    var numberLabel=passEl("label","","Card number");
-    advancedFields.appendChild(numberLabel);
-    var numberSlot=passEl("div","rh-card-field"); numberSlot.id="renterPassCardNumberField"; advancedFields.appendChild(numberSlot);
-
-    var grid=passEl("div","rh-card-grid");
-    var expiryWrap=passEl("div","");
-    expiryWrap.appendChild(passEl("label","","Expiry date"));
-    var expirySlot=passEl("div","rh-card-field"); expirySlot.id="renterPassCardExpiryField"; expiryWrap.appendChild(expirySlot);
-    var cvvWrap=passEl("div","");
-    cvvWrap.appendChild(passEl("label","","Security code (CVV)"));
-    var cvvSlot=passEl("div","rh-card-field"); cvvSlot.id="renterPassCardCvvField"; cvvWrap.appendChild(cvvSlot);
-    grid.appendChild(expiryWrap); grid.appendChild(cvvWrap); advancedFields.appendChild(grid);
-
-    card.appendChild(advancedFields);
-
-    billingAddressUi=passBillingAddressBlock("renterPassBillingAddress");
-    card.appendChild(billingAddressUi.element);
-
-    var standardFields=passEl("div","hide");
-    standardFields.id="renterPassStandardCardFields";
-    var standardSlot=passEl("div","rh-standard-card-slot");
-    standardSlot.id="renterPassStandardCardButton";
-    var renterCardFundingSlot=passEl("div","rh-standard-card-source");
-    renterCardFundingSlot.id="renterPassCardFundingButton";
-    var renterWalletFundingSlot=passEl("div","rh-standard-card-source");
-    renterWalletFundingSlot.id="renterPassWalletFundingButton";
-    standardSlot.appendChild(renterCardFundingSlot);
-    standardSlot.appendChild(renterWalletFundingSlot);
-    standardFields.appendChild(standardSlot);
-    card.appendChild(standardFields);
-
-    var payButton=passEl("button","rh-card-pay","Get Verified");
-    payButton.type="button"; payButton.disabled=true; payButton.id="renterPassCardPay";
-    payButton.onclick=submitCardPayment;
-    card.appendChild(payButton);
-
-    dialog.appendChild(card);
-    var message=passEl("p","note","");
-    message.id="renterPassCheckoutMessage";
-    message.setAttribute("role","status");
-    message.setAttribute("aria-live","polite");
-    dialog.appendChild(message);
-    dialog.appendChild(passEl("p","rh-checkout-foot","No automatic renewal. Your pass activates after PayPal confirms the payment."));
-    modal.appendChild(dialog);
-    modal.addEventListener("click",function(event){if(event.target===modal) closeModal();});
-    document.addEventListener("keydown",function(event){if(event.key==="Escape" && !modal.classList.contains("hide")) closeModal();});
-    document.body.appendChild(modal);
-    modal._payButton=payButton;
-    modal._billingAddressReader=billingAddressUi.read;
-    return modal;
-  }
-  async function loadSdk(config){
-    if(sdkPromise) return sdkPromise;
-    if(window.paypal && typeof window.paypal.Buttons==="function"){
-      sdkPromise=Promise.resolve(); return sdkPromise;
-    }
-    sdkPromise=new Promise(function(resolve,reject){
-      var staleScript=document.querySelector('script[data-rh-renter-paypal="1"]');
-      // A script that previously timed out or errored will not fire its old load/error event again.
-      // Remove it so a buyer retry starts a fresh PayPal SDK request.
-      if(staleScript) staleScript.remove();
-
-      var script=document.createElement("script");
-      var settled=false, timeoutId;
-      function finish(error){
-        if(settled) return;
-        settled=true;
-        if(timeoutId) clearTimeout(timeoutId);
-        if(error){
-          script.remove();
-          sdkPromise=null;
-          reject(error);
-        }else if(window.paypal && typeof window.paypal.Buttons==="function"){
-          resolve();
-        }else{
-          script.remove();
-          sdkPromise=null;
-          reject(new Error("PayPal checkout could not be loaded. Please retry."));
-        }
-      }
-      script.dataset.rhRenterPaypal="1";
-      script.dataset.rhComponents="buttons-funding-eligibility";
-      var params="client-id="+encodeURIComponent(config.client_id)+"&components=buttons,funding-eligibility&currency=USD&intent=capture&locale=en_US";
-      // Live checkout must not send the Sandbox-only buyer-country parameter.
-      script.src="https://www.paypal.com/sdk/js?"+params;
-      script.async=true;
-      script.onload=function(){ finish(); };
-      script.onerror=function(){ finish(new Error("PayPal's secure card checkout could not be reached. Check your connection and try again.")); };
-      document.head.appendChild(script);
-      timeoutId=setTimeout(function(){
-        finish(new Error("PayPal is taking too long to respond. Check your connection and try again."));
-      },20000);
-    });
-    return sdkPromise;
-  }
-  async function createOrder(){
-    paymentAttemptId=crypto.randomUUID();
-    paymentFailureReported=false;
-    note("Preparing your secure card payment...");
+  async function verifyOrder(orderID){
+    if(busy) return;
+    busy=true;
+    pay.disabled=true;
+    pay.textContent="Verifying payment...";
+    status.textContent="Checking the final Cashfree payment status. Please do not close this page.";
     try{
-      var result=await passCall({action:"create",attempt_id:paymentAttemptId});
-      if(!result || !result.id) throw new Error("Could not create the PayPal order.");
-      activeOrderID=result.id;
-      note("");
-      return result.id;
+      var result=await passCall({action:"verify",order_id:orderID});
+      if(result && result.ok){
+        status.textContent="Payment successful! Your Renter Premium Contact Pass is active until "+passDate(result.expires_at)+".";
+        pay.textContent="✓ Payment successful";
+        pay.disabled=true;
+        if(window.renterHerePaymentToast) await window.renterHerePaymentToast("Payment successful","Your Renter Premium Contact Pass is active until "+passDate(result.expires_at)+".");
+        if(onDone) onDone();
+        return;
+      }
+      if(result && result.pending){ showPending(orderID); return; }
+      throw new Error(result && result.error ? result.error : "Cashfree has not confirmed this payment.");
     }catch(error){
-      clearWatchdog(); paymentBusy=false; errorShown=true; setPayState(cardFields ? "ready" : "off");
-      note(error.message || "Could not start the payment. Please try again.","err");
-      await reportPaymentFailure("create",error.message);
-      throw error;
-    }
-  }
-  async function capture(data, actions){
-    var orderID=data && data.orderID;
-    if(orderID) activeOrderID=orderID;
-    try{
-      if(!orderID) throw new Error("PayPal did not return a payment order ID.");
-      clearWatchdog(); setPayState("loading");
-      note("Verifying your payment and activating Renter Premium...");
-      var result=await passCall({action:"capture",orderID:orderID,attempt_id:paymentAttemptId});
-      if(result && result.restart===true){
-        clearWatchdog(); paymentBusy=false; errorShown=true; setPayState("ready");
-        note(result.error||"PayPal could not approve this card. Please choose another payment method.","err");
-        if(result.alerted===true) paymentFailureReported=true;
-        else await reportPaymentFailure("capture",result.error||"PayPal declined the selected card.",orderID);
-        if(actions && typeof actions.restart==="function") return actions.restart();
-        return null;
-      }
-      if(result && result.pending===true){
-        clearWatchdog(); paymentBusy=false; errorShown=true; setPayState("off");
-        note(result.error||"PayPal is still processing this payment. Do not submit another payment. Contact support if this continues.","err");
-        await reportPaymentFailure("capture",result.error||"Payment pending confirmation.",orderID);
-        return null;
-      }
-      if(result && result.requires_action===true) throw new Error(result.error||"Your bank requires an additional security check. Complete the PayPal verification, then try again.");
-      if(!result || result.ok!==true) throw new Error(result && result.error ? result.error : "Payment verification is still pending. Please contact support.");
-      var expiry=result.expires_at ? " until " + passDate(result.expires_at) : "";
-      paid = true; paymentBusy = false; paymentAttemptId=null; activeOrderID=null;
-      setPayState("paid");
-      note("Payment successful! Your Renter Premium is active" + expiry + ".","ok");
-      if(window.renterHerePaymentToast){
-        await window.renterHerePaymentToast("Payment successful","Your Renter Premium is active" + expiry + ".");
-      }
-      closeModal();
-      if(onDone) onDone();
-      return result;
-    }catch(error){
-      clearWatchdog(); paymentBusy=false; errorShown=true;
-      setPayState(cardFields ? "ready" : "off");
-      note(error.message || "Your payment could not be confirmed. Please try again.","err");
-      await reportPaymentFailure("capture",error.message,orderID);
-      throw error;
-    }
-  }
-  async function initialise(){
-    if(paymentUiReady || paymentLoading) return;
-    paymentLoading=true;
-    var checkoutLoader=modal && modal.querySelector("#renterPassCheckoutLoading");
-    if(checkoutLoader) checkoutLoader.classList.remove("hide");
-    note("Loading secure and safe checkout...");
-    try{
-      if(!PASS.clientId || PASS.environment!=="live") {
-        throw new Error("Live PayPal checkout is not ready for this account yet. Please contact support@renterhere.com.");
-      }
-      await loadSdk({client_id:PASS.clientId,environment:"live"});
-
-      cardFields=null;
-      /* Let PayPal select all funding methods eligible for this renter.
-         Forcing CARD alone can fail for India-based merchants/buyers. */
-      var checkoutCallbacks={
-        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"},
-        createOrder:createOrder,
-        onApprove:capture,
-        onCancel:async function(data){
-          var cancelledOrderID=(data&&data.orderID)||activeOrderID;
-          paymentBusy=false; note("Payment canceled. You can try again.");
-          // A PayPal guest-card iframe may fail to add a card without firing onError.
-          // Record the checkout exit as an incomplete attempt, not as a confirmed card decline.
-          await reportPaymentFailure(
-            "paypal-checkout",
-            "Buyer closed the PayPal checkout before a completed payment was confirmed. Check the final PayPal order status before any retry.",
-            cancelledOrderID
-          );
-          activeOrderID=null;
-        },
-        onError:async function(error){
-          console.error("Renter Premium PayPal checkout error:",error);
-          paymentBusy=false;
-          if(!errorShown) note("PayPal could not complete this payment. Please check your PayPal account or choose another available payment method.","err");
-          await reportPaymentFailure("paypal-checkout",error&&error.message?error.message:"PayPal reported a checkout error.",activeOrderID);
-          activeOrderID=null;
-          errorShown=false;
-        }
-      };
-      var cardAvailable=false, walletAvailable=false, renderErrors=[];
-      var cardButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
-        fundingSource:window.paypal.FUNDING.CARD,
-        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"black"}
-      }));
-      if(cardButtons && cardButtons.isEligible()){
-        try{
-          await cardButtons.render("#renterPassCardFundingButton");
-          cardAvailable=true;
-        }catch(cardRenderError){
-          renderErrors.push("Card: "+String(cardRenderError&&cardRenderError.message||cardRenderError));
-          console.warn("Renter Premium standalone card button could not render:",cardRenderError);
-        }
-      }
-      var walletButtons=window.paypal.Buttons(Object.assign({},checkoutCallbacks,{
-        fundingSource:window.paypal.FUNDING.PAYPAL,
-        style:{layout:"vertical",shape:"rect",height:48,label:"pay",color:"gold"}
-      }));
-      if(walletButtons && walletButtons.isEligible()){
-        try{
-          await walletButtons.render("#renterPassWalletFundingButton");
-          walletAvailable=true;
-        }catch(walletRenderError){
-          renderErrors.push("PayPal Wallet: "+String(walletRenderError&&walletRenderError.message||walletRenderError));
-          console.warn("Renter Premium PayPal Wallet button could not render:",walletRenderError);
-        }
-      }
-      if(!cardAvailable && !walletAvailable){
-        await reportPaymentFailure("eligibility","Neither standalone PayPal Card nor PayPal Wallet is eligible or renderable. "+renderErrors.join(" | "));
-        paymentAttemptId=null;
-        throw new Error("PayPal does not currently offer card or wallet checkout for this buyer and merchant. Please contact support@renterhere.com.");
-      }
-      modal.querySelector("#renterPassStandardCardFields").classList.remove("hide");
-      modal.querySelector("#renterPassAdvancedCardFields").classList.add("hide");
-      modal._payButton.classList.add("hide");
-      paymentUiReady=true;
-      var availabilityMessage=cardAvailable && walletAvailable
-        ? "Choose Debit/Credit Card for direct card checkout, or PayPal to pay with your wallet."
-        : (cardAvailable ? "Direct Debit/Credit Card checkout is available for this buyer." : "Card checkout is not eligible here. You can still pay with your PayPal account.");
-      note(availabilityMessage + (renderErrors.length ? " Some payment methods could not be displayed." : ""));
-    }catch(error){
-      console.error("Renter Premium card checkout initialization:",error);
-      note(error.message || "Could not load secure card checkout. Please try again.","err");
-      await reportPaymentFailure("sdk-load",error.message);
-      paymentAttemptId=null;
+      status.textContent=error.message||"Payment status could not be verified. Do not pay again until you check the order.";
+      pay.disabled=false;
+      pay.textContent="Check payment status";
+      pay.onclick=function(){ verifyOrder(orderID); };
     }finally{
-      if(checkoutLoader) checkoutLoader.classList.add("hide");
-      paymentLoading=false;
+      busy=false;
     }
   }
-  continueButton.onclick=function(){
-    createModal();
-    modal.dataset.previousOverflow=document.body.style.overflow || "";
-    modal.classList.remove("hide");
-    document.body.style.overflow="hidden";
-    if(!paymentUiReady) initialise();
-    modal.querySelector(".rh-checkout-close").focus();
-  };
-  async function submitCardPayment(){
-    var payButton=modal && modal._payButton;
-    if(!payButton || !paymentUiReady || paymentBusy || paid) return;
-    if(!cardFields){ note("The secure card form is not ready yet. Please refresh and try again.","err"); return; }
-    var billingAddress=null;
-    try{ billingAddress=modal._billingAddressReader ? modal._billingAddressReader() : null; }
-    catch(error){ note(error.message || "Please check the billing address or leave it empty.","err"); return; }
-    paymentBusy=true; errorShown=false;
-    setPayState("loading");
-    note("Submitting your card payment securely...");
-    startWatchdog();
+  pay.onclick=async function(){
+    if(busy) return;
+    var phoneValue=phone.value.trim();
+    if(phoneValue.replace(/[^\d]/g,"").length<8){
+      status.textContent="Enter a valid phone number with country code.";
+      phone.focus();
+      return;
+    }
+    busy=true;
+    pay.disabled=true;
+    pay.textContent="Preparing secure checkout...";
+    status.textContent="Creating your secure Cashfree card order...";
+    attemptId=crypto.randomUUID();
     try{
-      await cardFields.submit(billingAddress?{billingAddress:billingAddress}:{});
+      var order=await passCall({action:"create",attempt_id:attemptId,phone:phoneValue});
+      if(order && order.ok && order.already_paid){
+        await verifyOrder(order.order_id);
+        return;
+      }
+      if(!order || !order.payment_session_id || !order.order_id) throw new Error("Cashfree did not return a valid payment session.");
+      activeOrder=order.order_id;
+      await loadCashfreeSdk();
+      var cashfree=window.Cashfree({mode:PASS.environment==="production"?"production":"sandbox"});
+      pay.textContent="Complete card payment...";
+      status.textContent="Cashfree secure checkout is opening. Follow the card verification steps.";
+      var outcome=await cashfree.checkout({paymentSessionId:order.payment_session_id,redirectTarget:"_modal"});
+      if(outcome && outcome.redirect){
+        status.textContent="Cashfree redirected the checkout. Return here after payment to verify the result.";
+        return;
+      }
+      await verifyOrder(activeOrder);
+      if(outcome && outcome.error && status.textContent.indexOf("still confirming")<0){
+        await reportFailure("card-checkout",outcome.error.message||"Cashfree checkout reported a card error.",activeOrder);
+      }
     }catch(error){
-      console.error("Renter Premium card submission:",error);
-      clearWatchdog(); paymentBusy=false; setPayState("ready");
-      note("Please check your card details and try again.","err");
-      await reportPaymentFailure("card-checkout",error&&error.message?error.message:"Card form submission failed.",activeOrderID);
+      status.textContent=error.message||"Cashfree could not complete checkout. Please try again.";
+      pay.disabled=false;
+      pay.textContent="Get Verified · Pay "+PASS.price+" USD";
+      if(activeOrder) await reportFailure("card-checkout",error.message,activeOrder);
+      else await reportFailure("create",error.message,null);
+    }finally{
+      busy=false;
+      if(!pay.disabled && pay.textContent==="Preparing secure checkout...") pay.textContent="Get Verified · Pay "+PASS.price+" USD";
     }
-  }
+  };
 }
