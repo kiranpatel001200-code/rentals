@@ -148,7 +148,7 @@ function imageForListing(listing) {
 
 
 const CITY_PAGE_TEMPLATE_SOURCE =
-  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20261231a";
+  "https://raw.githubusercontent.com/kiranpatel001200-code/rentals/main/city-rental-page-template.html?v=20270101local-guides";
 
 // City markets selected from U.S. Census Bureau Vintage 2025 incorporated-place population estimates (July 1, 2025).
 // Three earlier city routes are retained as legacy pages; only the ranked top 50 appear in city navigation.
@@ -321,6 +321,18 @@ function renderCityRentalPage(template, city, kind, pathname) {
       '><span class="rh-city-icon">' + icon + '</span><span><b>' + cityName +
       '</b><small>' + escapeHtml(category) + '</small></span><span class="rh-arrow">→</span></a>';
   }).join("");
+  const localGuidePaths = {
+    "chicago-il": "/chicago-room-rental-guide",
+    "los-angeles-ca": "/los-angeles-room-rental-guide",
+    "san-francisco-ca": "/san-francisco-room-rental-guide",
+    "dallas-tx": "/dallas-room-rental-guide"
+  };
+  const localGuidePath = localGuidePaths[city.slug];
+  const localGuideLink = localGuidePath
+    ? '<li><a href="' + localGuidePath + '">' +
+      escapeHtml(city.city + " rental guide: neighborhoods, commute and renter checks") +
+      '</a></li>'
+    : "";
   const checklistHtml = checklist.map(item => "<li>" + escapeHtml(item) + "</li>").join("");
   const structuredData = {
     "@context": "https://schema.org",
@@ -388,6 +400,7 @@ function renderCityRentalPage(template, city, kind, pathname) {
     CHECKLIST: checklistHtml,
     MORE_CITIES_TITLE: isRoom ? "More rooms for rent by city" : "More houses for rent by city",
     CITY_LINKS: cityLinksHtml,
+    LOCAL_GUIDE_LINK: localGuideLink,
     FAQ_HTML: faqHtml,
     CROSS_TITLE: escapeHtml(crossTitle),
     CROSS_COPY: escapeHtml(crossCopy),
