@@ -341,14 +341,14 @@
   }
 
   document.addEventListener("click", function(event){
-    var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
-    if(!link) return;
-    var path = (link.getAttribute("href") || "").split("?")[0];
-    if(path === "/create-listing" || path === "create-listing.html"){
-      trackConversion("landlord_cta_click");
-    }else if(link.classList.contains("rh-listing-card")){
-      trackConversion("featured_listing_click");
+    var target = event.target;
+    var link = target && target.closest ? target.closest("a[href]") : null;
+    var listingCard = target && target.closest ? target.closest(".rh-listing-card") : null;
+    if(link){
+      var path = (link.getAttribute("href") || "").split("?")[0];
+      if(path === "/create-listing" || path === "create-listing.html") trackConversion("landlord_cta_click");
     }
+    if(listingCard) trackConversion("featured_listing_click");
   });
 
   function renderRows(rows, imageRows){
