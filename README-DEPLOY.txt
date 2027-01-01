@@ -1,5 +1,5 @@
 RENTERHERE — CURRENT DEPLOYMENT NOTES
-Last checked: December 12, 2026
+Last checked: January 1, 2027
 
 LIVE SITE AND SOURCE
 - Current published site: https://kiranpatel001200-code.github.io/rentals/
@@ -13,25 +13,27 @@ SUPABASE PROJECT
 - Production migrations through 20261212080414 are applied.
 - Keep SUPABASE_SERVICE_ROLE_KEY and all secret keys out of browser files, GitHub and public documentation. The website uses only the public publishable key.
 
-PAYPAL CONFIGURATION
-- Supabase > Edge Functions > Secrets:
-    PAYPAL_ENV                 (sandbox or live; controls the checkout environment)
-    PAYPAL_SANDBOX_CLIENT_ID   (optional while legacy Sandbox credentials are kept)
-    PAYPAL_SANDBOX_SECRET      (optional while legacy Sandbox credentials are kept)
-    PAYPAL_LIVE_CLIENT_ID      (required before selecting live)
-    PAYPAL_LIVE_SECRET         (required before selecting live)
-    PAYPAL_CLIENT_ID           (legacy Sandbox fallback; do not replace with Live)
-    PAYPAL_SECRET              (legacy Sandbox fallback; do not replace with Live)
-    PASS_PRICE_RENTER          (optional; Renter Premium defaults to USD 25.00)
-    LISTING_PREMIUM_PRICE      (optional; Listing Premium defaults to USD 35.00)
-- Keep the existing PAYPAL_CLIENT_ID and PAYPAL_SECRET unchanged: while PAYPAL_ENV=sandbox they continue to power the current Sandbox checkout. The functions prefer PAYPAL_SANDBOX_CLIENT_ID / PAYPAL_SANDBOX_SECRET when supplied, otherwise use the legacy pair.
-- Live mode uses only PAYPAL_LIVE_CLIENT_ID / PAYPAL_LIVE_SECRET. It deliberately does not fall back to the legacy pair, so a missing Live credential cannot accidentally send a real checkout with Sandbox credentials.
-- To test, set PAYPAL_ENV=sandbox. To process real transactions, add both Live secrets and then set PAYPAL_ENV=live. Only one mode is active on the public checkout at a time; switch back to sandbox any time to run test transactions again.
-- Payment records already store paypal_environment (sandbox/live), and the Admin payment view displays it. No database migration is needed for the dual-environment change. Legacy account-wide payment refunds use the environment stored on the original payment record.
-- Renter Premium / Contact Pass: USD 25.00 for 210 days (7 months), one-time payment, no automatic renewal. It is purchasable only while the account is in Renter mode. It unlocks contact details for up to 3 distinct approved rental listings during the pass period.
-- Listing Premium: USD 35.00 per listing for 210 days (7 months), one-time payment, no automatic renewal. Basic listings remain live and searchable without it. Active Listing Premium is required to edit that listing and to read/reply to enquiries for that listing; it also enables eligible featured visibility.
-- The renter checkout gets its PayPal Client ID and environment from the paypal-pass Edge Function. Do not put a PayPal Client ID in pass.js and never put a PayPal Secret in browser code.
-- paypal-landlord-premium is a retired account-wide annual checkout. It remains deployed for admin handling of historic payment records/refunds; do not use it for new purchases. New landlord purchases are per-listing through paypal-listing-premium.
+CASHFREE PAYMENT CONFIGURATION
+- New renter and landlord purchases use the Cashfree hosted debit/credit card checkout through the Supabase Edge Function `cashfree-payments`.
+- Supabase > Edge Functions > Secrets (Project ref: abppfpgazlngdhrejrog):
+    CASHFREE_CLIENT_ID                 (Cashfree Production/Sandbox App ID)
+    CASHFREE_CLIENT_SECRET             (Cashfree Production/Sandbox Secret Key)
+    CASHFREE_ENV                       (sandbox for tests; production for live charges)
+    CASHFREE_API_VERSION               (2025-01-01; optional, this is the code default)
+    APP_BASE_URL                       (https://renterhere.com; optional)
+    CASHFREE_PASS_PRICE_USD            (optional; defaults to 25.00)
+    CASHFREE_LISTING_PREMIUM_PRICE_USD (optional; defaults to 35.00)
+- Never put Cashfree App ID/Secret Key in website JavaScript, GitHub, email, screenshots or public files. Add them only to Supabase Edge Function Secrets. Do not paste Secret Keys into ChatGPT.
+- Start with Cashfree Sandbox App ID and Secret Key, set CASHFREE_ENV=sandbox, and test with separate renter and landlord accounts. Switch to production credentials and CASHFREE_ENV=production only after the Cashfree merchant account has been approved for the required card modes and currency.
+- Renter Contact Pass remains USD 25 for 7 months, one-time and no automatic renewal. Listing Premium remains USD 35 per listing for 7 months, one-time and no automatic renewal. The backend fixes these amounts and checks the final Cashfree order/payment status before activation.
+- The checkout creates Cashfree orders server-side, restricts the order to credit/debit cards, verifies amount/currency and card payment status, and activates Premium only after Cashfree confirms a successful paid order.
+- Once the Supabase Cashfree secrets are saved, register the Payment Gateway webhooks in Cashfree for API version 2025-01-01:
+    https://abppfpgazlngdhrejrog.supabase.co/functions/v1/cashfree-payments?mode=webhook
+  Subscribe to SUCCESS_PAYMENT, FAILED_PAYMENT and USER_DROPPED_PAYMENT. The webhook verifies Cashfree's HMAC signature using the raw request body and the CASHFREE_CLIENT_SECRET.
+- Cashfree account/domain whitelisting for renterhere.com was approved during the January 1, 2027 setup. International card acceptance and USD/foreign-currency processing still require explicit activation/approval from Cashfree. Do not assume an Indian domestic-card approval also enables US-issued cards.
+- The site Admin > Payments view shows new Cashfree purchases alongside historical PayPal transactions. The existing PayPal webhook/admin path is retained only to reconcile old payments and refunds; do not use the legacy PayPal checkout functions for new purchases.
+- Keep the existing Resend credentials and payment email setup unchanged. Cashfree success/failure notifications use the existing RESEND_API_KEY / RESEND_FROM configuration.
+
 
 EMAIL AND RESEND
 - Supabase > Edge Functions > Secrets:
@@ -50,7 +52,7 @@ AUTHENTICATION
 
 ADMIN AND TESTING
 - Use the website Admin page to manage users, review reports, inspect payments and grant test access.
-- Admin > Listings supports a free Listing Premium grant per listing for 1–210 days. This does not create a PayPal payment record. Remove the grant after testing.
+- Admin > Listings supports a free Listing Premium grant per listing for 1–210 days. This does not create a payment record. Remove the grant after testing.
 - Admin > Users includes account-level Contact Pass testing controls. A Contact Pass is usable in Renter mode; Listing Premium is separate and is managed per listing.
 - The old README instructions about a global premium_grants email row granting universal Premium are obsolete. Use the current Admin UI and its specific grant controls instead.
 - Block or unblock users through Admin > Users. Do not run the old block-list-migration.sql instruction; that file is not part of the current repository.
@@ -64,7 +66,7 @@ BACKUPS
 IMPORTANT PRODUCTION CHECKS
 - Verify Resend DNS before treating instant message emails as working.
 - Run a real renter + landlord test with two separate accounts to verify inquiry creation, landlord Premium locking, replies, unread counts and email notifications.
-- Use PayPal Sandbox cards/orders first. Do not create a live capture just to test the UI.
+- Use Cashfree Sandbox cards/orders first. Do not create a live capture just to test the UI.
 - OTP, Google sign-in, photo uploads, payment capture and expiry should be checked in a real browser session after any related changes.
 
 SOCIAL SHARING AND LISTING PREVIEWS
