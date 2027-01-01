@@ -123,6 +123,14 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <button type="submit" id="eBtn">Continue</button>
 </form>
 
+<div id="stChoice" class="hide">
+<h2>Continue to RenterHere</h2>
+<p class="sub">Choose how you would like to continue with this email address.</p>
+<button type="button" id="choiceLogin">Log in with email</button>
+<button type="button" id="choiceSignup">Create an account</button>
+<button type="button" class="link" id="choiceBack">Use a different email</button>
+</div>
+
 <form id="stLogin" class="hide" novalidate>
 <h2>Welcome back</h2>
 <label for="lEmail">Email</label>
@@ -237,7 +245,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 var SITE = new URL("./", location.href).href;
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
-var STEPS = ["stEmail","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
+var STEPS = ["stEmail","stChoice","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
 var PAGES = ["index.html","listings.html","create-listing.html","account.html","reviews.html","my-listings.html","messages.html","admin.html"];
 function pageFrom(v){
   v = (v || "").split("#")[0].split("?")[0].split("/").pop();
@@ -254,7 +262,7 @@ var verifyInFlight = false;
 
 function show(step){
   STEPS.forEach(function(s){ $(s).classList.toggle("hide", s !== step); });
-  $("googleAuth").classList.toggle("hide", step !== "stEmail");
+  $("googleAuth").classList.toggle("hide", step !== "stEmail" && step !== "stChoice");
   say("");
 }
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
@@ -335,32 +343,15 @@ async function showSession(){
   }
 }
 
-/* Email first: ask who they are, then show only the form that fits (log in, sign up, Google, or verify). */
+/* Keep email routing private: never ask a public endpoint whether an address is registered. */
 var checkedEmail = "";
-async function routeEmail(email, btn){
-  busy(btn, true); say("Checking...");
-  var res;
-  try{ res = await sb.functions.invoke("check-email", { body: { email: email } }); }
-  catch(err){ res = { error: err }; }
-  busy(btn, false);
-  if(res.error || !res.data || !res.data.status){
-    var msg = "We couldn’t check that email right now. Please try again.";
-    try{ if(res.error && res.error.context && res.error.context.json){ var j = await res.error.context.json(); if(j && j.error) msg = j.error; } }catch(ignore){}
-    say(msg, "err"); return;
-  }
-  var status = res.data.status;
+function routeEmail(email, btn){
+  busy(btn, true);
   checkedEmail = email;
-  say("");
-  if(status === "password"){
-    $("lEmail").value = email; show("stLogin"); $("lPass").focus();
-  } else if(status === "new"){
-    $("sEmail").value = email; show("stSignup"); $("sName").focus();
-  } else if(status === "unconfirmed"){
-    openCheck("signup", email, true);
-  } else {
-    $("eEmail").value = email; show("stEmail");
-    say("This email uses Google sign-in. Please use “Continue with Google” below.", "err");
-  }
+  $("lEmail").value = email;
+  $("sEmail").value = email;
+  busy(btn, false);
+  show("stChoice");
 }
 $("stEmail").onsubmit = function(e){
   e.preventDefault();
@@ -373,6 +364,9 @@ $("stEmail").onsubmit = function(e){
   }
   return routeEmail(email, "eBtn");
 };
+$("choiceLogin").onclick = function(){ show("stLogin"); $("lPass").focus(); };
+$("choiceSignup").onclick = function(){ show("stSignup"); $("sName").focus(); };
+$("choiceBack").onclick = function(){ show("stEmail"); $("eEmail").focus(); };
 
 /* Google OAuth: Supabase creates the profile through the existing auth.users trigger. */
 $("googleBtn").onclick = async function(){
@@ -478,7 +472,8 @@ $("stSignup").onsubmit = async function(e){
   busy("sBtn", false);
   if(res.error){ say(friendly(res.error), "err"); return; }
   if(res.data.user && res.data.user.identities && res.data.user.identities.length === 0){
-    say("This email is already registered. Log in, or use Forgot password.", "err");
+    openCheck("signup", email, false);
+    $("cText").textContent = "If a verification email was sent, enter its code below. If you already have an account, use Log in or Forgot password.";
     return;
   }
   if(res.data.session){ location.replace(NEXT); return; }
@@ -492,7 +487,7 @@ function openCheck(mode, email, notConfirmed){
   var signup = mode === "signup";
   $("cTitle").textContent = signup ? "You’re almost there!" : "Check your email";
   $("cText").textContent = signup
-    ? (notConfirmed ? "One quick step before you can sign in: enter the 6-digit code we sent to " : "Welcome to RenterHere! We sent a 6-digit code to ") + email + ". Enter it below to verify your email and finish setting up your account."
+    ? (notConfirmed ? "One quick step before you can sign in: enter the 6-digit code we sent to " : "A verification email may have been sent to ") + email + (notConfirmed ? ". Enter it below to verify your email and finish setting up your account." : ". If you do not receive it, check Spam or use Log in or Forgot password.")
     : "We sent an email to " + email + ". Follow the instructions in that message to reset your password.";
   var steps = signup ? [
     "Check your inbox for an email from RenterHere. If you don’t see it, check your spam or junk folder.",
