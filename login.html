@@ -336,21 +336,42 @@ async function showSession(){
   }
 }
 
-/* Keep email routing private: never ask a public endpoint whether an address is registered. */
+/* Route the visitor to the correct screen using the server-side account check. */
 var checkedEmail = "";
-function routeEmail(email, btn){
+async function routeEmail(email, btn){
   busy(btn, true);
-  checkedEmail = email;
+  checkedEmail = "";
   $("lEmail").value = email;
   $("sEmail").value = email;
   $("lPass").value = "";
-  busy(btn, false);
-  // Continue directly to password login without exposing sign-up or email-switch options here.
-  // This avoids exposing whether an email is registered through a public lookup endpoint.
-  show("stLogin");
-  $("lPass").focus();
+  say("Checking your account...");
+
+  try{
+    var result = await sb.functions.invoke("check-email", {
+      body: { email: email }
+    });
+    if(result.error || !result.data || result.data.ok !== true ||
+       typeof result.data.registered !== "boolean"){
+      throw new Error("We couldn’t check this email right now. Please try again.");
+    }
+
+    checkedEmail = email;
+    busy(btn, false);
+    if(result.data.registered){
+      show("stLogin");
+      $("lPass").focus();
+    }else{
+      show("stSignup");
+      $("sName").focus();
+    }
+  }catch(error){
+    busy(btn, false);
+    say(error && error.message && /couldn’t check|too many attempts/i.test(error.message)
+      ? error.message
+      : "We couldn’t check this email right now. Please try again.", "err");
+  }
 }
-$("stEmail").onsubmit = function(e){
+$("stEmail").onsubmit = async function(e){
   e.preventDefault();
   var email = $("eEmail").value.trim().toLowerCase();
   clearFieldError("eEmail");
@@ -359,7 +380,7 @@ $("stEmail").onsubmit = function(e){
     say("Check your email address and try again.", "err");
     return;
   }
-  return routeEmail(email, "eBtn");
+  await routeEmail(email, "eBtn");
 };
 $("signupBackLogin").onclick = function(){
   $("lEmail").value = checkedEmail || $("sEmail").value.trim().toLowerCase();
