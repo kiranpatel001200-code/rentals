@@ -1,6 +1,50 @@
 /* Header: Messages link with an unread count. Also: a blocked account sees only a 404 page, everywhere. */
 (function(){
 
+  /* Site-wide first-paint loader. Keep the page covered until browser load completes. */
+  var rhLoaderStyle=document.createElement("style");
+  rhLoaderStyle.id="rhGlobalLoaderStyles";
+  rhLoaderStyle.textContent=
+    "body.rh-loading{overflow:hidden!important}"+
+    "body.rh-loading>*:not(#rhGlobalLoader){visibility:hidden!important}"+
+    "#rhGlobalLoader{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f7faff;color:#0b367d;visibility:visible!important;opacity:1;transition:opacity .22s ease}"+
+    "#rhGlobalLoader .rh-loader-mark{width:62px;height:62px;object-fit:contain;animation:rhLoaderPulse 1.25s ease-in-out infinite}"+
+    "#rhGlobalLoader .rh-loader-ring{width:34px;height:34px;border:3px solid #dbe6f5;border-top-color:#f36a16;border-right-color:#0b367d;border-radius:50%;animation:rhLoaderSpin .75s linear infinite}"+
+    "#rhGlobalLoader .rh-loader-label{font:650 13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.02em;color:#526681}"+
+    "#rhGlobalLoader.rh-loader-hide{opacity:0;pointer-events:none}"+
+    "@keyframes rhLoaderSpin{to{transform:rotate(360deg)}}@keyframes rhLoaderPulse{50%{transform:scale(.94);opacity:.78}}"+
+    "@media(prefers-reduced-motion:reduce){#rhGlobalLoader .rh-loader-mark,#rhGlobalLoader .rh-loader-ring{animation:none}#rhGlobalLoader{transition:none}}";
+  document.head.appendChild(rhLoaderStyle);
+  document.body.classList.add("rh-loading");
+  var rhLoader=document.createElement("div");
+  rhLoader.id="rhGlobalLoader";
+  rhLoader.setAttribute("role","status");
+  rhLoader.setAttribute("aria-live","polite");
+  rhLoader.setAttribute("aria-label","Loading RenterHere");
+  rhLoader.innerHTML='<img class="rh-loader-mark" src="/renterhere-mark.svg" width="62" height="62" alt="RenterHere"><span class="rh-loader-ring" aria-hidden="true"></span><span class="rh-loader-label">Getting everything ready…</span>';
+  document.body.appendChild(rhLoader);
+  var rhLoaderDone=false;
+  function finishRhLoader(){
+    if(rhLoaderDone) return;
+    rhLoaderDone=true;
+    document.body.classList.remove("rh-loading");
+    rhLoader.classList.add("rh-loader-hide");
+    window.setTimeout(function(){if(rhLoader.parentNode)rhLoader.parentNode.removeChild(rhLoader);},260);
+  }
+  if(document.readyState==="complete") window.setTimeout(finishRhLoader,0);
+  else window.addEventListener("load",finishRhLoader,{once:true});
+  window.setTimeout(finishRhLoader,15000);
+  document.addEventListener("click",function(ev){
+    var a=ev.target&&ev.target.closest?ev.target.closest("a[href]"):null;
+    if(!a||ev.defaultPrevented||ev.button!==0||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey||a.target==="_blank"||a.hasAttribute("download"))return;
+    var u;try{u=new URL(a.href,location.href)}catch(e){return}
+    if(u.origin!==location.origin||u.hash&&u.pathname===location.pathname&&u.search===location.search)return;
+    if(a.href.indexOf("javascript:")===0)return;
+    document.body.classList.add("rh-loading");
+    rhLoader.classList.remove("rh-loader-hide");
+    if(!rhLoader.parentNode)document.body.appendChild(rhLoader);
+  },true);
+
   /* One shared RenterHere site shell for every normal page. */
   function renderSharedShell(){
     var current=(location.pathname.split("/").pop() || "index").toLowerCase();
