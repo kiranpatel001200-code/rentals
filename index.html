@@ -268,14 +268,61 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* Show only current, public, photo-backed listings. Never use sample or placeholder properties. */
+/* Show the latest approved rentals; images are optional and never fabricated. */
 (function(){
   var grid = document.getElementById("rhFeaturedGrid");
-  if (!grid || !window.supabase || !window.supabase.createClient) return;
+  if (!grid) return;
+
+  function addText(parent, tag, cls, value){
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.textContent = value;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function makePhotoPlaceholder(label){
+    var placeholder = document.createElement("div");
+    placeholder.className = "rh-listing-photo-placeholder";
+    placeholder.setAttribute("role", "img");
+    placeholder.setAttribute("aria-label", label);
+    addText(placeholder, "span", "rh-listing-photo-placeholder-label", label);
+    return placeholder;
+  }
+
+  function addActionLink(parent, href, label){
+    var link = document.createElement("a");
+    link.className = "btn";
+    link.href = href;
+    link.textContent = label;
+    parent.appendChild(link);
+  }
+
+  function showEmpty(){
+    grid.textContent = "";
+    addText(grid, "p", "rh-listing-status",
+      "No approved rentals are available to display right now. Please check back soon, or add your rental free.");
+    addActionLink(grid, "/listings", "Browse all rentals");
+    addActionLink(grid, "/create-listing", "List your rental free");
+  }
+
+  function showUnavailable(){
+    grid.textContent = "";
+    addText(grid, "p", "rh-listing-status",
+      "Rentals could not load right now. You can still browse all available rentals.");
+    addActionLink(grid, "/listings", "Browse all rentals");
+  }
+
+  if (!window.supabase || !window.supabase.createClient){
+    showUnavailable();
+    return;
+  }
+
   var client = window.supabase.createClient(
     "https://abppfpgazlngdhrejrog.supabase.co",
     "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5"
   );
+
   function trackConversion(eventType){
     try{
       var sessionId = localStorage.getItem("rn_sid");
@@ -292,6 +339,7 @@
       }
     }catch(e){}
   }
+
   document.addEventListener("click", function(event){
     var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
     if(!link) return;
@@ -302,76 +350,113 @@
       trackConversion("featured_listing_click");
     }
   });
-  function addText(parent, tag, cls, value){
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    node.textContent = value;
-    parent.appendChild(node);
-    return node;
-  }
-  function showEmpty(){
+
+  function renderRows(rows, imageRows){
+    var imagesByListing = Object.create(null);
+    (imageRows || []).forEach(function(image){
+      if(!image || !image.listing_id || !image.url) return;
+      if(!imagesByListing[image.listing_id]) imagesByListing[image.listing_id] = [];
+      imagesByListing[image.listing_id].push(image);
+    });
+
     grid.textContent = "";
-    addText(grid, "p", "rh-listing-status", "We're adding rentals in more communities. Have a room or home to rent? Create a free basic listing and help renters discover it.");
-    var link = document.createElement("a");
-    link.className = "btn";
-    link.href = "/create-listing";
-    link.textContent = "List your rental free";
-    grid.appendChild(link);
-  }
-  client.from("listings")
-    .select("id,title,monthly_rent,bedrooms,bathrooms,city,state,property_type,created_at,listing_images(url,is_primary,display_order)")
-    .eq("status", "approved")
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(12)
-    .then(function(result){
-      if (result.error) { showEmpty(); return; }
-      var rows = (result.data || []).filter(function(item){
-        return item.city && item.state &&
-          item.city.trim().toUpperCase() !== item.state.trim().toUpperCase() &&
-          Array.isArray(item.listing_images) && item.listing_images.length > 0;
+    rows.forEach(function(item){
+      var card = document.createElement("a");
+      card.className = "rh-listing-card";
+      card.href = "/listing?id=" + encodeURIComponent(item.id);
+
+      var photos = (imagesByListing[item.id] || []).slice().sort(function(a,b){
+        return Number(!!b.is_primary)-Number(!!a.is_primary) ||
+          (Number(a.display_order)||0)-(Number(b.display_order)||0);
       });
-      rows.sort(function(a,b){
-        var ai = (a.listing_images || []).some(function(x){return x.is_primary;}) ? 1 : 0;
-        var bi = (b.listing_images || []).some(function(x){return x.is_primary;}) ? 1 : 0;
-        return bi-ai;
-      });
-      rows = rows.slice(0,6);
-      if (!rows.length) { showEmpty(); return; }
-      grid.textContent = "";
-      rows.forEach(function(item){
-        var card = document.createElement("a");
-        card.className = "rh-listing-card";
-        card.href = "/listing?id=" + encodeURIComponent(item.id);
-        var photos = item.listing_images.slice().sort(function(a,b){
-          return Number(!!b.is_primary)-Number(!!a.is_primary) ||
-            (Number(a.display_order)||0)-(Number(b.display_order)||0);
-        });
+
+      if(photos.length){
         var photo = document.createElement("img");
         photo.className = "rh-listing-photo";
         photo.src = photos[0].url;
         photo.alt = item.title || "Rental property";
         photo.loading = "lazy";
         photo.decoding = "async";
+        photo.onerror = function(){
+          if(photo.parentNode){
+            photo.parentNode.replaceChild(
+              makePhotoPlaceholder("Photo unavailable"), photo
+            );
+          }
+        };
         card.appendChild(photo);
-        var body = document.createElement("div");
-        body.className = "rh-listing-body";
-        var rent = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(item.monthly_rent)||0);
-        addText(body,"div","rh-listing-rent",rent + "/mo");
-        addText(body,"h3","rh-listing-title",item.title || "Rental available");
-        var beds = Number(item.bedrooms) === 0 ? "Studio" :
-          (item.bedrooms == null ? "" : item.bedrooms + " bed");
-        var baths = item.bathrooms == null ? "" : item.bathrooms + " bath";
-        addText(body,"p","rh-listing-details",[beds,baths].filter(Boolean).join(" · "));
-        addText(body,"p","rh-listing-location",item.city + ", " + item.state);
-        addText(body,"span","rh-listing-link","Check Availability →");
-        card.appendChild(body);
-        grid.appendChild(card);
-      });
+      }else{
+        card.appendChild(makePhotoPlaceholder("Photos coming soon"));
+      }
+
+      var body = document.createElement("div");
+      body.className = "rh-listing-body";
+      var monthlyRent = Number(item.monthly_rent);
+      var rentText = monthlyRent > 0
+        ? new Intl.NumberFormat("en-US", {
+            style:"currency", currency:"USD", maximumFractionDigits:0
+          }).format(monthlyRent) + "/mo"
+        : "Contact for rent";
+      addText(body, "div", "rh-listing-rent", rentText);
+      addText(body, "h3", "rh-listing-title", item.title || "Rental available");
+
+      var beds = item.bedrooms == null ? "" :
+        (Number(item.bedrooms) === 0 ? "Studio" : item.bedrooms + " bed");
+      var baths = item.bathrooms == null ? "" : item.bathrooms + " bath";
+      addText(body, "p", "rh-listing-details",
+        [beds, baths].filter(Boolean).join(" · "));
+      addText(body, "p", "rh-listing-location", item.city + ", " + item.state);
+      addText(body, "span", "rh-listing-link", "Check Availability →");
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+  }
+
+  client.from("listings")
+    .select("id,title,monthly_rent,bedrooms,bathrooms,city,state,property_type,created_at")
+    .eq("status", "approved")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(30)
+    .then(function(result){
+      if(result.error){
+        console.error("RenterHere homepage listings query failed:", result.error);
+        showUnavailable();
+        return;
+      }
+
+      var rows = (result.data || []).filter(function(item){
+        return item.city && item.state &&
+          item.city.trim().toUpperCase() !== item.state.trim().toUpperCase();
+      }).slice(0,6);
+
+      if(!rows.length){
+        showEmpty();
+        return;
+      }
+
+      var listingIds = rows.map(function(item){ return item.id; });
+      client.from("listing_images")
+        .select("listing_id,url,is_primary,display_order")
+        .in("listing_id", listingIds)
+        .then(function(imageResult){
+          if(imageResult.error){
+            console.warn("RenterHere homepage images unavailable:", imageResult.error);
+            renderRows(rows, []);
+            return;
+          }
+          renderRows(rows, imageResult.data || []);
+        })
+        .catch(function(error){
+          console.warn("RenterHere homepage images request failed:", error);
+          renderRows(rows, []);
+        });
     })
-    .catch(showEmpty);
-})();
-</script>
+    .catch(function(error){
+      console.error("RenterHere homepage listings request failed:", error);
+      showUnavailable();
+    });
+})();</script>
 <script>
 (function(){
   try{
