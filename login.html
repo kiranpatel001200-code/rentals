@@ -123,14 +123,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <button type="submit" id="eBtn">Continue</button>
 </form>
 
-<div id="stChoice" class="hide">
-<h2>Continue to RenterHere</h2>
-<p class="sub">Choose how you would like to continue with this email address.</p>
-<button type="button" id="choiceLogin">Log in with email</button>
-<button type="button" id="choiceSignup">Create an account</button>
-<button type="button" class="link" id="choiceBack">Use a different email</button>
-</div>
-
 <form id="stLogin" class="hide" novalidate>
 <h2>Welcome back</h2>
 <label for="lEmail">Email</label>
@@ -138,6 +130,8 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <label for="lPass">Password</label>
 <input id="lPass" type="password" autocomplete="current-password" required>
 <button type="submit" id="lBtn">Log in</button>
+<button type="button" class="link" id="loginCreateAccount">New to RenterHere? Create an account</button>
+<button type="button" class="link" id="loginChangeEmail">Use a different email</button>
 <button type="button" class="link" id="toForgot">Forgot password?</button>
 </form>
 
@@ -158,6 +152,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <input id="sPass2" type="password" autocomplete="new-password" minlength="8" required>
 <p class="legalnote">By signing up you agree to our <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>.</p>
 <button type="submit" id="sBtn">Sign up</button>
+<button type="button" class="link" id="signupBackLogin">Already have an account? Log in</button>
 </form>
 
 <div id="googleAuth" class="google-auth">
@@ -245,7 +240,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 var SITE = new URL("./", location.href).href;
 var sb = supabase.createClient("https://abppfpgazlngdhrejrog.supabase.co", "sb_publishable_aDiJt8SXRag8hD73rhiFuQ_ezmlGWo5");
 var $ = function(id){ return document.getElementById(id); };
-var STEPS = ["stEmail","stChoice","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
+var STEPS = ["stEmail","stLogin","stSignup","stCheck","stForgot","stReset","stIn"];
 var PAGES = ["index.html","listings.html","create-listing.html","account.html","reviews.html","my-listings.html","messages.html","admin.html"];
 function pageFrom(v){
   v = (v || "").split("#")[0].split("?")[0].split("/").pop();
@@ -262,7 +257,7 @@ var verifyInFlight = false;
 
 function show(step){
   STEPS.forEach(function(s){ $(s).classList.toggle("hide", s !== step); });
-  $("googleAuth").classList.toggle("hide", step !== "stEmail" && step !== "stChoice");
+  $("googleAuth").classList.toggle("hide", step !== "stEmail" && step !== "stLogin" && step !== "stSignup");
   say("");
 }
 function say(t, k){ $("msg").textContent = t || ""; $("msg").className = k || ""; }
@@ -350,8 +345,12 @@ function routeEmail(email, btn){
   checkedEmail = email;
   $("lEmail").value = email;
   $("sEmail").value = email;
+  $("lPass").value = "";
   busy(btn, false);
-  show("stChoice");
+  // Existing users land on password login first. New users can choose sign-up below.
+  // This avoids exposing whether an email is registered through a public lookup endpoint.
+  show("stLogin");
+  $("lPass").focus();
 }
 $("stEmail").onsubmit = function(e){
   e.preventDefault();
@@ -364,9 +363,21 @@ $("stEmail").onsubmit = function(e){
   }
   return routeEmail(email, "eBtn");
 };
-$("choiceLogin").onclick = function(){ show("stLogin"); $("lPass").focus(); };
-$("choiceSignup").onclick = function(){ show("stSignup"); $("sName").focus(); };
-$("choiceBack").onclick = function(){ show("stEmail"); $("eEmail").focus(); };
+$("loginCreateAccount").onclick = function(){
+  $("sEmail").value = checkedEmail || $("lEmail").value.trim().toLowerCase();
+  show("stSignup");
+  $("sName").focus();
+};
+$("loginChangeEmail").onclick = function(){
+  $("eEmail").value = checkedEmail || $("lEmail").value.trim().toLowerCase();
+  show("stEmail");
+  $("eEmail").focus();
+};
+$("signupBackLogin").onclick = function(){
+  $("lEmail").value = checkedEmail || $("sEmail").value.trim().toLowerCase();
+  show("stLogin");
+  $("lPass").focus();
+};
 
 /* Google OAuth: Supabase creates the profile through the existing auth.users trigger. */
 $("googleBtn").onclick = async function(){
@@ -472,7 +483,11 @@ $("stSignup").onsubmit = async function(e){
   busy("sBtn", false);
   if(res.error){ say(friendly(res.error), "err"); return; }
   if(res.data.user && res.data.user.identities && res.data.user.identities.length === 0){
-    openCheck("signup", email, false);
+    // Supabase intentionally avoids revealing account existence. Do not show a false OTP-success screen.
+    $("lEmail").value = email;
+    $("lPass").value = "";
+    show("stLogin");
+    say("We couldn’t create a new account with this email. Please try logging in or use “Forgot password?”. If you are new, double-check the email address and try again.", "err");
     return;
   }
   if(res.data.session){ location.replace(NEXT); return; }
