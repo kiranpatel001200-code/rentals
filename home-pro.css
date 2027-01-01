@@ -197,6 +197,8 @@ body .hero3 .trust li::before{content:"✓ ";color:#0b8a69;font-weight:900}
 .rh-listing-card{display:block;min-width:0;overflow:hidden;border:1px solid #dce5f2;border-radius:18px;background:#fff;color:#172b4d;text-decoration:none;box-shadow:0 3px 14px rgba(11,40,88,.06);transition:transform .18s,box-shadow .18s}
 .rh-listing-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(11,40,88,.13)}
 .rh-listing-photo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:#e8eef6}
+.rh-listing-photo-placeholder{display:grid;place-items:center;width:100%;aspect-ratio:3/2;padding:20px;background:linear-gradient(135deg,#edf2f8 0%,#e5f2ed 100%);color:#53677f;text-align:center;font-size:.88rem;font-weight:750}
+.rh-listing-photo-placeholder-label{display:block;max-width:16em;line-height:1.45}
 .rh-listing-body{padding:16px 18px 18px}
 .rh-listing-rent{color:#0b367d;font-size:1.15rem;font-weight:850}
 .rh-listing-title{margin:5px 0;color:#172b4d;font-size:1.02rem;line-height:1.35}
