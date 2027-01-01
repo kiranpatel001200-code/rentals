@@ -130,8 +130,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 <label for="lPass">Password</label>
 <input id="lPass" type="password" autocomplete="current-password" required>
 <button type="submit" id="lBtn">Log in</button>
-<button type="button" class="link" id="loginCreateAccount">New to RenterHere? Create an account</button>
-<button type="button" class="link" id="loginChangeEmail">Use a different email</button>
 <button type="button" class="link" id="toForgot">Forgot password?</button>
 </form>
 
@@ -347,7 +345,7 @@ function routeEmail(email, btn){
   $("sEmail").value = email;
   $("lPass").value = "";
   busy(btn, false);
-  // Existing users land on password login first. New users can choose sign-up below.
+  // Continue directly to password login without exposing sign-up or email-switch options here.
   // This avoids exposing whether an email is registered through a public lookup endpoint.
   show("stLogin");
   $("lPass").focus();
@@ -362,16 +360,6 @@ $("stEmail").onsubmit = function(e){
     return;
   }
   return routeEmail(email, "eBtn");
-};
-$("loginCreateAccount").onclick = function(){
-  $("sEmail").value = checkedEmail || $("lEmail").value.trim().toLowerCase();
-  show("stSignup");
-  $("sName").focus();
-};
-$("loginChangeEmail").onclick = function(){
-  $("eEmail").value = checkedEmail || $("lEmail").value.trim().toLowerCase();
-  show("stEmail");
-  $("eEmail").focus();
 };
 $("signupBackLogin").onclick = function(){
   $("lEmail").value = checkedEmail || $("sEmail").value.trim().toLowerCase();
