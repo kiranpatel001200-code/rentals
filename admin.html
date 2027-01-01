@@ -346,14 +346,20 @@ async function users(box){
 
 /* ---------- PayPal Premium payments and refunds ---------- */
 async function payments(box){
-  box.appendChild(el("p","sub","All completed PayPal purchases: Landlord Premium, Renter Contact Pass, Landlord Contact Pass and Listing Premium. PayPal only returns limited card details; full card numbers and CVV are never stored or shown."));
+  box.appendChild(el("p","sub","Payment history includes new Cashfree debit/credit card purchases and older PayPal transactions. Full card numbers and CVV are never stored or shown."));
   var result=await sb.functions.invoke("paypal-landlord-premium",{body:{action:"admin_list"}});
   if(result.error||!result.data||result.data.ok!==true){
     box.appendChild(el("p","empty","Could not load payment records. Please sign in again with your admin account."));
     say(result.data&&result.data.error||result.error&&result.error.message||"Payment list unavailable.","err");
     return;
   }
-  var rows=result.data.payments||[];
+  var rows=(result.data.payments||[]).map(function(p){p.payment_provider=p.payment_provider||"paypal";return p;});
+  var cashfreeResult=await sb.functions.invoke("cashfree-payments",{body:{action:"admin_list"}});
+  if(!cashfreeResult.error&&cashfreeResult.data&&cashfreeResult.data.ok===true){
+    (cashfreeResult.data.payments||[]).forEach(function(p){p.payment_provider="cashfree";rows.push(p);});
+  }else{
+    box.appendChild(el("p","sub","Cashfree records could not be loaded right now; older PayPal history is still shown."));
+  }
   var summary=el("div","stats");
   var totals={all:rows.length,paid:0,renter:0,landlord:0,listing:0};
   var received=0;
@@ -368,7 +374,7 @@ async function payments(box){
   });
   box.appendChild(summary);
   var envLine=el("div","line");
-  envLine.appendChild(el("b","","Current PayPal environment"));
+  envLine.appendChild(el("b","","Legacy PayPal environment"));
   envLine.appendChild(chip(String(result.data.environment||"unknown").toUpperCase(),result.data.environment==="live"?"live":"pend"));
   box.appendChild(envLine);
   var filters=el("div","filters"),filter=el("select","filter");
@@ -377,7 +383,7 @@ async function payments(box){
   });
   filters.appendChild(filter);
   var search=el("form","sf"),input=el("input"),submit=el("button","act","Search");
-  input.placeholder="Search customer, email, role, order ID, capture ID or card";
+  input.placeholder="Search customer, email, role, order ID, payment ID or card";
   submit.type="submit";search.appendChild(input);search.appendChild(submit);filters.appendChild(search);
   var list=el("div","");
   function drawRows(){
@@ -391,7 +397,7 @@ async function payments(box){
         (mode==="landlord"&&(p.payment_type==="subscription"||(p.payment_type==="contact_pass"&&p.account_role==="landlord")))||
         (mode==="listing"&&p.payment_type==="listing_premium")||
         (mode==="refunds"&&isRefund);
-      var textMatch=[u.email,u.full_name,u.user_code,p.payer_email,p.payer_name,p.paypal_order_id,p.paypal_capture_id,p.card_brand,p.card_last4,p.purchase_type,p.account_role,p.listing_title,p.listing_location].some(function(v){return String(v||"").toLowerCase().includes(q);});
+      var textMatch=[u.email,u.full_name,u.user_code,p.payer_email,p.payer_name,p.paypal_order_id,p.paypal_capture_id,p.cashfree_order_id,p.cashfree_payment_id,p.card_brand,p.card_last4,p.purchase_type,p.account_role,p.listing_title,p.listing_location].some(function(v){return String(v||"").toLowerCase().includes(q);});
       return typeMatch&&textMatch;
     });
     matched.forEach(renderPayment);
@@ -404,20 +410,21 @@ async function payments(box){
     var u=p.profiles||{},d=el("div","it"),head=el("div","tp");
     head.appendChild(el("b","",u.full_name||p.payer_name||"Customer"));
     head.appendChild(chip(String(p.status||"unknown").toUpperCase(),p.status==="completed"?"live":p.status==="pending"?"pend":"rej"));
-    head.appendChild(chip(p.purchase_type||p.payment_type||"PayPal purchase",""));
+    head.appendChild(chip(p.purchase_type||p.payment_type||(p.payment_provider==="cashfree"?"Cashfree purchase":"Legacy PayPal purchase"),""));
     if(p.refund_status&&p.refund_status!=="none")head.appendChild(chip("REFUND "+String(p.refund_status).toUpperCase(),p.refund_status==="completed"?"live":"pend"));
     d.appendChild(head);
     d.appendChild(el("div","meta","Account holder: "+(u.full_name||"Name unavailable")+" · "+(u.email||"Email unavailable")+" · User ID: "+(p.user_id||"—")));
     d.appendChild(el("div","meta","Account type at purchase: "+String(p.account_role||u.role||"unknown").toUpperCase()+(u.user_code?" · User code: "+u.user_code:"")));
     d.appendChild(el("div","meta","Amount: $"+Number(p.amount||0).toFixed(2)+" "+String(p.currency||"USD")+" · "+(p.created_at?new Date(p.created_at).toLocaleString("en-US"):"Date unavailable")));
-    var method=p.payment_method==="card"?"Debit / credit card":p.payment_method==="paypal"?"PayPal wallet":"Not supplied by PayPal";
+    var method=p.payment_provider==="cashfree"?"Debit / credit card":p.payment_method==="card"?"Debit / credit card":p.payment_method==="paypal"?"PayPal wallet":"Not supplied by PayPal";
     var cardText=p.card_brand?" · "+String(p.card_brand).toUpperCase():"";
     if(p.card_last4)cardText+=" · ending "+p.card_last4;
     d.appendChild(el("div","meta","Payment method: "+method+cardText));
-    if(p.payer_name||p.payer_email)d.appendChild(el("div","meta","PayPal payer: "+[p.payer_name,p.payer_email].filter(Boolean).join(" · ")));
-    if(p.paypal_payer_id)d.appendChild(el("div","meta","PayPal payer ID: "+p.paypal_payer_id));
-    d.appendChild(el("div","meta","PayPal Order ID: "+(p.paypal_order_id||"—")+" · Capture ID: "+(p.paypal_capture_id||"—")));
-    d.appendChild(el("div","meta","PayPal fee: "+(p.paypal_fee_amount==null?"Not returned":"$"+Number(p.paypal_fee_amount).toFixed(2))+" · Net received: "+(p.paypal_net_amount==null?"Not returned":"$"+Number(p.paypal_net_amount).toFixed(2))+" · Environment: "+String(p.paypal_environment||result.data.environment||"unknown").toUpperCase()));
+    if(p.payer_name||p.payer_email)d.appendChild(el("div","meta",(p.payment_provider==="cashfree"?"Cashfree customer: ":"PayPal payer: ")+[p.payer_name,p.payer_email].filter(Boolean).join(" · ")));
+    if(p.payment_provider!=="cashfree"&&p.paypal_payer_id)d.appendChild(el("div","meta","PayPal payer ID: "+p.paypal_payer_id));
+    d.appendChild(el("div","meta",p.payment_provider==="cashfree"?"Cashfree Order ID: "+(p.cashfree_order_id||p.order_id||"—")+" · Payment ID: "+(p.cashfree_payment_id||"—"):"PayPal Order ID: "+(p.paypal_order_id||"—")+" · Capture ID: "+(p.paypal_capture_id||"—")));
+    if(p.payment_provider==="cashfree")d.appendChild(el("div","meta","Provider: Cashfree · Environment: "+String(cashfreeResult.data&&cashfreeResult.data.environment||"unknown").toUpperCase()));
+    else d.appendChild(el("div","meta","PayPal fee: "+(p.paypal_fee_amount==null?"Not returned":"$"+Number(p.paypal_fee_amount).toFixed(2))+" · Net received: "+(p.paypal_net_amount==null?"Not returned":"$"+Number(p.paypal_net_amount).toFixed(2))+" · Environment: "+String(p.paypal_environment||result.data.environment||"unknown").toUpperCase()));
     if(p.listing_title)d.appendChild(el("div","meta","Listing: "+p.listing_title+(p.listing_location?" · "+p.listing_location:"")+(p.listing_id?" · Listing ID: "+p.listing_id:"")));
     if(p.subscription_id)d.appendChild(el("div","meta","Premium subscription ID: "+p.subscription_id));
     if(p.expires_at)d.appendChild(el("div","meta","Premium expires: "+new Date(p.expires_at).toLocaleString("en-US")));
@@ -425,7 +432,7 @@ async function payments(box){
     if(p.refund_note)d.appendChild(el("div","meta","Refund note: "+p.refund_note));
     if(p.refund_error)d.appendChild(el("div","meta","Refund status note: "+p.refund_error));
     var actions=el("div","acts");
-    if(p.status==="completed"&&p.payment_type==="subscription"&&p.paypal_capture_id&&p.refund_status!=="completed"&&p.refund_status!=="pending"){
+    if(p.payment_provider!=="cashfree"&&p.status==="completed"&&p.payment_type==="subscription"&&p.paypal_capture_id&&p.refund_status!=="completed"&&p.refund_status!=="pending"){
       actions.appendChild(btn("Refund payment",async function(){
         var remaining=Math.max(0,Number(p.amount)-Number(p.refunded_amount||0));
         var raw=window.prompt("Refund amount in USD (maximum $"+remaining.toFixed(2)+"):",""+remaining.toFixed(2));
@@ -459,8 +466,8 @@ async function premiumListings(box){
   var owners={};(pr.data||[]).forEach(function(p){owners[p.id]=p;});
   var gr=await sb.from("admin_listing_premium_grants").select("listing_id,granted_at,expires_at,reason");
   if(gr.error){say(gr.error.message,"err");box.appendChild(el("p","empty","Could not load free Premium grants. Check database migration and admin permissions."));return;}
-  var paid=await sb.from("listing_premium_orders").select("id,listing_id,user_id,amount,currency,status,paypal_order_id,paypal_capture_id,created_at,completed_at,expires_at,paypal_payer_id,payer_name,payer_email,payment_method,card_brand,card_last4,paypal_fee_amount,paypal_net_amount,paypal_environment").order("created_at",{ascending:false}).limit(500);
-  if(paid.error){say(paid.error.message,"err");box.appendChild(el("p","empty","Could not load Listing Premium PayPal orders."));return;}
+  var paid=await sb.from("listing_premium_orders").select("id,listing_id,user_id,amount,currency,status,paypal_order_id,paypal_capture_id,cashfree_order_id,cashfree_payment_id,payment_provider,created_at,completed_at,expires_at,paypal_payer_id,payer_name,payer_email,payment_method,card_brand,card_last4,paypal_fee_amount,paypal_net_amount,paypal_environment").order("created_at",{ascending:false}).limit(500);
+  if(paid.error){say(paid.error.message,"err");box.appendChild(el("p","empty","Could not load Listing Premium payment orders."));return;}
   var grants={};(gr.data||[]).forEach(function(g){grants[g.listing_id]=g;});
   var paidByListing={};(paid.data||[]).forEach(function(o){if(!paidByListing[o.listing_id])paidByListing[o.listing_id]=[];paidByListing[o.listing_id].push(o);});
   var term=(window.__premiumQ||"").toLowerCase();
@@ -470,7 +477,7 @@ async function premiumListings(box){
   var freeActive=Object.keys(grants).filter(function(id){return grants[id].expires_at&&new Date(grants[id].expires_at)>new Date();}).length;
   var stats=el("div","stats");
   [[rows.length,"Listings"],[active.length,"Premium priority"],[paidActive,"Paid promotions"],[freeActive,"Free test grants"]].forEach(function(x){var d=el("div","stat");d.appendChild(el("b","",""+x[0]));d.appendChild(el("span","",x[1]));stats.appendChild(d);});box.appendChild(stats);
-  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 7-month PayPal purchase for each listing. Free test grants are separate and never create or change a PayPal payment record."));
+  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 7-month Cashfree card purchase for each listing. Older PayPal transactions remain in the historical record. Free test grants never create a payment record."));
   if(!rows.length){box.appendChild(el("p","empty","No matching listings."));return;}
   rows.forEach(function(l){
     var d=el("div","it"),p=owners[l.landlord_id]||{},g=grants[l.id],gActive=!!(g&&new Date(g.expires_at)>new Date()),orders=paidByListing[l.id]||[];
@@ -480,7 +487,7 @@ async function premiumListings(box){
     var tp=el("div","tp");tp.appendChild(l.deleted_at?el("b","",l.title):link(l.title,"listing.html?id="+encodeURIComponent(l.id)));
     tp.appendChild(chip(l.deleted_at?"Deleted":l.status==="approved"?"Live":String(l.status),""));
     tp.appendChild(chip(isActive?"Premium active":"Not Premium",isActive?"live":"pend"));
-    if(activeOrder)tp.appendChild(chip("Paid via PayPal","live"));
+    if(activeOrder)tp.appendChild(chip(activeOrder.payment_provider==="cashfree"?"Paid via Cashfree":"Legacy PayPal payment","live"));
     if(gActive)tp.appendChild(chip("Free test grant","live"));
     if(p.is_banned)tp.appendChild(chip("Spam blocked","rej"));
     d.appendChild(tp);
@@ -490,12 +497,12 @@ async function premiumListings(box){
     if(l.premium_priority_until&&isActive)d.appendChild(el("div","meta","Premium priority expires: "+new Date(l.premium_priority_until).toLocaleString()));
     if(activeOrder){
       d.appendChild(el("div","meta","Paid Listing Premium: $"+Number(activeOrder.amount).toFixed(2)+" "+activeOrder.currency+" · Expires "+new Date(activeOrder.expires_at).toLocaleString()));
-      d.appendChild(el("div","meta","Payment: "+String(activeOrder.payment_method||"Not returned by PayPal")+(activeOrder.card_brand?" · "+activeOrder.card_brand:"")+(activeOrder.card_last4?" ending "+activeOrder.card_last4:"")+" · Environment: "+String(activeOrder.paypal_environment||"unknown")));
-      if(activeOrder.payer_name||activeOrder.payer_email)d.appendChild(el("div","meta","PayPal payer: "+[activeOrder.payer_name,activeOrder.payer_email].filter(Boolean).join(" · ")));
-      d.appendChild(el("div","meta","PayPal order: "+activeOrder.paypal_order_id+" · Capture: "+(activeOrder.paypal_capture_id||"—")));
-      d.appendChild(el("div","meta","PayPal fee: "+(activeOrder.paypal_fee_amount==null?"Not supplied":"$"+Number(activeOrder.paypal_fee_amount).toFixed(2))+" · Net received: "+(activeOrder.paypal_net_amount==null?"Not supplied":"$"+Number(activeOrder.paypal_net_amount).toFixed(2))));
+      d.appendChild(el("div","meta","Payment: "+String(activeOrder.payment_method||"Card payment")+(activeOrder.card_brand?" · "+activeOrder.card_brand:"")+(activeOrder.card_last4?" ending "+activeOrder.card_last4:"")+" · Environment: "+String(activeOrder.paypal_environment||"unknown")));
+      if(activeOrder.payer_name||activeOrder.payer_email)d.appendChild(el("div","meta",(activeOrder.payment_provider==="cashfree"?"Cashfree customer: ":"PayPal payer: ")+[activeOrder.payer_name,activeOrder.payer_email].filter(Boolean).join(" · ")));
+      d.appendChild(el("div","meta",activeOrder.payment_provider==="cashfree"?"Cashfree order: "+activeOrder.cashfree_order_id+" · Payment: "+(activeOrder.cashfree_payment_id||"—"):"PayPal order: "+activeOrder.paypal_order_id+" · Capture: "+(activeOrder.paypal_capture_id||"—")));
+      d.appendChild(el("div","meta",activeOrder.payment_provider==="cashfree"?"Provider: Cashfree":"PayPal fee: "+(activeOrder.paypal_fee_amount==null?"Not supplied":"$"+Number(activeOrder.paypal_fee_amount).toFixed(2))+" · Net received: "+(activeOrder.paypal_net_amount==null?"Not supplied":"$"+Number(activeOrder.paypal_net_amount).toFixed(2))));
     }
-    else if(latest&&latest.status!=="completed")d.appendChild(el("div","meta","Latest PayPal order: "+String(latest.status).toUpperCase()+" · $"+Number(latest.amount).toFixed(2)+" · "+latest.paypal_order_id));
+    else if(latest&&latest.status!=="completed")d.appendChild(el("div","meta",(latest.payment_provider==="cashfree"?"Latest Cashfree order: ":"Latest legacy PayPal order: ")+String(latest.status).toUpperCase()+" · $"+Number(latest.amount).toFixed(2)+" · "+(latest.cashfree_order_id||latest.paypal_order_id||"—")));
     else if(latest&&latest.status==="completed"&&latest.expires_at&&new Date(latest.expires_at)<=new Date())d.appendChild(el("div","meta","Last paid promotion expired: "+new Date(latest.expires_at).toLocaleString()));
     if(g)d.appendChild(el("div","meta","Free test grant: "+(gActive?"Expires "+new Date(g.expires_at).toLocaleString():"Expired")+" · Granted "+new Date(g.granted_at).toLocaleString()));
     var acts=el("div","acts");
@@ -503,7 +510,7 @@ async function premiumListings(box){
       if(gActive){
         acts.appendChild(btn("Remove free Premium",async function(){if(!window.confirm("Remove the free test Premium grant? Paid Premium and account-level Premium will remain unchanged."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:false,p_days:30});if(x.error){say(x.error.message,"err");return;}say("Free test grant removed. Any separate paid promotion remains intact.","ok");render();},"del"));
       }else if(!isActive){
-        acts.appendChild(btn("Grant free Premium",async function(){var raw=window.prompt("How many days should this free test Premium grant last? Enter 1–210 days.","30");if(raw===null)return;var days=Number(raw);if(!Number.isInteger(days)||days<1||days>210){say("Enter a whole number from 1 to 210.","err");return;}if(!window.confirm("Grant free Premium to this listing for "+days+" days? No PayPal payment will be recorded."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:true,p_days:days});if(x.error){say(x.error.message,"err");return;}say("Free test Premium granted until "+new Date(x.data).toLocaleString()+".","ok");render();}));
+        acts.appendChild(btn("Grant free Premium",async function(){var raw=window.prompt("How many days should this free test Premium grant last? Enter 1–210 days.","30");if(raw===null)return;var days=Number(raw);if(!Number.isInteger(days)||days<1||days>210){say("Enter a whole number from 1 to 210.","err");return;}if(!window.confirm("Grant free Premium to this listing for "+days+" days? No payment will be recorded."))return;var x=await sb.rpc("admin_set_listing_free_premium",{p_listing_id:l.id,p_enabled:true,p_days:days});if(x.error){say(x.error.message,"err");return;}say("Free test Premium granted until "+new Date(x.data).toLocaleString()+".","ok");render();}));
       }
     }
     d.appendChild(acts);box.appendChild(d);
