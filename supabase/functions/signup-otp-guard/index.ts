@@ -1,11 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const ALLOWED_ORIGINS = new Set([
-  "https://kiranpatel001200-code.github.io",
-  "https://renterhere.com",
+    "https://renterhere.com",
   "https://www.renterhere.com",
 ]);
-const DEFAULT_ORIGIN = "https://kiranpatel001200-code.github.io";
+const DEFAULT_ORIGIN = "https://renterhere.com";
 const corsHeaders = (origin: string) => ({
   "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : DEFAULT_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
