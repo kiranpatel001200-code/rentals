@@ -69,6 +69,28 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    if (action === "verify") {
+      const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+      const clientIp = req.headers.get("cf-connecting-ip")?.trim()
+        || req.headers.get("x-real-ip")?.trim()
+        || forwarded.at(-1)
+        || "";
+      if (!clientIp) {
+        return reply({ error: "Email verification is temporarily unavailable. Please try again shortly." }, 503, origin);
+      }
+      const ipHash = await sha256(clientIp);
+      const { data: ipAllowed, error: ipLimitError } = await admin.rpc("consume_signup_otp_ip_limit", {
+        p_ip_hash: ipHash,
+      });
+      if (ipLimitError || ipAllowed !== true) {
+        return reply({
+          ok: false,
+          locked: false,
+          message: "Too many verification attempts from this connection. Please try again in 10 minutes.",
+        }, 429, origin);
+      }
+    }
+
     const { data: locked, error: lockError } = await admin.rpc("check_signup_otp_lock", {
       p_email_hash: emailHash,
     });
