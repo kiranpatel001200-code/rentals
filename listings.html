@@ -555,6 +555,12 @@ $("clearFilters").onclick = function(){
 };
 $("f").onsubmit = function(e){ e.preventDefault(); if($("city").value.trim()){ nearPoint = null; stateHint = ""; } $("filterPanel").hidden = true; $("filtersToggle").setAttribute("aria-expanded", "false"); run(true, true); };
 window.addEventListener("popstate", function(){ readUrl(); run(false, false); });
+/* If Back restores this search page from bfcache, refresh results and always clear its local loader. */
+window.addEventListener("pageshow", function(event){
+  if(!event.persisted) return;
+  readUrl();
+  run(false, false);
+});
 (async function(){
   setPageLoading(true);
   try{
