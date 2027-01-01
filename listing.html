@@ -106,6 +106,7 @@ h3{font:800 1rem system-ui,sans-serif;color:var(--navy);margin:18px 0 6px}
 .message-landlord-cta{display:flex;align-items:center;justify-content:center;width:100%;max-width:430px;min-height:50px;margin:9px 0 14px;padding:12px 20px;border:0;border-radius:11px;background:var(--blue);color:#fff;font:750 1rem system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 14px rgba(11,122,110,.16)}
 .message-landlord-cta:hover{background:#08675e}
 .message-landlord-cta:disabled{opacity:.65;cursor:wait}
+.listing-share-actions .listing-check-availability{width:auto;max-width:none;min-height:42px;margin:0;padding:9px 18px;font-size:.95rem;box-shadow:none;flex:0 0 auto}
 .rh-message-auth-overlay{position:fixed;inset:0;z-index:100100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,25,32,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .rh-message-auth-overlay[hidden]{display:none!important}
 .rh-message-auth-card{position:relative;width:min(100%,440px);padding:27px 25px 23px;border:1px solid var(--line);border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(5,28,31,.3);color:var(--ink)}
@@ -289,7 +290,7 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
 </div>
 <p id="addr"></p>
 <p id="posted" class="sub" style="margin:0 0 4px;font-size:.9rem"></p>
-<div class="listing-share-actions"><button type="button" class="listing-share-btn" id="shareListingBtn">Share listing</button><span id="shareListingFeedback" class="share-feedback" role="status" aria-live="polite"></span></div>
+<div class="listing-share-actions"><button type="button" class="listing-share-btn" id="shareListingBtn">Share listing</button><button type="button" id="messageLandlordBtn" class="message-landlord-cta listing-check-availability">Check Availability</button><span id="shareListingFeedback" class="share-feedback" role="status" aria-live="polite"></span></div>
 <p id="facts"></p>
 <div id="kv"></div>
 <h3>Description</h3><p id="descr" style="margin:0"></p>
@@ -300,8 +301,6 @@ header.top nav a.pill{margin-top:10px;text-align:center;border-radius:12px;borde
   <div id="petPolicyTypes" class="pet-policy-types"></div>
   <p id="petPolicyDetails" class="pet-policy-details"></p>
 </section>
-<h3>Contact the landlord</h3>
-<button type="button" id="messageLandlordBtn" class="message-landlord-cta">Message Landlord</button>
 <div id="contact" class="hide"></div>
 <h3>Rent safely</h3>
 <ul class="tips"><li>See the home in person before you pay anything.</li><li>Never wire money, send gift cards or pay with crypto.</li><li>Read the lease before you sign it.</li><li>Be careful if the rent looks too good to be true.</li></ul>
