@@ -102,7 +102,7 @@ function passBox(onDone){
       }catch(reportError){ console.warn("RenterHere config readiness alert could not be queued:",reportError); }
       return;
     }
-    buildPay(d, onDone, role);
+    buildPay(d, onDone, role, profileResult && profileResult.data ? profileResult.data.phone : null);
   });
   return d;
 }
@@ -341,6 +341,7 @@ function buildPay(d, onDone, role, savedPhone){
     try{
       var order=await passCall({action:"create",attempt_id:attemptId,phone:phoneValue});
       if(order && order.ok && order.already_paid){
+        busy=false;
         await verifyOrder(order.order_id);
         return;
       }
