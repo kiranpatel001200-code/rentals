@@ -544,7 +544,7 @@ $("cResend").onclick = async function(){
     : await sb.auth.resetPasswordForEmail(pendingEmail, { redirectTo: SITE + "login.html" });
   say(res.error ? friendly(res.error) : "The email was sent again.", res.error ? "err" : "ok");
 };
-$("cBack").onclick = function(){ show("stEmail"); };
+$("cBack").onclick = function(){ show("stChoice"); };
 async function verifyCode(){
   if(verifyInFlight) return;
   var token = $("cCode").value.replace(/\D/g, "");
