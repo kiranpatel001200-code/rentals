@@ -406,6 +406,17 @@ function renderCityRentalPage(template, city, kind, pathname) {
   return template;
 }
 
+
+/* Add connection feedback to every HTML page served by this Worker. */
+function injectNetworkStatus(html) {
+  if (typeof html !== "string" || html.indexOf("/network-status.js") !== -1) return html;
+  const tag = '<script src="/network-status.js?v=20270101" defer></script>';
+  const closingBody = html.toLowerCase().lastIndexOf("</body>");
+  return closingBody >= 0
+    ? html.slice(0, closingBody) + tag + "\n" + html.slice(closingBody)
+    : html + "\n" + tag;
+}
+
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
@@ -463,6 +474,7 @@ export default {
         }
         const cityTemplate = await templateResponse.text();
         const cityHtml = renderCityRentalPage(cityTemplate, city, cityKind, requestUrl.pathname);
+        cityHtml = injectNetworkStatus(cityHtml);
         return new Response(cityHtml, {
           status: 200,
           headers: {
@@ -514,6 +526,7 @@ export default {
         "$1"
       );
 
+      pageHtml = injectNetworkStatus(pageHtml);
       const headers = new Headers(pageResponse.headers);
       headers.set("content-type", "text/html; charset=utf-8");
       return new Response(pageHtml, {
@@ -602,6 +615,7 @@ export default {
     html = setMeta(html, "name", "twitter:image", image);
     html = setMeta(html, "name", "twitter:image:alt", title);
 
+    html = injectNetworkStatus(html);
     return new Response(html, {
       status: 200,
       headers: {
