@@ -474,8 +474,7 @@ export default {
         }
         const cityTemplate = await templateResponse.text();
         const cityHtml = renderCityRentalPage(cityTemplate, city, cityKind, requestUrl.pathname);
-        cityHtml = injectNetworkStatus(cityHtml);
-        return new Response(cityHtml, {
+        return new Response(injectNetworkStatus(cityHtml), {
           status: 200,
           headers: {
             "content-type": "text/html; charset=utf-8",
