@@ -361,9 +361,21 @@
 
     grid.textContent = "";
     rows.forEach(function(item){
-      var card = document.createElement("a");
+      var listingUrl = "/listing?id=" + encodeURIComponent(item.id);
+      var card = document.createElement("article");
       card.className = "rh-listing-card";
-      card.href = "/listing?id=" + encodeURIComponent(item.id);
+      card.setAttribute("role", "link");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-label", "View rental and check availability: " + (item.title || "Rental available"));
+      card.addEventListener("click", function(event){
+        if(event.target && event.target.closest && event.target.closest("button")) return;
+        window.location.href = listingUrl;
+      });
+      card.addEventListener("keydown", function(event){
+        if(event.target === card && (event.key === "Enter" || event.key === " ")){
+          event.preventDefault(); window.location.href = listingUrl;
+        }
+      });
 
       var photos = (imagesByListing[item.id] || []).slice().sort(function(a,b){
         return Number(!!b.is_primary)-Number(!!a.is_primary) ||
@@ -406,7 +418,14 @@
       addText(body, "p", "rh-listing-details",
         [beds, baths].filter(Boolean).join(" · "));
       addText(body, "p", "rh-listing-location", item.city + ", " + item.state);
-      addText(body, "span", "rh-listing-link", "Check Availability →");
+      var availability = document.createElement("button");
+      availability.type = "button";
+      availability.className = "rh-listing-link";
+      availability.textContent = "Check Availability";
+      availability.addEventListener("click", function(event){
+        event.stopPropagation(); window.location.href = listingUrl;
+      });
+      body.appendChild(availability);
       card.appendChild(body);
       grid.appendChild(card);
     });
