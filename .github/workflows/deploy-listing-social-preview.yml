@@ -35,6 +35,7 @@ jobs:
           command: deploy --config wrangler.toml
 
       - name: Notify IndexNow about sitemap URLs
+        if: always()
         shell: bash
         run: |
           node --input-type=module <<'NODE'
