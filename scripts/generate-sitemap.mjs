@@ -18,7 +18,8 @@ const GUIDE_SLUGS = [
   "chicago-room-rental-guide",
   "los-angeles-room-rental-guide",
   "san-francisco-room-rental-guide",
-  "dallas-room-rental-guide"
+  "dallas-room-rental-guide",
+  "travel-nurse-housing-checklist"
 ];
 const CITY_SLUGS = [
   "new-york-ny",
