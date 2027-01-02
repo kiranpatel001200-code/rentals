@@ -1,0 +1,3 @@
+-- Follow-up hardening: the active-pass requirement is included in the
+-- consolidated function definitions from 20270102065638. This migration version
+-- records that follow-up in the hosted project migration history.
