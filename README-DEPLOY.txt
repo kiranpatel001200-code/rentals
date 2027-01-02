@@ -31,8 +31,9 @@ CASHFREE PAYMENT CONFIGURATION
     https://abppfpgazlngdhrejrog.supabase.co/functions/v1/cashfree-payments?mode=webhook
   Subscribe to SUCCESS_PAYMENT, FAILED_PAYMENT and USER_DROPPED_PAYMENT. The webhook verifies Cashfree's HMAC signature using the raw request body and the CASHFREE_CLIENT_SECRET.
 - Cashfree account/domain whitelisting for renterhere.com was approved during the January 1, 2027 setup. International card acceptance and USD/foreign-currency processing still require explicit activation/approval from Cashfree. Do not assume an Indian domestic-card approval also enables US-issued cards.
-- The site Admin > Payments view shows new Cashfree purchases alongside historical PayPal transactions. The existing PayPal webhook/admin path is retained only to reconcile old payments and refunds; do not use the legacy PayPal checkout functions for new purchases.
+- PayPal has been retired from RenterHere checkout. PayPal create/capture/config/refund endpoints now reject requests; PayPal webhook processing and the 5-minute PayPal payment monitor are disabled. Old PayPal database rows remain archived for accounting and the Admin > Payments page is read-only for those records. Any historic refund must be handled directly in the PayPal merchant dashboard.
 - Keep the existing Resend credentials and payment email setup unchanged. Cashfree success/failure notifications use the existing RESEND_API_KEY / RESEND_FROM configuration.
+- Remove old PAYPAL_ENV, PAYPAL_LIVE_CLIENT_ID, PAYPAL_LIVE_SECRET, PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_SECRET, PAYPAL_CLIENT_ID and PAYPAL_SECRET values from Supabase Edge Function Secrets manually after confirming no external reconciliation is still required. These secrets are no longer used by active RenterHere checkout.
 
 
 EMAIL AND RESEND
