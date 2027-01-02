@@ -417,12 +417,16 @@ function sentCard(r){
   d.appendChild(el("p", "okmsg", "\u2713 You sent a message to the landlord"));
   var st = r.status === "contacted" ? "The landlord replied or contacted you." : r.status === "closed" ? "This conversation is closed." : "Waiting for the landlord to reply.";
   d.appendChild(el("p", "when", "Sent " + ago(r.created_at) + ". " + st));
-  d.appendChild(el("blockquote", "", r.message));
+  if(r.message){
+    d.appendChild(el("blockquote", "", r.message));
+  }else{
+    d.appendChild(el("p", "lockmsg", "🔒 Your message and landlord replies are private until you unlock this listing conversation with Renter Premium."));
+  }
   var extra = [];
   if(r.move_in_date){ extra.push("Move-in: " + new Date(r.move_in_date + "T00:00:00").toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })); }
   if(r.wants_tour){ extra.push("You asked for a tour"); }
   if(extra.length){ d.appendChild(el("p", "when", extra.join(" \u00B7 "))); }
-  var a = el("a", "btnlink", "Go to Messages"); a.href = "messages.html?tab=sent"; d.appendChild(a);
+  var a = el("a", "btnlink", "See Message"); a.href = "messages.html?tab=sent&inquiry=" + encodeURIComponent(r.id || ""); d.appendChild(a);
   d.appendChild(el("p", "passfine", "You can send one message per listing. Continue the conversation in RenterHere Messages. You will receive an email when someone replies."));
   return d;
 }
