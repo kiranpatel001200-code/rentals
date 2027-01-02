@@ -23,7 +23,7 @@
         ["\uD83D\uDCB3", "One-time payment", price + " for 7 months. It does not renew automatically."],
         ["\uD83D\uDCC8", "Need more than 3 contact leads?", "After using all 3 different listing contacts, contact RenterHere to ask about additional leads."]
       ],
-      fine: "A verified email is required before purchase. Contact details unlock after Cashfree confirms your card payment. Purchases are non-refundable once digital access is unlocked, subject to applicable law."
+      fine: "A verified email is required before purchase. Contact details unlock after PayPal confirms your payment. Purchases are non-refundable once digital access is unlocked, subject to applicable law."
     };
   }
 
