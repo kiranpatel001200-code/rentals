@@ -105,7 +105,7 @@ h3{font:800 1rem system-ui,sans-serif;color:var(--navy);margin:18px 0 6px}
 .btnlink{display:inline-block;padding:11px 24px;background:var(--blue);color:#fff;border-radius:10px;text-decoration:none;font-weight:600;margin-top:6px}
 .message-landlord-cta{display:flex;align-items:center;justify-content:center;width:100%;max-width:430px;min-height:50px;margin:9px 0 14px;padding:12px 20px;border:0;border-radius:11px;background:var(--blue);color:#fff;font:750 1rem system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 14px rgba(11,122,110,.16)}
 .message-landlord-cta:hover{background:#08675e}
-.message-landlord-cta:disabled{opacity:.65;cursor:wait}
+.message-landlord-cta:disabled{opacity:.65;cursor:wait}.message-landlord-cta.message-sent:disabled{opacity:1;cursor:default;background:#e8f5ef;color:#146447;border:1px solid #b8dfca;box-shadow:none}
 .listing-share-actions .listing-check-availability{width:auto;max-width:none;min-height:42px;margin:0;padding:9px 18px;font-size:.95rem;box-shadow:none;flex:0 0 auto}
 .rh-message-auth-overlay{position:fixed;inset:0;z-index:100100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,25,32,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .rh-message-auth-overlay[hidden]{display:none!important}
@@ -856,25 +856,34 @@ async function init(){
     var im = el("a", "btnlink", "View messages"); im.href = "messages.html"; box.appendChild(im);
   } else {
     box.classList.add("hide");
-    var startMessageFlow = async function(){
-      if(!uid){ openMessageAuthPrompt(l.id); return; }
+    /* Persist the sent state across refreshes by checking the renter's saved inquiries. */
+    var existingInquiry = uid ? await sentInquiry(l.id) : null;
+    if(existingInquiry){
+      messageButton.textContent = "\u2713 Message Sent";
       messageButton.disabled = true;
-      messageButton.classList.add("hide");
-      box.classList.remove("hide");
-      await contactForm(box, l);
-      var messageField = $("cfMsg");
-      if(messageField){
-        messageField.focus({preventScroll:true});
-        messageField.scrollIntoView({behavior:"smooth",block:"center"});
-      }
-    };
-    messageButton.onclick = startMessageFlow;
-    var resumeMessage = false;
-    try{
-      resumeMessage = localStorage.getItem("rh_pending_message_listing_id") === l.id;
-      if(resumeMessage) localStorage.removeItem("rh_pending_message_listing_id");
-    }catch(e){}
-    if(resumeMessage && uid){ await startMessageFlow(); }
+      messageButton.classList.add("message-sent");
+      messageButton.setAttribute("aria-label", "Message already sent to this landlord");
+    } else {
+      var startMessageFlow = async function(){
+        if(!uid){ openMessageAuthPrompt(l.id); return; }
+        messageButton.disabled = true;
+        messageButton.classList.add("hide");
+        box.classList.remove("hide");
+        await contactForm(box, l);
+        var messageField = $("cfMsg");
+        if(messageField){
+          messageField.focus({preventScroll:true});
+          messageField.scrollIntoView({behavior:"smooth",block:"center"});
+        }
+      };
+      messageButton.onclick = startMessageFlow;
+      var resumeMessage = false;
+      try{
+        resumeMessage = localStorage.getItem("rh_pending_message_listing_id") === l.id;
+        if(resumeMessage) localStorage.removeItem("rh_pending_message_listing_id");
+      }catch(e){}
+      if(resumeMessage && uid){ await startMessageFlow(); }
+    }
   }
   $("detail").classList.remove("hide");
   $("shareListingBtn").onclick = function(){ copyListingShare(l.id, $("shareListingBtn"), $("shareListingFeedback")); };
