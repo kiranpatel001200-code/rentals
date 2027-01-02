@@ -346,7 +346,7 @@ async function users(box){
 
 /* ---------- PayPal Premium payments and refunds ---------- */
 async function payments(box){
-  box.appendChild(el("p","sub","Payment history includes new Cashfree debit/credit card purchases and older PayPal transactions. Full card numbers and CVV are never stored or shown."));
+  box.appendChild(el("p","sub","Payment history includes current Cashfree card purchases and archived, read-only PayPal transactions. New PayPal payments and refunds are disabled in RenterHere."));
   var result=await sb.functions.invoke("paypal-landlord-premium",{body:{action:"admin_list"}});
   if(result.error||!result.data||result.data.ok!==true){
     box.appendChild(el("p","empty","Could not load payment records. Please sign in again with your admin account."));
@@ -358,7 +358,7 @@ async function payments(box){
   if(!cashfreeResult.error&&cashfreeResult.data&&cashfreeResult.data.ok===true){
     (cashfreeResult.data.payments||[]).forEach(function(p){p.payment_provider="cashfree";rows.push(p);});
   }else{
-    box.appendChild(el("p","sub","Cashfree records could not be loaded right now; older PayPal history is still shown."));
+    box.appendChild(el("p","sub","Cashfree records could not be loaded right now; archived payment history is still shown."));
   }
   var summary=el("div","stats");
   var totals={all:rows.length,paid:0,renter:0,landlord:0,listing:0};
@@ -373,10 +373,6 @@ async function payments(box){
     var s=el("div","stat");s.appendChild(el("b","",c[0]));s.appendChild(el("span","",c[1]));summary.appendChild(s);
   });
   box.appendChild(summary);
-  var envLine=el("div","line");
-  envLine.appendChild(el("b","","Legacy PayPal environment"));
-  envLine.appendChild(chip(String(result.data.environment||"unknown").toUpperCase(),result.data.environment==="live"?"live":"pend"));
-  box.appendChild(envLine);
   var filters=el("div","filters"),filter=el("select","filter");
   [["all","All purchases"],["renter","Renter Contact Pass"],["landlord","Landlord Premium / Contact Pass"],["listing","Listing Premium"],["refunds","Refund activity"]].forEach(function(item){
     var option=document.createElement("option");option.value=item[0];option.textContent=item[1];filter.appendChild(option);
@@ -432,22 +428,8 @@ async function payments(box){
     if(p.refund_note)d.appendChild(el("div","meta","Refund note: "+p.refund_note));
     if(p.refund_error)d.appendChild(el("div","meta","Refund status note: "+p.refund_error));
     var actions=el("div","acts");
-    if(p.payment_provider!=="cashfree"&&p.status==="completed"&&p.payment_type==="subscription"&&p.paypal_capture_id&&p.refund_status!=="completed"&&p.refund_status!=="pending"){
-      actions.appendChild(btn("Refund payment",async function(){
-        var remaining=Math.max(0,Number(p.amount)-Number(p.refunded_amount||0));
-        var raw=window.prompt("Refund amount in USD (maximum $"+remaining.toFixed(2)+"):",""+remaining.toFixed(2));
-        if(raw===null)return;
-        var amount=Number(raw);
-        if(!Number.isFinite(amount)||amount<=0||amount>remaining){say("Enter a valid amount not exceeding the remaining balance.","err");return;}
-        var note=window.prompt("Optional reason for the refund:","Customer refund request");
-        if(note===null)return;
-        if(!window.confirm("Send a PayPal refund of $"+amount.toFixed(2)+" to the original payment method? This cannot be undone."))return;
-        say("Submitting refund to PayPal...");
-        var x=await sb.functions.invoke("paypal-landlord-premium",{body:{action:"admin_refund",payment_id:p.id,amount:amount,note:note}});
-        if(x.error||!x.data||x.data.ok!==true)say(x.data&&x.data.error||x.error&&x.error.message||"Refund result is not confirmed. Check PayPal before retrying.","err");
-        else say(x.data.pending?"PayPal is still processing the refund.":"Refund submitted successfully. Refund ID: "+x.data.refund_id,"ok");
-        render();
-      },"del"));
+    if(p.payment_provider!=="cashfree"&&p.paypal_capture_id){
+      actions.appendChild(el("span","meta","Archived PayPal transaction — read only. Manage any historic refund directly in PayPal."));
     }
     d.appendChild(actions);list.appendChild(d);
   }
