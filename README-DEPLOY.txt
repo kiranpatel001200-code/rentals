@@ -13,28 +13,23 @@ SUPABASE PROJECT
 - Production migrations through 20261212080414 are applied.
 - Keep SUPABASE_SERVICE_ROLE_KEY and all secret keys out of browser files, GitHub and public documentation. The website uses only the public publishable key.
 
-CASHFREE PAYMENT CONFIGURATION
-- New renter and landlord purchases use the Cashfree hosted debit/credit card checkout through the Supabase Edge Function `cashfree-payments`.
+PAYPAL LIVE PAYMENT CONFIGURATION
+- New renter and landlord purchases on the website use PayPal Live Checkout through the Supabase Edge Functions `paypal-pass` and `paypal-listing-premium`.
 - Supabase > Edge Functions > Secrets (Project ref: abppfpgazlngdhrejrog):
-    CASHFREE_CLIENT_ID                 (Cashfree Production/Sandbox App ID)
-    CASHFREE_CLIENT_SECRET             (Cashfree Production/Sandbox Secret Key)
-    CASHFREE_ENV                       (sandbox for tests; production for live charges)
-    CASHFREE_API_VERSION               (2025-01-01; optional, this is the code default)
-    APP_BASE_URL                       (https://renterhere.com; optional)
-    CASHFREE_PASS_PRICE_USD            (optional; defaults to 25.00)
-    CASHFREE_LISTING_PREMIUM_PRICE_USD (optional; defaults to 35.00)
-- Never put Cashfree App ID/Secret Key in website JavaScript, GitHub, email, screenshots or public files. Add them only to Supabase Edge Function Secrets. Do not paste Secret Keys into ChatGPT.
-- Start with Cashfree Sandbox App ID and Secret Key, set CASHFREE_ENV=sandbox, and test with separate renter and landlord accounts. Switch to production credentials and CASHFREE_ENV=production only after the Cashfree merchant account has been approved for the required card modes and currency.
-- Renter Contact Pass remains USD 25 for 7 months, one-time and no automatic renewal. Listing Premium remains USD 35 per listing for 7 months, one-time and no automatic renewal. The backend fixes these amounts and checks the final Cashfree order/payment status before activation.
-- The checkout creates Cashfree orders server-side, restricts the order to credit/debit cards, verifies amount/currency and card payment status, and activates Premium only after Cashfree confirms a successful paid order.
-- Once the Supabase Cashfree secrets are saved, register the Payment Gateway webhooks in Cashfree for API version 2025-01-01:
-    https://abppfpgazlngdhrejrog.supabase.co/functions/v1/cashfree-payments?mode=webhook
-  Subscribe to SUCCESS_PAYMENT, FAILED_PAYMENT and USER_DROPPED_PAYMENT. The webhook verifies Cashfree's HMAC signature using the raw request body and the CASHFREE_CLIENT_SECRET.
-- Cashfree account/domain whitelisting for renterhere.com was approved during the January 1, 2027 setup. International card acceptance and USD/foreign-currency processing still require explicit activation/approval from Cashfree. Do not assume an Indian domestic-card approval also enables US-issued cards.
-- PayPal has been retired from RenterHere checkout. PayPal create/capture/config/refund endpoints now reject requests; PayPal webhook processing and the 5-minute PayPal payment monitor are disabled. Old PayPal database rows remain archived for accounting and the Admin > Payments page is read-only for those records. Any historic refund must be handled directly in the PayPal merchant dashboard.
-- Keep the existing Resend credentials and payment email setup unchanged. Cashfree success/failure notifications use the existing RESEND_API_KEY / RESEND_FROM configuration.
-- Remove old PAYPAL_ENV, PAYPAL_LIVE_CLIENT_ID, PAYPAL_LIVE_SECRET, PAYPAL_SANDBOX_CLIENT_ID, PAYPAL_SANDBOX_SECRET, PAYPAL_CLIENT_ID and PAYPAL_SECRET values from Supabase Edge Function Secrets manually after confirming no external reconciliation is still required. These secrets are no longer used by active RenterHere checkout.
-
+    PAYPAL_ENV             live
+    PAYPAL_LIVE_CLIENT_ID  PayPal Live REST app Client ID
+    PAYPAL_LIVE_SECRET     PayPal Live REST app Secret
+    PASS_PRICE_RENTER      optional; defaults to 25.00 USD
+    PASS_DAYS              optional; defaults to 210 days
+    LISTING_PREMIUM_PRICE  optional; defaults to 35.00 USD
+- Never put PAYPAL_LIVE_SECRET in website JavaScript, GitHub, email, screenshots or public files. Store it only in Supabase Edge Function Secrets. Do not paste Secret Keys into ChatGPT.
+- Use credentials from the PayPal Developer Dashboard's Live app. The functions reject Sandbox configuration and verify the Live OAuth credentials before returning the public Client ID to an authenticated page.
+- Renter Contact Pass is USD 25 for 210 days, one-time with no automatic renewal. Listing Premium is USD 35 per listing for 210 days, one-time with no automatic renewal.
+- PayPal order creation and capture happen server-side. The capture functions validate the signed-in buyer, approved order, amount and currency before activating renter access or listing Premium. Success/failure payment emails use the existing Resend configuration.
+- Keep `paypal-pass` and `paypal-listing-premium` deployed with JWT verification enabled. The browser receives only the PayPal Client ID; it never receives the Live Secret.
+- The old Cashfree checkout frontend has been replaced by PayPal. Keep the Cashfree payment records available in Admin for historical reconciliation; do not reconnect the Cashfree checkout to new purchase buttons.
+- `paypal-webhook` and `monitor-paypal-payment-alerts` remain disabled. Current checkout completion is confirmed through the authenticated PayPal capture action after PayPal approval.
+- `paypal-landlord-premium` retains historical/admin payment-list functionality; the retired account-wide landlord plan is not sold. Handle historic refunds directly in the PayPal merchant dashboard.
 
 EMAIL AND RESEND
 - Supabase > Edge Functions > Secrets:
