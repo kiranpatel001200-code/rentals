@@ -204,9 +204,9 @@ function buildPay(d, onDone, role){
   d.appendChild(price);
   d.appendChild(passEl("p", "pass-plan-intro", "One secure payment for " + PASS.term + ". No automatic renewal. Your Renter Premium access starts after PayPal confirms the payment."));
   var benefits = passEl("ul", "pass-plan-benefits");
-  ["Unlock landlord phone numbers when provided","View landlord email and WhatsApp details when available","Get up to 3 distinct listing contact leads per pass period","Use the pass while searching across available rental listings","No automatic renewal — one-time payment"].forEach(function(item){ benefits.appendChild(passEl("li", "", item)); });
+  ["Connect with Verified Landlords","Message Property Owners Directly","Check Availability","Safe & Secure Communication","Unlock up to 3 listing conversations during your 7-month pass","No automatic renewal — one-time payment"].forEach(function(item){ benefits.appendChild(passEl("li", "", item)); });
   d.appendChild(benefits);
-  d.appendChild(passEl("p", "passfine", "Need more than 3 contact leads? Contact RenterHere about additional access."));
+  d.appendChild(passEl("p", "passfine", "Your pass unlocks messages and conversations for up to 3 different listings. After that, contact RenterHere for additional access."));
 
   var continueButton = passEl("button", "main", "Get Verified");
   continueButton.type = "button";
