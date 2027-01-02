@@ -20,7 +20,6 @@ PAYPAL LIVE PAYMENT CONFIGURATION
     PAYPAL_LIVE_CLIENT_ID  PayPal Live REST app Client ID
     PAYPAL_LIVE_SECRET     PayPal Live REST app Secret
     PASS_PRICE_RENTER      optional; defaults to 25.00 USD
-    PASS_DAYS              optional; defaults to 210 days
     LISTING_PREMIUM_PRICE  optional; defaults to 35.00 USD
 - Never put PAYPAL_LIVE_SECRET in website JavaScript, GitHub, email, screenshots or public files. Store it only in Supabase Edge Function Secrets. Do not paste Secret Keys into ChatGPT.
 - Use credentials from the PayPal Developer Dashboard's Live app. The functions reject Sandbox configuration and verify the Live OAuth credentials before returning the public Client ID to an authenticated page.
