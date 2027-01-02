@@ -188,6 +188,11 @@ Deno.serve(async (req: Request) => {
     if (profileError) throw new Error("Could not verify the account profile.");
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
+    if (["create", "capture", "admin_refund"].includes(action)) {
+      return respond({
+        error: "PayPal payment processing has been removed from RenterHere. New payments use Cashfree; historic refunds must be handled in the PayPal dashboard."
+      }, 410);
+    }
 
     // Account-wide Landlord Premium has been retired. Keep capture available only
     // for previously created orders; no new yearly account-wide purchases are accepted.
