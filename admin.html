@@ -346,7 +346,7 @@ async function users(box){
 
 /* ---------- PayPal Premium payments and refunds ---------- */
 async function payments(box){
-  box.appendChild(el("p","sub","Payment history includes current Cashfree card purchases and archived, read-only PayPal transactions. New PayPal payments and refunds are disabled in RenterHere."));
+  box.appendChild(el("p","sub","Payment history includes new PayPal purchases and retained historical Cashfree transactions. New RenterHere Premium purchases use PayPal Live checkout; historic Cashfree records remain in the report."));
   var result=await sb.functions.invoke("paypal-landlord-premium",{body:{action:"admin_list"}});
   if(result.error||!result.data||result.data.ok!==true){
     box.appendChild(el("p","empty","Could not load payment records. Please sign in again with your admin account."));
@@ -429,7 +429,7 @@ async function payments(box){
     if(p.refund_error)d.appendChild(el("div","meta","Refund status note: "+p.refund_error));
     var actions=el("div","acts");
     if(p.payment_provider!=="cashfree"&&p.paypal_capture_id){
-      actions.appendChild(el("span","meta","Archived PayPal transaction — read only. Manage any historic refund directly in PayPal."));
+      actions.appendChild(el("span","meta","PayPal payment recorded. Manage any refund directly in the PayPal merchant dashboard."));
     }
     d.appendChild(actions);list.appendChild(d);
   }
@@ -459,7 +459,7 @@ async function premiumListings(box){
   var freeActive=Object.keys(grants).filter(function(id){return grants[id].expires_at&&new Date(grants[id].expires_at)>new Date();}).length;
   var stats=el("div","stats");
   [[rows.length,"Listings"],[active.length,"Premium priority"],[paidActive,"Paid promotions"],[freeActive,"Free test grants"]].forEach(function(x){var d=el("div","stat");d.appendChild(el("b","",""+x[0]));d.appendChild(el("span","",x[1]));stats.appendChild(d);});box.appendChild(stats);
-  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 7-month Cashfree card purchase for each listing. Older PayPal transactions remain in the historical record. Free test grants never create a payment record."));
+  box.appendChild(el("p","sub","Paid Listing Premium is a separate $35 USD / 7-month PayPal purchase for each listing. Historical Cashfree transactions remain in the admin record. Free test grants never create a payment record."));
   if(!rows.length){box.appendChild(el("p","empty","No matching listings."));return;}
   rows.forEach(function(l){
     var d=el("div","it"),p=owners[l.landlord_id]||{},g=grants[l.id],gActive=!!(g&&new Date(g.expires_at)>new Date()),orders=paidByListing[l.id]||[];
