@@ -492,7 +492,7 @@ function openRenterPremiumOffer(box, l, myRole, quiet){
     var dialog = el("div", "rh-renter-offer-dialog");
     var head = el("div", "rh-renter-offer-head");
     var heading = el("div", "");
-    heading.appendChild(el("span", "rh-renter-offer-kicker", "RENTERHERE CONTACT ACCESS"));
+    heading.appendChild(el("span", "rh-renter-offer-kicker", "RENTERHERE CONVERSATION ACCESS"));
     var title = el("h2", "", "Get Renter Premium");
     title.id = "rhRenterPremiumOfferTitle";
     heading.appendChild(title);
@@ -503,7 +503,7 @@ function openRenterPremiumOffer(box, l, myRole, quiet){
     head.appendChild(heading);
     head.appendChild(close);
     dialog.appendChild(head);
-    dialog.appendChild(el("p", "rh-renter-offer-intro", "Your message has been sent. Unlock landlord contact details with Renter Premium."));
+    dialog.appendChild(el("p", "rh-renter-offer-intro", "Your message has been sent. Unlock this listing's conversation with Renter Premium. Your pass includes up to 3 different listing conversations for 7 months."));
     var content = el("div", "rh-renter-offer-content");
     content.id = "rhRenterPremiumOfferContent";
     content.appendChild(passBox(function(){ return renderContactAccess(box, l, myRole); }));
@@ -519,7 +519,7 @@ function openRenterPremiumOffer(box, l, myRole, quiet){
   }
   var sent = box.querySelector(".sentbox");
   if(sent && !sent.querySelector(".rh-renter-offer-reopen")){
-    var reopen = el("button", "rh-renter-offer-reopen", "View Renter Premium");
+    var reopen = el("button", "rh-renter-offer-reopen", "See Message");
     reopen.type = "button";
     reopen.onclick = function(){
       modal.dataset.previousOverflow = document.body.style.overflow || "";
