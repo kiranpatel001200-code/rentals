@@ -47,7 +47,7 @@ function passBox(onDone){
     if(info.active){
       var usageResult = await sb.rpc("my_contact_usage");
       var used = usageResult.error ? 0 : Math.max(0, Number(usageResult.data) || 0);
-      d.appendChild(passEl("p", "", passStatusText(info) + " This pass includes up to 3 different listing contact details. Used: " + Math.min(used, 3) + "/3. You do not need to pay again while it is active."));
+      d.appendChild(passEl("p", "", passStatusText(info) + " This pass unlocks up to 3 listing conversations. Used: " + Math.min(used, 3) + "/3. You do not need to pay again while it is active."));
       if(used >= 3){ var more = passEl("a", "", "Contact us for a bigger premium offer"); more.href = "contact.html?topic=premium-upgrade"; d.appendChild(more); }
       return;
     }
