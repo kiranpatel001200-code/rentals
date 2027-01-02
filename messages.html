@@ -382,6 +382,58 @@ function receivedItem(r){
   var row = el("div", "acts"); row.appendChild(vb); d.appendChild(row); d.appendChild(detail);
   return d;
 }
+var lockedReplyCounts = {};
+function closeRenterUnlockOverlay(){
+  var existing=document.getElementById("rhConversationUnlockOverlay");
+  if(existing) existing.remove();
+}
+async function unlockConversationForInquiry(inquiryId){
+  var result=await sb.rpc("unlock_my_inquiry_listing",{p_inquiry_id:inquiryId});
+  if(result.error) throw new Error(result.error.message || "Could not unlock this conversation.");
+  var row=Array.isArray(result.data)?result.data[0]:result.data;
+  if(!row || row.unlocked!==true){
+    var used=row ? Number(row.used_count)||3 : 3;
+    throw new Error("You have used all 3 listing conversations ("+used+"/3). Please contact support@renterhere.com for additional access.");
+  }
+  closeRenterUnlockOverlay();
+  await render();
+  var url=new URL(location.href); url.searchParams.set("tab","sent"); url.searchParams.set("inquiry",inquiryId);
+  history.replaceState(null,"",url.pathname+url.search);
+}
+async function showRenterUnlock(inquiry){
+  var pass=await sb.rpc("my_contact_pass");
+  if(pass.error) { $("msg").textContent="Could not verify Renter Premium. Please refresh and try again."; return; }
+  if(pass.data===true){
+    try{ await unlockConversationForInquiry(inquiry.id); }
+    catch(e){
+      var message=e.message||"Could not unlock this conversation.";
+      if(message.indexOf("3 listing")>=0 || message.indexOf("support@renterhere.com")>=0){
+        var box=document.getElementById("list");
+        var note=el("div","lockmsg",message+" ");
+        var contact=el("a","","Contact Us"); contact.href="contact.html?topic=premium-upgrade"; note.appendChild(contact); box.prepend(note);
+      }else $("msg").textContent=message;
+    }
+    return;
+  }
+  closeRenterUnlockOverlay();
+  var overlay=el("div","rh-renter-offer-overlay");
+  overlay.id="rhConversationUnlockOverlay";
+  overlay.style.cssText="position:fixed;inset:0;z-index:100100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(7,25,32,.72);overflow:auto";
+  var dialog=el("div","rh-renter-offer-dialog");
+  dialog.style.cssText="width:min(100%,560px);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.3)";
+  var head=el("div","tp"); head.style.justifyContent="space-between";
+  head.appendChild(el("h2","","Find Your Next Home with Confidence"));
+  var close=el("button","act","×"); close.type="button"; close.onclick=closeRenterUnlockOverlay; head.appendChild(close);
+  dialog.appendChild(head);
+  dialog.appendChild(el("p","meta","Renter Premium unlocks up to 3 listing conversations during your 7-month pass. Your message and landlord replies stay private until that listing is unlocked."));
+  var checkout=passBox(async function(){
+    try{ await unlockConversationForInquiry(inquiry.id); }
+    catch(e){ $("msg").textContent=e.message||"Payment is confirmed, but the conversation could not be unlocked. Please contact support@renterhere.com."; }
+  });
+  dialog.appendChild(checkout);
+  overlay.appendChild(dialog); overlay.addEventListener("click",function(e){if(e.target===overlay)closeRenterUnlockOverlay();});
+  document.body.appendChild(overlay);
+}
 function sentItem(r){
   var d = el("div", "mi");
   d.dataset.inquiryId = r.id;
@@ -389,10 +441,20 @@ function sentItem(r){
   top.appendChild(el("span", "st " + r.status, r.status === "new" ? "Sent" : r.status === "contacted" ? "Landlord replied or contacted you" : "Closed")); d.appendChild(top);
   var lk = el("a", "lk", r.listing_title); lk.href = "listing.html?id=" + encodeURIComponent(r.listing_id);
   var sub = el("div", "meta"); sub.appendChild(document.createTextNode("About: ")); sub.appendChild(lk); sub.appendChild(document.createTextNode("  ·  " + when(r.created_at))); d.appendChild(sub);
-  d.appendChild(el("p", "body", r.message));
-  d.appendChild(contactLine("Landlord email", r.landlord_email, "mail"));
-  d.appendChild(contactLine("Landlord phone", r.landlord_phone, "tel"));
-  addConversation(d,r,false);
+  var locked = !r.message;
+  if(locked){
+    var unread=Number(lockedReplyCounts[r.id]||0);
+    if(unread>0) top.appendChild(el("span","st new",unread+" New Message"+(unread===1?"":"s")));
+    d.appendChild(el("p","lockmsg","🔒 Your message and landlord replies are private until you unlock this listing conversation with Renter Premium."));
+    var unlock=el("button","act viewbtn","See Message"); unlock.type="button";
+    unlock.onclick=function(){showRenterUnlock(r);};
+    d.appendChild(el("div","acts")).appendChild(unlock);
+  }else{
+    d.appendChild(el("p","body",r.message));
+    d.appendChild(contactLine("Landlord email",r.landlord_email,"mail"));
+    d.appendChild(contactLine("Landlord phone",r.landlord_phone,"tel"));
+    addConversation(d,r,false);
+  }
   return d;
 }
 /* Landlord and renter modes are kept fully separate. This page only ever lists the messages of the
@@ -456,6 +518,13 @@ async function render(){
   var box = $("list"); box.textContent = ""; $("msg").textContent = "";
   var res = await sb.rpc(tab === "received" ? "my_inbox" : "my_sent_inquiries");
   if(res.error){ $("msg").textContent = "Could not load messages. Please try again."; return; }
+  lockedReplyCounts = {};
+  if(tab === "sent" && currentRole === "renter"){
+    var lockedMeta=await sb.rpc("my_locked_reply_counts");
+    if(!lockedMeta.error && Array.isArray(lockedMeta.data)){
+      lockedMeta.data.forEach(function(x){lockedReplyCounts[x.inquiry_id]=Number(x.unread_count)||0;});
+    }
+  }
   var rows = res.data || [];
   if(!rows.length){
     box.appendChild(el("p", "empty", tab === "received" ? "No messages yet. When a renter contacts you about a listing, it shows here." : "You have not sent any messages. Open a listing and use the Contact form."));
